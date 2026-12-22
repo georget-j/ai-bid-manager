@@ -5,6 +5,7 @@ import type {
   OpportunityMatchRow,
   OrganisationProfileRow,
 } from "./types";
+import { cpvSearchPrefixes } from "./cpv";
 
 // ── Opportunities ─────────────────────────────────────────────────────────────
 
@@ -31,6 +32,8 @@ export interface ListOpportunitiesOptions {
   source?: string;
   /** CPV division prefix, e.g. "72" for IT services. */
   sector?: string;
+  /** Match any of these CPV prefixes (digits only). */
+  cpvPrefixes?: string[];
   valueMin?: number;
   valueMax?: number;
   limit?: number;
@@ -72,6 +75,11 @@ export async function listOpportunities(
   if (source) query = query.eq("source_name", source);
   // CPV division prefix: cpv_search is space-padded so "% 72%" = a code starting with 72.
   if (sector) query = query.ilike("cpv_search", `% ${sector}%`);
+  if (opts.cpvPrefixes?.length) {
+    query = query.or(
+      opts.cpvPrefixes.map((p) => `cpv_search.ilike."% ${p}%"`).join(","),
+    );
+  }
   if (valueMin != null) query = query.gte("value_amount", valueMin);
   if (valueMax != null) query = query.lte("value_amount", valueMax);
 
@@ -97,6 +105,30 @@ export async function listOpportunities(
     opportunities: (data ?? []) as unknown as OpportunityRow[],
     total: count ?? 0,
   };
+}
+
+/**
+ * Live tenders worth scoring for a profile. The catalog is far larger than one
+ * request can score, so taking only the soonest-closing tenders would hide most
+ * of a trade's work. This adds the soonest-closing ones in the profile's own
+ * CPV codes, however far off they are.
+ */
+export async function listCandidatesForProfile(
+  profile: Pick<OrganisationProfileRow, "cpv_codes">,
+  limit: number,
+): Promise<OpportunityRow[]> {
+  const live = { status: "active", deadline: "open", limit };
+  const cpvPrefixes = cpvSearchPrefixes(profile.cpv_codes);
+  const [matching, soonest] = await Promise.all([
+    cpvPrefixes.length > 0
+      ? listOpportunities({ ...live, cpvPrefixes })
+      : { opportunities: [] },
+    listOpportunities(live),
+  ]);
+  const byId = new Map(
+    [...matching.opportunities, ...soonest.opportunities].map((o) => [o.id, o]),
+  );
+  return [...byId.values()];
 }
 
 export async function getOpportunity(
@@ -134,13 +166,14 @@ export async function addToPipeline(
   clientId: string | null = null,
 ): Promise<BidPipelineRow> {
   const supabase = getServiceSupabase();
+  // Saving a tender that is already on the board must not send it back to
+  // "new-match", so status is only set by the column default on first insert.
   const { data, error } = await supabase
     .from("bid_pipeline")
     .upsert(
       {
         opportunity_id: opportunityId,
         org_id: orgId,
-        status: "new-match",
         client_id: clientId,
         updated_at: new Date().toISOString(),
       },

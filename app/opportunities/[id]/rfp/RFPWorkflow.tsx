@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { NormalizedDocument } from "@/lib/procurement/types";
 import { RequirementsSection } from "./RequirementsSection";
 import { QuestionsSection, ExportSection } from "./QuestionsSection";
+import { WinFeePanel } from "./WinFeePanel";
 import { RfpReevaluationSection } from "./RfpReevaluationSection";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -132,11 +133,14 @@ export function RFPWorkflow({
   opp,
   initialDocs,
   initialCounts,
+  winFeeEnabled,
 }: {
   opp: OppData;
   initialDocs: NormalizedDocument[];
   initialCounts: QuestionCounts;
+  winFeeEnabled: boolean;
 }) {
+  const [feeAgreed, setFeeAgreed] = useState(false);
   const [summary, setSummary] = useState("");
   const [summarising, setSummarising] = useState(false);
   const [showFullDescription, setShowFullDescription] = useState(false);
@@ -929,6 +933,11 @@ export function RFPWorkflow({
         </div>
       )}
 
+      {/* ── Win fee: agreed before export, result recorded after ── */}
+      {winFeeEnabled && counts.total > 0 && (
+        <WinFeePanel opportunityId={opp.id} onAgreementChange={setFeeAgreed} />
+      )}
+
       {/* ── Step 6: Export ── */}
       {counts.total > 0 && (
         <ExportSection
@@ -936,6 +945,7 @@ export function RFPWorkflow({
           requirements={counts.requirements}
           questions={counts.questions}
           approvalKey={approvalKey}
+          locked={winFeeEnabled && !feeAgreed}
         />
       )}
 

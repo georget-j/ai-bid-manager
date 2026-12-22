@@ -7,6 +7,7 @@ import {
   type ExportGapReport,
 } from "@/lib/export-response-docx";
 import { analyseGaps } from "@/lib/evidence-gap";
+import { isWinFeeEnabled } from "@/lib/win-fee";
 
 interface Params {
   params: Promise<{ id: string }>;
@@ -22,6 +23,27 @@ export async function GET(request: NextRequest, { params }: Params) {
   const approvedOnly =
     new URL(request.url).searchParams.get("mode") === "approved";
   const supabase = getServiceSupabase();
+
+  if (isWinFeeEnabled()) {
+    const { data: agreement, error } = await supabase
+      .from("win_fee_agreements")
+      .select("id")
+      .eq("org_id", orgId)
+      .eq("opportunity_id", opportunityId)
+      .maybeSingle();
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    if (!agreement) {
+      return NextResponse.json(
+        {
+          error: "win-fee-agreement-required",
+          message: "Agree to the no win, no fee terms before exporting.",
+        },
+        { status: 403 },
+      );
+    }
+  }
 
   // Fetch opportunity + pipeline (for client_id) in parallel
   const [{ data: opp }, { data: pipelineRow }] = await Promise.all([
@@ -48,40 +70,34 @@ export async function GET(request: NextRequest, { params }: Params) {
   // Fetch org name, questions, and (optionally) client evidence in parallel
   const clientId = pipelineRow?.client_id ?? null;
 
-  const [{ data: membership }, { data: questions }, clientData] =
-    await Promise.all([
-      supabase
-        .from("org_memberships")
-        .select("org_id, orgs(name)")
-        .eq("org_id", orgId)
-        .maybeSingle(),
-      supabase
-        .from("opportunity_questions")
-        .select(
-          "id, question_text, section_ref, question_class, sort_order, word_limit, ai_draft, answer_status, is_mandatory",
-        )
-        .eq("opportunity_id", opportunityId)
-        .eq("org_id", orgId)
-        .order("sort_order", { ascending: true, nullsFirst: false }),
-      clientId
-        ? Promise.all([
-            supabase
-              .from("clients")
-              .select("id, name")
-              .eq("id", clientId)
-              .eq("org_id", orgId)
-              .maybeSingle(),
-            supabase
-              .from("evidence_items")
-              .select("id, title, evidence_type, status, notes, expires_at")
-              .eq("org_id", orgId)
-              .eq("client_id", clientId),
-          ])
-        : null,
-    ]);
+  const [{ data: org }, { data: questions }, clientData] = await Promise.all([
+    supabase.from("orgs").select("name").eq("id", orgId).maybeSingle(),
+    supabase
+      .from("opportunity_questions")
+      .select(
+        "id, question_text, section_ref, question_class, sort_order, word_limit, ai_draft, answer_status, is_mandatory",
+      )
+      .eq("opportunity_id", opportunityId)
+      .eq("org_id", orgId)
+      .order("sort_order", { ascending: true, nullsFirst: false }),
+    clientId
+      ? Promise.all([
+          supabase
+            .from("clients")
+            .select("id, name")
+            .eq("id", clientId)
+            .eq("org_id", orgId)
+            .maybeSingle(),
+          supabase
+            .from("evidence_items")
+            .select("id, title, evidence_type, status, notes, expires_at")
+            .eq("org_id", orgId)
+            .eq("client_id", clientId),
+        ])
+      : null,
+  ]);
 
-  const orgName =
-    (membership?.orgs as { name?: string } | null)?.name ?? "Our Organisation";
+  const orgName = org?.name ?? "Our Organisation";
 
   if (!questions || questions.length === 0) {
     return NextResponse.json(

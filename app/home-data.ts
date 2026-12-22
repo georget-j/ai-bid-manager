@@ -4,14 +4,17 @@
 //
 // Recommendations reuse the same underlying lib functions as the API routes
 // (app/api/opportunities/recommendations + app/api/grants/recommendations):
-// listOpportunities/scoreOpportunity and scoreGrant. The grants route adds a
+// listCandidatesForProfile/scoreOpportunity and scoreGrant. The grants route adds a
 // semantic-embedding boost on top of the keyword score; that needs an AI call per
 // page view, so the home page sticks to the deterministic part of the same scorer.
 
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { getRequestOrgId } from "@/lib/org";
 import { getIsOperator } from "@/lib/admin-auth";
-import { getOrgProfile, listOpportunities } from "@/lib/procurement/data";
+import {
+  getOrgProfile,
+  listCandidatesForProfile,
+} from "@/lib/procurement/data";
 import { scoreOpportunity } from "@/lib/procurement/scoring";
 import { scoreGrant } from "@/lib/grants/scoring";
 import {
@@ -106,22 +109,19 @@ async function tenderRecommendations(
   profile: OrganisationProfileRow,
 ): Promise<RecommendedItem[]> {
   const supabase = getServiceSupabase();
-  const [pipelineRes, listRes] = await Promise.all([
+  const [pipelineRes, candidates] = await Promise.all([
     supabase.from("bid_pipeline").select("opportunity_id").eq("org_id", orgId),
-    listOpportunities({
-      status: "active",
-      deadline: "open",
-      limit: RECS_SAMPLE,
-    }),
+    listCandidatesForProfile(profile, RECS_SAMPLE),
   ]);
   const inPipeline = new Set(
     (pipelineRes.data ?? []).map((r) => r.opportunity_id),
   );
 
-  return listRes.opportunities
+  return candidates
     .map((opp) => ({ opp, result: scoreOpportunity(opp, profile) }))
     .filter(
       (s) =>
+        s.result.relevant &&
         s.result.fitScore > 0 &&
         !inPipeline.has(s.opp.id) &&
         (s.opp.deadline_at == null || daysUntil(s.opp.deadline_at) >= 0),

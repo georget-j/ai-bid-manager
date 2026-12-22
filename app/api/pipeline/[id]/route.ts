@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase";
+import { isWinFeeEnabled } from "@/lib/win-fee";
 
 const PatchSchema = z.object({
   status: z.string().optional(),
@@ -41,12 +42,45 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   // Verify the item belongs to this org
   const { data: existing } = await supabase
     .from("bid_pipeline")
-    .select("id, org_id")
+    .select("id, org_id, opportunity_id")
     .eq("id", id)
     .single();
 
   if (!existing || existing.org_id !== orgId) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  // A tender with a win-fee agreement has its result recorded there, with the
+  // value awarded, so the board can't say won or lost on its own.
+  const { status } = parsed.data;
+  if (isWinFeeEnabled() && status && status !== "archived") {
+    const { data: agreement, error: agreementError } = await supabase
+      .from("win_fee_agreements")
+      .select("outcome")
+      .eq("org_id", orgId)
+      .eq("opportunity_id", existing.opportunity_id)
+      .maybeSingle();
+    if (agreementError) {
+      return NextResponse.json(
+        { error: agreementError.message },
+        { status: 500 },
+      );
+    }
+    const isResult = (s: string) => s === "won" || s === "lost";
+    if (
+      agreement &&
+      agreement.outcome !== status &&
+      (isResult(status) || isResult(agreement.outcome))
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Record the result on the tender's response page, so the fee is right.",
+          code: "win-fee-result",
+        },
+        { status: 409 },
+      );
+    }
   }
 
   const { data, error } = await supabase

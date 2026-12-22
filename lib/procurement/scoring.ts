@@ -4,6 +4,7 @@ import type {
   OpportunityMatchRow,
   RecommendedAction,
 } from "./types";
+import { matchCpvCodes } from "./cpv";
 
 export interface ScoringResult {
   fitScore: number;
@@ -12,6 +13,12 @@ export interface ScoringResult {
   reasons: string[];
   risks: string[];
   missingRequirements: string[];
+  /**
+   * False when the profile says what the business does and nothing in the
+   * notice matches it. Such a tender can still score on region, value and
+   * deadline, but shouldn't be recommended.
+   */
+  relevant: boolean;
 }
 
 function daysUntilDeadline(deadlineAt: string | null): number | null {
@@ -46,13 +53,17 @@ export function scoreOpportunity(
 
   const text = `${opp.title} ${opp.description ?? ""}`.toLowerCase();
 
-  // CPV match — 20 pts
-  const cpvMatches = (opp.cpv_codes ?? []).filter((code) =>
-    profile.cpv_codes.includes(code),
-  );
-  if (cpvMatches.length > 0) {
+  // CPV match — 20 pts for the same or more specific work, 10 pts when the
+  // notice only names a wider category that includes it.
+  const cpv = matchCpvCodes(opp.cpv_codes ?? [], profile.cpv_codes);
+  if (cpv.within.length > 0) {
     score += 20;
-    reasons.push(`Matches target CPV codes: ${cpvMatches.join(", ")}`);
+    reasons.push(`Matches target CPV codes: ${cpv.within.join(", ")}`);
+  } else if (cpv.broader.length > 0) {
+    score += 10;
+    reasons.push(
+      `In a wider category that includes your work: ${cpv.broader.join(", ")}`,
+    );
   } else if (profile.cpv_codes.length > 0) {
     risks.push("No matching CPV codes found.");
     missingRequirements.push(
@@ -237,6 +248,9 @@ export function scoreOpportunity(
     reasons,
     risks,
     missingRequirements,
+    relevant:
+      cpv.within.length + cpv.broader.length + keywordMatches.length > 0 ||
+      profile.cpv_codes.length + keywords.length === 0,
   };
 }
 

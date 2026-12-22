@@ -1,4 +1,5 @@
 import { getServiceSupabase } from "@/lib/supabase-service";
+import { matchCpvCodes } from "./cpv";
 import type { OpportunityRow } from "./types";
 
 export interface AlertRule {
@@ -37,12 +38,11 @@ export function matchesRule(opp: OpportunityRow, rule: AlertRule): boolean {
     if (!hit) return false;
   }
 
-  // CPV codes: any match
+  // CPV codes: any match at or below a chosen code. Wider categories are left
+  // out so an alert for one trade isn't sent every construction notice.
   if (rule.cpv_codes.length > 0) {
-    const hit = (opp.cpv_codes ?? []).some((code) =>
-      rule.cpv_codes.includes(code),
-    );
-    if (!hit) return false;
+    const { within } = matchCpvCodes(opp.cpv_codes ?? [], rule.cpv_codes);
+    if (within.length === 0) return false;
   }
 
   // Regions: any match
@@ -125,12 +125,10 @@ export async function matchAlertsForOpportunities(
   if (matchRows.length === 0) return { matched: 0 };
 
   // Upsert — ignore duplicates
-  await supabase
-    .from("alert_matches")
-    .upsert(matchRows, {
-      onConflict: "alert_rule_id,opportunity_id",
-      ignoreDuplicates: true,
-    });
+  await supabase.from("alert_matches").upsert(matchRows, {
+    onConflict: "alert_rule_id,opportunity_id",
+    ignoreDuplicates: true,
+  });
 
   return { matched: matchRows.length };
 }

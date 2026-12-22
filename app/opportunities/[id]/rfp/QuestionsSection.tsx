@@ -933,11 +933,14 @@ export function ExportSection({
   requirements,
   questions,
   approvalKey,
+  locked,
 }: {
   opportunityId: string;
   requirements: number;
   questions: number;
   approvalKey: number;
+  /** True until the no-win-no-fee terms are agreed. */
+  locked: boolean;
 }) {
   const [reqApproved, setReqApproved] = useState(0);
   const [qApproved, setQApproved] = useState(0);
@@ -1073,52 +1076,63 @@ export function ExportSection({
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        {mandatoryUnapproved.length > 0 ? (
-          <span
-            className="btn primary"
-            aria-disabled="true"
-            title="Approve all mandatory items first"
+      {locked ? (
+        <p style={{ fontSize: 13, color: "var(--ink-2)", margin: 0 }}>
+          <a href="#win-fee" style={{ color: "var(--accent)" }}>
+            Agree to the no win, no fee terms
+          </a>{" "}
+          to download your response as a Word document.
+        </p>
+      ) : (
+        <>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            {mandatoryUnapproved.length > 0 ? (
+              <span
+                className="btn primary"
+                aria-disabled="true"
+                title="Approve all mandatory items first"
+                style={{
+                  fontSize: 13,
+                  padding: "7px 18px",
+                  opacity: 0.5,
+                  cursor: "not-allowed",
+                  pointerEvents: "none",
+                }}
+              >
+                Export approved only
+              </span>
+            ) : (
+              <a
+                href={`/api/opportunities/${opportunityId}/export-response?mode=approved`}
+                className="btn primary"
+                style={{ fontSize: 13, padding: "7px 18px" }}
+              >
+                Export approved only
+              </a>
+            )}
+            <a
+              href={`/api/opportunities/${opportunityId}/export-response`}
+              className="btn"
+              style={{ fontSize: 13, padding: "7px 18px" }}
+            >
+              Export all answered
+            </a>
+          </div>
+          <p
             style={{
-              fontSize: 13,
-              padding: "7px 18px",
-              opacity: 0.5,
-              cursor: "not-allowed",
-              pointerEvents: "none",
+              fontSize: 11.5,
+              color: "var(--muted)",
+              marginTop: 10,
             }}
           >
-            Export approved only
-          </span>
-        ) : (
-          <a
-            href={`/api/opportunities/${opportunityId}/export-response?mode=approved`}
-            className="btn primary"
-            style={{ fontSize: 13, padding: "7px 18px" }}
-          >
-            Export approved only
-          </a>
-        )}
-        <a
-          href={`/api/opportunities/${opportunityId}/export-response`}
-          className="btn"
-          style={{ fontSize: 13, padding: "7px 18px" }}
-        >
-          Export all answered
-        </a>
-      </div>
-      <p
-        style={{
-          fontSize: 11.5,
-          color: "var(--muted)",
-          marginTop: 10,
-        }}
-      >
-        Exports a DOCX with your compliance statements and answers. “Approved
-        only” excludes drafts and flagged items
-        {mandatoryUnapproved.length > 0
-          ? " and is locked until every mandatory item is approved."
-          : "."}
-      </p>
+            Exports a DOCX with your compliance statements and answers.
+            “Approved only” excludes drafts and flagged items
+            {mandatoryUnapproved.length > 0
+              ? " and is locked until every mandatory item is approved."
+              : "."}
+          </p>
+        </>
+      )}
     </div>
   );
 }

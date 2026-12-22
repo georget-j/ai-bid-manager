@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase";
-import { getOrgProfile, listOpportunities } from "@/lib/procurement/data";
+import {
+  getOrgProfile,
+  listCandidatesForProfile,
+} from "@/lib/procurement/data";
 import { scoreOpportunity } from "@/lib/procurement/scoring";
 
 const TOP_N = 10;
@@ -37,12 +40,8 @@ export async function GET() {
   const inPipeline = new Set((pipelineRows ?? []).map((r) => r.opportunity_id));
 
   // Only recommend LIVE tenders: active status with a deadline still in the future
-  // (or no stated deadline). Ordered by deadline ascending = soonest-closing first.
-  const { opportunities } = await listOpportunities({
-    status: "active",
-    deadline: "open",
-    limit: SAMPLE_SIZE,
-  });
+  // (or no stated deadline).
+  const opportunities = await listCandidatesForProfile(profile, SAMPLE_SIZE);
 
   // Score each; drop anything whose deadline has slipped past since the query, and
   // anything with no fit signal. Rank by fit, then by urgency (soonest deadline first).
@@ -52,7 +51,12 @@ export async function GET() {
       result: scoreOpportunity(opp, profile),
       saved: inPipeline.has(opp.id),
     }))
-    .filter((s) => s.result.fitScore > 0 && daysUntil(s.opp.deadline_at) >= 0)
+    .filter(
+      (s) =>
+        s.result.relevant &&
+        s.result.fitScore > 0 &&
+        daysUntil(s.opp.deadline_at) >= 0,
+    )
     .sort((a, b) => {
       if (b.result.fitScore !== a.result.fitScore)
         return b.result.fitScore - a.result.fitScore;
