@@ -405,7 +405,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
         </div>
       )}
 
-      {/* Response status card — links to the RFP Response tab */}
+      {/* Response status card — links to the "Your response" tab */}
       <div className="card card-pad" style={{ marginBottom: 16 }}>
         <div
           style={{
@@ -418,7 +418,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
         >
           <div>
             <div className="eyebrow" style={{ marginBottom: 6 }}>
-              RFP response
+              Your response
             </div>
             {qCounts.total > 0 ? (
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

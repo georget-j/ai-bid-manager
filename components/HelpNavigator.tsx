@@ -3,17 +3,17 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 
-// v4: rewritten guide (tenders + grants + privacy) — bumping the key shows
+// v5: rewritten for roofing firms — bumping the key shows
 // the new content once to people who dismissed the old drawer.
-const STORAGE_KEY = "rfp_agent_welcomed_v4";
+const STORAGE_KEY = "rfp_agent_welcomed_v5";
 
-type Tab = "start" | "tenders" | "grants" | "documents";
+type Tab = "start" | "tenders" | "documents" | "grants";
 
 const TAB_LABELS: Record<Tab, string> = {
   start: "Get started",
   tenders: "Tenders",
-  grants: "Grants",
   documents: "Your documents & privacy",
+  grants: "Everything else",
 };
 
 // ── Content ───────────────────────────────────────────────────────────────
@@ -32,36 +32,30 @@ export const GET_STARTED_STEPS: HelpStep[] = [
   {
     step: "1",
     colour: "var(--accent)",
-    title: "Tell us about your organisation",
-    desc: "What you do, where you work, and what you can prove. Everything — matching, eligibility checks, fit — starts from your profile, so this is the best ten minutes you'll spend.",
-    actions: [{ label: "Set up your profile →", href: "/profile" }],
+    title: "Tell us about your business",
+    desc: "Where you work, the size of job you want, your insurance and your accreditations. We use this to find jobs that suit you and to help answer the buyer's questions.",
+    actions: [{ label: "Add your business →", href: "/profile" }],
   },
   {
     step: "2",
     colour: "var(--warn)",
-    title: "Upload your evidence",
-    desc: "Add past bids, case studies, policies and certificates to your evidence library. Your answers are drafted from these documents and nothing else — the more you add, the better the drafts.",
-    actions: [{ label: "Open your evidence library →", href: "/documents" }],
+    title: "Upload your documents",
+    desc: "Add past jobs, policies and certificates. Your answers are drafted from these and your business details, so the more you add, the better they get.",
+    actions: [{ label: "Open my documents →", href: "/documents" }],
   },
   {
     step: "3",
     colour: "var(--terra)",
     title: "See what matches",
-    desc: "We compare new tenders and grants against your profile and show you the best fits, each with a plain-English reason why it suits you.",
-    actions: [
-      { label: "Tenders matched to you →", href: "/my-opportunities" },
-      { label: "Grants matched to you →", href: "/my-grants" },
-    ],
+    desc: "We compare new tenders with your business and show you the best fits, each with a reason why it suits you.",
+    actions: [{ label: "Tenders matched to you →", href: "/my-opportunities" }],
   },
   {
     step: "4",
     colour: "var(--success)",
     title: "Start a response",
     desc: "Open anything promising and start. We walk you through it step by step, and you review everything before it goes anywhere.",
-    actions: [
-      { label: "Find tenders →", href: "/opportunities" },
-      { label: "Find grants →", href: "/grants" },
-    ],
+    actions: [{ label: "See roofing tenders →", href: "/opportunities" }],
   },
 ];
 
@@ -69,23 +63,23 @@ export const TENDER_STEPS: HelpStep[] = [
   {
     step: "1",
     colour: "var(--accent)",
-    title: "Find tenders",
-    desc: "Browse open UK public-sector tenders, or go straight to Matched to you for the ones that fit your profile.",
-    actions: [{ label: "Find tenders →", href: "/opportunities" }],
+    title: "Find a roofing tender",
+    desc: "Browse open roofing work from councils and other public buyers, or go straight to Matched to you for the jobs that fit your business.",
+    actions: [{ label: "See roofing tenders →", href: "/opportunities" }],
   },
   {
     step: "2",
     colour: "var(--warn)",
     title: "Check the fit",
-    desc: "Save a tender and check the fit. We compare it with your profile and tell you, in plain English, what's strong and what's missing — before you spend days writing.",
+    desc: "Save a tender and check the fit. We compare it with your business and tell you, in plain English, what's strong and what's missing — before you spend days writing.",
     actions: [{ label: "Tenders matched to you →", href: "/my-opportunities" }],
   },
   {
     step: "3",
     colour: "var(--terra)",
     title: "Answer with AI help",
-    desc: "Add the tender's question document and we pull out every question for you. Drafts are written from your own evidence library, and each answer shows which of your documents it came from.",
-    actions: [{ label: "Open your evidence library →", href: "/documents" }],
+    desc: "Add the tender's question document and we pull out every question for you. Drafts are written from your own documents and business details, and each answer shows which of your documents it came from.",
+    actions: [{ label: "Open my documents →", href: "/documents" }],
   },
   {
     step: "4",
@@ -135,11 +129,11 @@ export const GRANT_APPLY_INTRO =
   "Start an application and we guide you through six steps, in order. You can stop and pick it up again any time — your progress is saved.";
 
 export const UPLOAD_SUGGESTIONS = [
-  "Past bids and tender responses — your best source of ready-made answers",
-  "Case studies and project write-ups",
-  "Policies — security, quality, environmental, HR",
-  "Certificates and accreditations, such as Cyber Essentials or ISO 27001",
-  "Team CVs and key company facts",
+  "Past tender responses — your best source of ready-made answers",
+  "Roofing jobs you're proud of, with the value and the result",
+  "Policies — health and safety, quality, environmental",
+  "Insurance certificates and accreditations, such as CHAS or Constructionline",
+  "Short CVs for the people who would run the job",
 ];
 
 export const PRIVACY_FACTS = [
@@ -149,11 +143,11 @@ export const PRIVACY_FACTS = [
 ];
 
 export const HOW_ANSWERS_WORK =
-  "When the AI drafts an answer, it searches your evidence library for the most relevant passages and writes from them — each answer shows which of your documents it drew on. Nothing is made up: anything weakly evidenced is flagged for your review.";
+  "When the AI drafts an answer, it searches your documents for the most relevant passages and writes from them — each answer shows which of your documents it drew on. Nothing is made up: anything weakly evidenced is flagged for your review.";
 
 export const ALSO_IN_THE_APP = {
-  text: "Also in the app: Investor events — UK pitch days and investor meetups, on a map, under Investors in the menu.",
-  action: { label: "See investor events →", href: "/investor-events" },
+  text: "Other trades, investor events and tools for bid teams are under Everything else in the menu.",
+  action: { label: "See everything else →", href: "/everything-else" },
 };
 
 /** Every user-visible help string, for the plain-English tests. */
@@ -256,13 +250,28 @@ function Intro({ children }: { children: React.ReactNode }) {
 function GetStartedTab({ onClose }: { onClose: () => void }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <Intro>
-        New here? Four steps to get set up — after that, the app does the heavy
-        lifting.
-      </Intro>
+      <Intro>New here? Four steps to your first roofing tender.</Intro>
       {GET_STARTED_STEPS.map((s) => (
         <StepCard key={s.step} step={s} onClose={onClose} />
       ))}
+    </div>
+  );
+}
+
+function TendersTab({ onClose }: { onClose: () => void }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <Intro>From finding a tender to a finished, reviewed response.</Intro>
+      {TENDER_STEPS.map((s) => (
+        <StepCard key={s.step} step={s} onClose={onClose} />
+      ))}
+    </div>
+  );
+}
+
+function GrantsTab({ onClose }: { onClose: () => void }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div
         className="card"
         style={{ padding: "12px 14px", background: "var(--bg)" }}
@@ -286,25 +295,7 @@ function GetStartedTab({ onClose }: { onClose: () => void }) {
           {ALSO_IN_THE_APP.action.label}
         </Link>
       </div>
-    </div>
-  );
-}
-
-function TendersTab({ onClose }: { onClose: () => void }) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <Intro>From finding a tender to a finished, reviewed response.</Intro>
-      {TENDER_STEPS.map((s) => (
-        <StepCard key={s.step} step={s} onClose={onClose} />
-      ))}
-    </div>
-  );
-}
-
-function GrantsTab({ onClose }: { onClose: () => void }) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <Intro>From finding a grant to a submitted application.</Intro>
+      <Intro>Grants: from finding one to a submitted application.</Intro>
       {GRANT_STEPS.map((s) => (
         <StepCard key={s.step} step={s} onClose={onClose} />
       ))}
@@ -422,7 +413,7 @@ function DocumentsTab({ onClose }: { onClose: () => void }) {
           style={{ fontSize: 11 }}
           onClick={onClose}
         >
-          Open your evidence library →
+          Open my documents →
         </Link>
       </div>
 
@@ -641,8 +632,8 @@ export function HelpNavigator() {
         <div className="drawer-body">
           {tab === "start" && <GetStartedTab onClose={dismiss} />}
           {tab === "tenders" && <TendersTab onClose={dismiss} />}
-          {tab === "grants" && <GrantsTab onClose={dismiss} />}
           {tab === "documents" && <DocumentsTab onClose={dismiss} />}
+          {tab === "grants" && <GrantsTab onClose={dismiss} />}
         </div>
       </div>
     </>

@@ -1,7 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { isWinFeeEnabled } from "@/lib/win-fee";
 
 export default function PublicLayout({ children }: { children: ReactNode }) {
+  const links = [
+    { href: "/how-it-works", label: "How it works" },
+    ...(isWinFeeEnabled() ? [{ href: "/pricing", label: "Pricing" }] : []),
+    { href: "/contact", label: "Contact" },
+  ];
   return (
     <div
       style={{
@@ -59,7 +65,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
               color: "var(--ink)",
             }}
           >
-            Bid Intelligence
+            AI Bid Manager
           </span>
         </Link>
 
@@ -70,13 +76,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
             alignItems: "center",
           }}
         >
-          {[
-            { href: "/how-it-works", label: "How it works" },
-            { href: "/services", label: "Services" },
-            { href: "/industries", label: "Industries" },
-            { href: "/resources", label: "Resources" },
-            { href: "/pricing", label: "Pricing" },
-          ].map(({ href, label }) => (
+          {links.map(({ href, label }) => (
             <Link
               key={href}
               href={href}
@@ -121,15 +121,12 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
         }}
       >
         <span style={{ fontSize: 12, color: "var(--muted)" }}>
-          UK Bid Intelligence Agent
+          Council roofing tenders, found and answered
         </span>
         <div style={{ display: "flex", gap: 20 }}>
           {[
-            { href: "/how-it-works", label: "How it works" },
-            { href: "/services", label: "Services" },
-            { href: "/resources", label: "Resources" },
-            { href: "/pricing", label: "Pricing" },
-            { href: "/contact", label: "Contact" },
+            ...links,
+            { href: "/everything-else", label: "Everything else" },
           ].map(({ href, label }) => (
             <Link
               key={href}

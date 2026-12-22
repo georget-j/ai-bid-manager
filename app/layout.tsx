@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "AI Bid Manager",
   description:
-    "Find, qualify, manage, and respond to UK public-sector tenders with AI. Track bid pipelines, identify fit, and draft grounded responses from your evidence base.",
+    "Find council roofing tenders across the UK and get help writing the response.",
 };
 
 const FONTS =

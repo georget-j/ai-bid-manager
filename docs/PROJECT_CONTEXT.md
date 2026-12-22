@@ -31,6 +31,7 @@ charges only if they win.
 | No win, no fee: 3% on a win, whatever the value                        | 2026-12-22 |
 | The 3% is charged on each payment the business receives, as it arrives | 2026-12-22 |
 | Search more portals than the original four tender feeds                | 2026-12-22 |
+| The site is for roofers. Everything else has its own section           | 2026-12-22 |
 
 ## Built on an assumption, easy to change
 
@@ -42,8 +43,6 @@ charges only if they win.
 
 ## Open
 
-- Which trade to lead with. Research recommends roofing: about 37 focused tenders
-  in 13 weeks on Find a Tender, with a median value near £300,000.
 - Which portals to connect next. eTendersNI uses a CAPTCHA and Delta needs a
   login, so `lib/portals.ts` links to them instead.
 - Whether a percentage fee is allowed on grants. The fee applies to tenders only.
@@ -57,7 +56,6 @@ charges only if they win.
 - Check reported results against published award notices, which already arrive in
   the tender feeds, and prompt when a tender the business answered is awarded.
 - Draft with a stronger model. `lib/openai.ts` uses `gpt-4o-mini` for answers.
-- The public pages and demo data still describe an IT and cyber audience.
 
 ## Working on the code
 
@@ -80,6 +78,8 @@ Pushing to `main` deploys to production.
 | Tender sources, sync, matching             | `lib/procurement/` (`connectors/` has one per portal)        |
 | CPV code comparison                        | `lib/procurement/cpv.ts`                                     |
 | Trades: codes, services, keywords          | `lib/trades.ts`                                              |
+| The roofing focus                          | `lib/focus.ts`                                               |
+| Menu, and what is under "Everything else"  | `components/nav-items.tsx`                                   |
 | Win fee: rate, terms, rules                | `lib/win-fee.ts`, `app/api/opportunities/[id]/win-fee/`      |
 | Grant sources and applications             | `lib/grants/`                                                |
 | Business profile                           | `app/profile/`, scored by `lib/setup-flow.ts`                |
@@ -90,6 +90,11 @@ Pushing to `main` deploys to production.
 
 ### Rules that aren't obvious from the code
 
+- The main menu is only the roofing journey. A page for anything else goes in
+  `NAV_EXTRA_GROUPS`. `/opportunities` lists roofing tenders and `/all-tenders`
+  lists every trade; both use `components/TenderBrowser.tsx`.
+- `/pricing` shows the win fee when it is on, and otherwise sends people to
+  `/plans`, the older monthly prices.
 - API routes use the service role, which bypasses row-level security. Every query
   on business data must filter by `getRequestOrgId()`.
 - Migrations are additive and safe to run twice. Apply one before deploying code

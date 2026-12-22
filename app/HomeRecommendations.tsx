@@ -1,5 +1,5 @@
-// One "Recommended for you" column (tenders or grants) — same card language for
-// both offerings: name, who it's from, deadline, NN/100 match + one reason.
+// The "Matched to you" list on the home page: name, buyer, deadline, NN/100
+// match and one reason.
 // Server component; the data is assembled in app/home-data.ts.
 
 import Link from "next/link";
@@ -50,7 +50,7 @@ export function HomeRecommendations({
       {!hasProfile ? (
         <div className="card card-pad">
           <p style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.5 }}>
-            We match these to your organisation — tell us about yours first.
+            We match these to your business, so tell us about it first.
           </p>
           <Link
             href="/profile"
@@ -60,7 +60,7 @@ export function HomeRecommendations({
               textDecoration: "none",
             }}
           >
-            Add your profile to see matches →
+            Tell us about your business →
           </Link>
         </div>
       ) : items === null ? (

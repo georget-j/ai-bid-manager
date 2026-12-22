@@ -363,9 +363,8 @@ export function CredentialsPanel() {
               lineHeight: 1.5,
             }}
           >
-            Nothing here yet. Start with what you already hold — Cyber
-            Essentials, ISO certificates, professional indemnity insurance,
-            trade memberships.
+            Nothing here yet. Start with what you already hold, such as CHAS,
+            Constructionline or your insurance.
           </p>
           <button
             className="btn primary"
@@ -544,7 +543,7 @@ function CredentialFields({
           className="input"
           value={form.title}
           onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-          placeholder="e.g. Cyber Essentials Plus"
+          placeholder="e.g. Constructionline Gold"
           required
           autoFocus={autoFocus}
           style={{ width: "100%" }}
@@ -573,7 +572,7 @@ function CredentialFields({
           className="input"
           value={form.issuer}
           onChange={(e) => setForm((f) => ({ ...f, issuer: e.target.value }))}
-          placeholder="e.g. IASME, BSI, your insurer"
+          placeholder="e.g. CHAS, BSI, your insurer"
           style={{ width: "100%" }}
         />
       </div>
@@ -585,7 +584,7 @@ function CredentialFields({
           onChange={(e) =>
             setForm((f) => ({ ...f, reference_number: e.target.value }))
           }
-          placeholder="e.g. IASME-CE-12345"
+          placeholder="e.g. 12345"
           style={{ width: "100%" }}
         />
       </div>

@@ -43,7 +43,7 @@ export const TRADES: Trade[] = [
     label: "Roofing",
     cpvCodes: ["45261000"],
     services: ["Roofing"],
-    keywords: ["roof", "guttering"],
+    keywords: ["roof", "reroof", "guttering"],
   },
   {
     id: "electrical",

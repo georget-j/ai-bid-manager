@@ -1,6 +1,7 @@
 export const metadata = {
-  title: "Contact — UK Bid Intelligence",
-  description: "Get in touch with the UK Bid Intelligence team.",
+  title: "Contact | AI Bid Manager",
+  description:
+    "Get in touch about roofing tenders or anything else on the site.",
 };
 
 export default function ContactPage() {
@@ -31,8 +32,8 @@ export default function ContactPage() {
             maxWidth: 480,
           }}
         >
-          Questions about the platform, custom plans, data sovereignty
-          requirements, or partnership enquiries — we&apos;re happy to talk.
+          Ask us about finding or answering a roofing tender, or about anything
+          else on the site.
         </p>
       </div>
 

@@ -1,18 +1,18 @@
-// "Due soon" on the home page — tender deadlines and grant-application deadlines
-// merged into one list, soonest first, each row labelled with its offering.
+// "Closing soonest" on the home page: open roofing tenders by deadline, plus any
+// grant applications the business has started that are nearly due.
 // Server component; data assembled in app/home-data.ts.
 
 import Link from "next/link";
-import type { DueSoonItem } from "./home-data";
+import type { ClosingItem } from "./home-data";
 import { formatDaysLeft } from "@/lib/dates";
 
-export function HomeDueSoon({ items }: { items: DueSoonItem[] | null }) {
+export function HomeClosing({ items }: { items: ClosingItem[] | null }) {
   // Nothing due → no section at all; only a failed query earns fallback copy.
   if (items !== null && items.length === 0) return null;
 
   return (
     <section style={{ marginBottom: 36 }}>
-      <div className="section-title">Due soon</div>
+      <div className="section-title">Closing soonest</div>
       {items === null ? (
         <div className="card card-pad">
           <p style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.5 }}>
@@ -36,12 +36,11 @@ export function HomeDueSoon({ items }: { items: DueSoonItem[] | null }) {
                   gap: 12,
                 }}
               >
-                <span
-                  className={`badge ${item.kind === "grant" ? "accent" : "ink"}`}
-                  style={{ flexShrink: 0 }}
-                >
-                  {item.kind === "grant" ? "Grant" : "Tender"}
-                </span>
+                {item.kind === "grant" && (
+                  <span className="badge accent" style={{ flexShrink: 0 }}>
+                    Grant
+                  </span>
+                )}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <Link
                     href={item.href}

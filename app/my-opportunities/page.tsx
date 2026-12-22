@@ -288,13 +288,9 @@ export default function MyOpportunitiesPage() {
         className="page-head"
         style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}
       >
-        <div className="eyebrow">Intelligence</div>
-        <h1>
-          My <em>opportunities</em>
-        </h1>
+        <h1>Matched to you</h1>
         <p className="subtitle">
-          AI-recommended tenders matched to your organisation profile, plus the
-          opportunities you are actively pursuing.
+          Open tenders that suit your business, and the ones you have saved.
         </p>
         <ProfileStrengthChip />
       </div>
@@ -309,8 +305,8 @@ export default function MyOpportunitiesPage() {
       >
         {(
           [
-            { key: "opportunities", label: "Opportunities" },
-            { key: "rfp", label: "RFP Runs" },
+            { key: "opportunities", label: "Tenders" },
+            { key: "rfp", label: "Past question sets" },
           ] as const
         ).map(({ key, label }) => (
           <button
@@ -342,7 +338,7 @@ export default function MyOpportunitiesPage() {
         ))}
       </div>
 
-      {/* ── RFP Runs tab ── */}
+      {/* ── Past question sets tab ── */}
       {activeTab === "rfp" && (
         <section>
           {loadingRfp ? (
@@ -357,9 +353,8 @@ export default function MyOpportunitiesPage() {
               <p
                 style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.6 }}
               >
-                No RFP runs yet. Open an opportunity, go to the{" "}
-                <strong>RFP Response</strong> tab, and extract questions from a
-                tender document to start.
+                Nothing here yet. Open a tender and go to{" "}
+                <strong>Your response</strong> to start.
               </p>
             </div>
           ) : (
@@ -463,7 +458,7 @@ export default function MyOpportunitiesPage() {
                   margin: 0,
                 }}
               >
-                Saved opportunities
+                Saved tenders
               </h2>
               <Link
                 href="/pipeline"
@@ -473,7 +468,7 @@ export default function MyOpportunitiesPage() {
                   textDecoration: "none",
                 }}
               >
-                Full pipeline →
+                My bids →
               </Link>
             </div>
 
@@ -493,13 +488,12 @@ export default function MyOpportunitiesPage() {
                     lineHeight: 1.6,
                   }}
                 >
-                  No saved opportunities yet. Save a recommended opportunity
-                  below, or add one from the{" "}
+                  No saved tenders yet. Save one below, or find one in{" "}
                   <Link
                     href="/opportunities"
                     style={{ color: "var(--accent)" }}
                   >
-                    Opportunities catalog
+                    Roofing tenders
                   </Link>
                   .
                 </p>
@@ -539,7 +533,7 @@ export default function MyOpportunitiesPage() {
                             whiteSpace: "nowrap",
                           }}
                         >
-                          {opp?.title ?? "Unknown opportunity"}
+                          {opp?.title ?? "Unknown tender"}
                         </Link>
                         <div
                           style={{
@@ -613,9 +607,8 @@ export default function MyOpportunitiesPage() {
               <p
                 style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}
               >
-                Live, still-open tenders matched to your organisation profile
-                (CPV codes, keywords, value range) and ranked by fit then
-                closing date.
+                Open tenders that suit your trade, areas and job size, best fit
+                first.
               </p>
             </div>
 
@@ -634,11 +627,10 @@ export default function MyOpportunitiesPage() {
                     lineHeight: 1.6,
                   }}
                 >
-                  Set up your{" "}
                   <Link href="/profile" style={{ color: "var(--accent)" }}>
-                    Organisation Profile
+                    Tell us about your business
                   </Link>{" "}
-                  to receive AI-matched opportunity recommendations.
+                  to see the tenders that suit you.
                 </p>
               </div>
             )}
@@ -646,7 +638,7 @@ export default function MyOpportunitiesPage() {
             {!noProfile && loadingRecs && (
               <div className="card card-pad" style={{ padding: "24px 20px" }}>
                 <p style={{ fontSize: 13, color: "var(--muted)" }}>
-                  Scoring opportunities…
+                  Finding tenders…
                 </p>
               </div>
             )}
@@ -654,8 +646,8 @@ export default function MyOpportunitiesPage() {
             {!noProfile && !loadingRecs && recs.length === 0 && (
               <div className="card card-pad" style={{ padding: "24px 20px" }}>
                 <p style={{ fontSize: 13, color: "var(--muted)" }}>
-                  No matching opportunities found right now. Broaden your
-                  profile keywords or wait for the next sync.
+                  Nothing matches right now. Add more areas or services to your
+                  business, or check back as new tenders arrive.
                 </p>
               </div>
             )}
@@ -781,10 +773,10 @@ export default function MyOpportunitiesPage() {
                           >
                             💡{" "}
                             <Link
-                              href="/clients"
+                              href="/documents"
                               style={{ color: "#92400e", fontWeight: 600 }}
                             >
-                              Add evidence
+                              Add documents
                             </Link>{" "}
                             to improve your fit on this tender.
                           </div>

@@ -1,107 +1,96 @@
 import Link from "next/link";
+import { formatRate, isWinFeeEnabled, WIN_FEE_RATE_BPS } from "@/lib/win-fee";
 
 export const metadata = {
-  title: "How it works — UK Bid Intelligence",
+  title: "How it works | AI Bid Manager",
   description:
-    "Learn how UK Bid Intelligence helps you find, qualify, and respond to public-sector tenders.",
+    "How roofing firms find council roofing tenders and get help writing the response.",
 };
 
 const STEPS = [
   {
-    number: "01",
-    title: "Connect procurement sources",
-    body: "Link your account to Find a Tender, Contracts Finder, Public Contracts Scotland, and Sell2Wales. The platform ingests live notices automatically and stores raw payloads for a full audit trail.",
+    title: "See the roofing work on offer",
+    body: "We gather tenders from the national tender sites and pick out the roofing jobs: re-roofs, flat roofs, repairs and guttering for councils, schools and housing associations.",
   },
   {
-    number: "02",
-    title: "Score opportunity fit",
-    body: "Set up your organisation profile — services, CPV codes, target regions, contract value range, certifications, and preferred buyers. Every new opportunity is scored against your profile: fit score, readiness score, and a bid / no-bid recommendation.",
+    title: "Tell us about your firm once",
+    body: "Add your areas, the size of job you want, your insurance and your accreditations. We use them to show the jobs that suit you, and to help answer the buyer's questions.",
   },
   {
-    number: "03",
-    title: "Build your bid pipeline",
-    body: "Add matched opportunities to your pipeline. Track each bid from first match through reviewing, decision, in-progress, submitted, and won or lost. Assign owners, set next actions, and record decision notes.",
+    title: "Get help writing the response",
+    body: "Open a job and we pull out the buyer's questions. We draft answers from your own details, past jobs and policies. You check and change every word, and you set the price.",
   },
   {
-    number: "04",
-    title: "Generate compliance matrices and draft responses",
-    body: "For any opportunity, generate a compliance matrix that maps tender requirements to your knowledge base evidence. Draft responses are generated from your approved company documents — case studies, policies, certifications, and capability statements — with source citations and confidence scores.",
-  },
-  {
-    number: "05",
-    title: "Route, review, and export",
-    body: "Low-confidence or high-risk answers go to the human review queue automatically. Reviewers can approve, edit, or request evidence. Export the final response pack as a Word document or HTML.",
+    title: "Download it and send it to the buyer",
+    body: "You download the finished response and submit it through the buyer's own site, because buyers need it to come from your account. We keep your copy here.",
   },
 ];
 
 export default function HowItWorksPage() {
+  const steps = isWinFeeEnabled()
+    ? [
+        ...STEPS,
+        {
+          title: "Pay only if you win",
+          body: `If you win, you pay ${formatRate(WIN_FEE_RATE_BPS)} of each payment you receive for the job, as it arrives. If you don't win, you pay nothing.`,
+        },
+      ]
+    : STEPS;
   return (
     <>
-      <div style={{ marginBottom: 48 }}>
-        <div
-          className="eyebrow"
-          style={{ marginBottom: 12, color: "var(--accent)" }}
-        >
-          How it works
-        </div>
-        <h1
-          style={{
-            fontFamily: "var(--font-serif)",
-            fontSize: 36,
-            lineHeight: 1.2,
-            marginBottom: 16,
-          }}
-        >
-          From tender notice to
-          <br />
-          <em>submitted bid</em> in one platform.
-        </h1>
-        <p
-          style={{
-            fontSize: 16,
-            color: "var(--ink-2)",
-            lineHeight: 1.7,
-            maxWidth: 540,
-          }}
-        >
-          UK Bid Intelligence combines procurement data feeds, an AI scoring
-          engine, and your company knowledge base into a single workflow for UK
-          public-sector bidding.
-        </p>
-      </div>
+      <h1
+        style={{
+          fontFamily: "var(--font-serif)",
+          fontSize: 36,
+          lineHeight: 1.2,
+          marginBottom: 16,
+        }}
+      >
+        Win council roofing work
+      </h1>
+      <p
+        style={{
+          fontSize: 16,
+          color: "var(--ink-2)",
+          lineHeight: 1.7,
+          maxWidth: 540,
+          marginBottom: 40,
+        }}
+      >
+        For roofing firms that want public work but don&apos;t have the time, or
+        a bid writer, to go after it.
+      </p>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-        {STEPS.map((step, i) => (
-          <div
-            key={step.number}
+      <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {steps.map((step, i) => (
+          <li
+            key={step.title}
             style={{
               display: "flex",
-              gap: 32,
-              paddingBottom: 40,
-              paddingTop: i === 0 ? 0 : 40,
-              borderTop: i > 0 ? "1px solid var(--border)" : "none",
+              gap: 24,
+              padding: "24px 0",
+              borderTop: "1px solid var(--border)",
             }}
           >
-            <div
+            <span
+              aria-hidden
               style={{
                 fontFamily: "var(--font-mono)",
-                fontSize: 13,
+                fontSize: 14,
                 color: "var(--accent)",
                 fontWeight: 600,
-                flexShrink: 0,
-                paddingTop: 3,
-                minWidth: 28,
+                minWidth: 20,
+                paddingTop: 4,
               }}
             >
-              {step.number}
-            </div>
+              {i + 1}
+            </span>
             <div>
               <h2
                 style={{
                   fontFamily: "var(--font-serif)",
                   fontSize: 20,
-                  marginBottom: 10,
-                  color: "var(--ink)",
+                  marginBottom: 8,
                 }}
               >
                 {step.title}
@@ -111,36 +100,20 @@ export default function HowItWorksPage() {
                   fontSize: 14.5,
                   color: "var(--ink-2)",
                   lineHeight: 1.7,
+                  maxWidth: 600,
                 }}
               >
                 {step.body}
               </p>
             </div>
-          </div>
+          </li>
         ))}
-      </div>
+      </ol>
 
-      <div
-        className="card card-pad"
-        style={{ marginTop: 16, background: "var(--accent-tint)" }}
-      >
-        <p
-          style={{
-            fontFamily: "var(--font-serif)",
-            fontSize: 18,
-            marginBottom: 12,
-          }}
-        >
-          Ready to start finding opportunities?
-        </p>
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-          <Link href="/login" className="btn primary">
-            Sign in
-          </Link>
-          <Link href="/pricing" className="btn ghost">
-            View pricing
-          </Link>
-        </div>
+      <div style={{ marginTop: 24 }}>
+        <Link href="/opportunities" className="btn primary">
+          See open roofing tenders
+        </Link>
       </div>
     </>
   );

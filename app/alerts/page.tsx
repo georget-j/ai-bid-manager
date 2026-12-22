@@ -213,13 +213,9 @@ export default function AlertsPage() {
         className="page-head"
         style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}
       >
-        <div className="eyebrow">Intelligence</div>
-        <h1>
-          Alerts &amp; <em>saved searches</em>
-        </h1>
+        <h1>Alerts</h1>
         <p className="subtitle">
-          Saved searches that watch for new tenders and grants like the ones you
-          want.
+          Saved searches that watch for new tenders like the ones you want.
         </p>
       </div>
 
@@ -305,8 +301,7 @@ export default function AlertsPage() {
                   margin: "0 auto 20px",
                 }}
               >
-                Create an alert rule, then sync a source to see matched tenders
-                and grants here.
+                Set up an alert and new tenders that match it will show here.
               </p>
               <button
                 className="btn primary"
@@ -315,7 +310,7 @@ export default function AlertsPage() {
                   setShowForm(true);
                 }}
               >
-                Create alert rule
+                Set up an alert
               </button>
             </div>
           ) : (
@@ -659,7 +654,7 @@ export default function AlertsPage() {
                   onChange={(e) =>
                     setForm((f) => ({ ...f, name: e.target.value }))
                   }
-                  placeholder="e.g. NHS cyber security"
+                  placeholder="e.g. School roofs in Yorkshire"
                   style={{ width: "100%" }}
                 />
               </div>
@@ -690,7 +685,7 @@ export default function AlertsPage() {
                   onChange={(e) =>
                     setForm((f) => ({ ...f, keywords: e.target.value }))
                   }
-                  placeholder="e.g. cyber security, SOC, managed service"
+                  placeholder="e.g. roof, guttering, single ply"
                   style={{ width: "100%" }}
                 />
               </div>
@@ -712,7 +707,7 @@ export default function AlertsPage() {
                   onChange={(e) =>
                     setForm((f) => ({ ...f, cpv_codes: e.target.value }))
                   }
-                  placeholder="e.g. 72000000, 79711000"
+                  placeholder="e.g. 45261000"
                   style={{ width: "100%" }}
                 />
               </div>
