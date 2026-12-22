@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { draftAnswers } from "@/lib/draft-answers-client";
+import { hasGaps } from "@/lib/opportunity-answers";
 
 interface OppQuestion {
   id: string;
@@ -82,6 +83,7 @@ function QuestionCard({
   const [draft, setDraft] = useState(q.ai_draft ?? "");
   const [saving, setSaving] = useState(false);
   const [answering, setAnswering] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [showCitations, setShowCitations] = useState(false);
 
   // Keep draft in sync if parent updates (render-time state adjust — the
@@ -104,6 +106,7 @@ function QuestionCard({
 
   async function saveDraft(approve = false) {
     setSaving(true);
+    setError(null);
     try {
       const res = await fetch(
         `/api/opportunities/${opportunityId}/questions/${q.id}`,
@@ -121,6 +124,9 @@ function QuestionCard({
         onUpdate(data.question);
         setEditing(false);
         if (approve) onApproval?.();
+      } else {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error ?? "We couldn't save that. Please try again.");
       }
     } finally {
       setSaving(false);
@@ -310,6 +316,7 @@ function QuestionCard({
         {(q.answer_status === "drafted" ||
           q.answer_status === "needs-review") &&
           q.ai_draft &&
+          !hasGaps(q.ai_draft) &&
           !editing && (
             <button
               className="btn"
@@ -516,6 +523,11 @@ function QuestionCard({
             >
               Save & approve
             </button>
+            {error && (
+              <span role="alert" style={{ fontSize: 12, color: "#dc2626" }}>
+                {error}
+              </span>
+            )}
             <button
               className="btn ghost"
               onClick={() => setEditing(false)}

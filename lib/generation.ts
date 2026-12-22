@@ -28,12 +28,12 @@ export async function generateRFPResponse(
   const completion = await openai.chat.completions.parse(
     {
       model: CHAT_MODEL,
+      reasoning_effort: "low",
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
       response_format: RESPONSE_FORMAT,
-      temperature: 0.2,
     },
     options?.signal ? { signal: options.signal } : undefined,
   );
@@ -86,13 +86,17 @@ export async function streamRFPResponse(
 
   const { partialObjectStream, object: objectPromise } = streamObject({
     model: aiOpenAI(CHAT_MODEL),
+    // forceReasoning: this SDK version doesn't know the model takes an effort.
+    providerOptions: {
+      openai: { reasoningEffort: "low", forceReasoning: true },
+    },
     schema: RFPResponseSchema,
     messages: [
       { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
     ],
-    temperature: 0.2,
-    maxOutputTokens: 1500,
+
+    maxOutputTokens: 4000,
     abortSignal: options?.signal,
   });
 

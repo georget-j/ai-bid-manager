@@ -146,10 +146,11 @@ Return ONLY JSON: { "overall_score": <int>, "items": [ { "question_id", "score",
   try {
     const completion = await openai.chat.completions.create({
       model: CHAT_MODEL,
+      reasoning_effort: "none",
       messages: [{ role: "user", content: prompt }],
       response_format: { type: "json_object" },
       temperature: 0.2,
-      max_tokens: 3000,
+      max_completion_tokens: 10000,
     });
     const parsed = JSON.parse(
       completion.choices[0]?.message?.content ?? "{}",

@@ -71,13 +71,14 @@ export async function POST(_request: NextRequest, { params }: Params) {
   try {
     const completion = await openai.chat.completions.create({
       model: CHAT_MODEL,
+      reasoning_effort: "none",
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: userContent },
       ],
       response_format: { type: "json_object" },
       temperature: 0.1,
-      max_tokens: 3000,
+      max_completion_tokens: 10000,
     });
 
     const raw = completion.choices[0]?.message?.content ?? "{}";

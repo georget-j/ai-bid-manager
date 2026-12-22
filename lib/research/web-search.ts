@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { CHAT_MODEL } from "@/lib/openai";
 
 // Grounded web research via OpenAI's Responses API `web_search` tool. Every summary
 // comes back with the source URLs the model actually cited, so callers can keep
@@ -6,10 +7,10 @@ import OpenAI from "openai";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
-// gpt-4o-mini supports the web_search tool via the Responses API. Override-able so the
+// This model supports the web_search tool via the Responses API. Override-able so the
 // model can be bumped without a code change.
 export const WEB_SEARCH_MODEL =
-  process.env.OPENAI_WEBSEARCH_MODEL ?? "gpt-4o-mini";
+  process.env.OPENAI_WEBSEARCH_MODEL ?? CHAT_MODEL;
 
 export interface Citation {
   title: string;
@@ -32,23 +33,24 @@ type AnyRecord = Record<string, any>;
 export async function webSearchSummary(opts: {
   query: string;
   instructions?: string;
-  maxOutputTokens?: number;
+  /** Asked for in words. The token limit is only a safety net (see below). */
+  maxWords?: number;
   contextSize?: "low" | "medium" | "high";
 }): Promise<WebSearchResult> {
-  const {
-    query,
-    instructions,
-    maxOutputTokens = 500,
-    contextSize = "medium",
-  } = opts;
+  const { query, instructions, maxWords = 300, contextSize = "medium" } = opts;
 
-  const input = instructions ? `${instructions}\n\n${query}` : query;
+  const input = [instructions, query, `Write no more than ${maxWords} words.`]
+    .filter(Boolean)
+    .join("\n\n");
 
   const response = await openai.responses.create({
     model: WEB_SEARCH_MODEL,
     tools: [{ type: "web_search", search_context_size: contextSize }],
     input,
-    max_output_tokens: maxOutputTokens,
+    // Searching and thinking count towards this limit, so a tight one ends the
+    // call before the summary is written.
+    max_output_tokens: 3000,
+    reasoning: { effort: "low" },
   });
 
   const text = (response.output_text ?? "").trim();

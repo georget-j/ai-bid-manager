@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { hasGaps } from "@/lib/opportunity-answers";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase";
 
@@ -40,6 +41,12 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     if (!text?.trim()) {
       return NextResponse.json(
         { error: "Write an answer before approving it." },
+        { status: 400 },
+      );
+    }
+    if (hasGaps(text)) {
+      return NextResponse.json(
+        { error: "Fill in the parts marked [ADD: …] before approving this." },
         { status: 400 },
       );
     }

@@ -128,7 +128,7 @@ export async function POST(request: NextRequest, { params }: Params) {
               const retrievedIds = new Set(chunks.map((c) => c.id));
               const { response } = verifyCitations(rawResponse, retrievedIds);
 
-              const fields = answerFields(response);
+              const fields = answerFields(response, chunks);
 
               await supabase
                 .from("opportunity_questions")

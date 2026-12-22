@@ -190,7 +190,7 @@ function response(over: Partial<RFPResponse> = {}): RFPResponse {
 
 describe("what a generated answer becomes", () => {
   it("saves a supported answer as a draft", () => {
-    expect(answerFields(response())).toMatchObject({
+    expect(answerFields(response(), [])).toMatchObject({
       ai_draft: "We renewed the hall roof.",
       answer_status: "drafted",
       confidence_level: "high",
@@ -211,6 +211,7 @@ describe("what a generated answer becomes", () => {
           },
         ],
       } as Partial<RFPResponse>),
+      [],
     );
     expect(f).not.toHaveProperty("ai_draft");
     expect(f.answer_status).toBe("needs-review");
@@ -219,8 +220,37 @@ describe("what a generated answer becomes", () => {
     );
   });
 
+  it("finds the source when the model names it only as evidence", () => {
+    const f = answerFields(
+      response({
+        citations: [],
+        supporting_evidence: [
+          {
+            claim: "£5m cover",
+            source_chunk_ids: [PROFILE_CHUNK_ID],
+            strength: "strong",
+          },
+        ],
+      }),
+      [profileChunk(PROFILE)!],
+    );
+    expect(f.answer_status).toBe("drafted");
+    expect(f.citations).toMatchObject([
+      { source_title: "Your business details", excerpt: "£5m cover" },
+    ]);
+  });
+
+  it("sends an answer with gaps to the firm to finish", () => {
+    const f = answerFields(
+      response({ draft_answer: "We start on [ADD: start date]." }),
+      [],
+    );
+    expect(f.answer_status).toBe("needs-review");
+    expect(f.confidence_reason).toContain("Fill in the parts marked");
+  });
+
   it("never calls an answer without a source confident", () => {
-    const f = answerFields(response({ citations: [] }));
+    const f = answerFields(response({ citations: [] }), []);
     expect(f.ai_draft).toBeDefined();
     expect(f.answer_status).toBe("needs-review");
     expect(f.confidence_level).toBe("low");

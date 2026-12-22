@@ -5,7 +5,7 @@ import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { getOpportunityTenderTexts } from "@/lib/tender-docs";
 import { webSearchSummary, type Citation } from "@/lib/research/web-search";
-import { openai } from "@/lib/openai";
+import { openai, CHAT_MODEL } from "@/lib/openai";
 
 interface Params {
   params: Promise<{ id: string }>;
@@ -40,7 +40,8 @@ async function extractNamedPeople(
   if (!text.trim()) return [];
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      model: CHAT_MODEL,
+      reasoning_effort: "none",
       messages: [
         {
           role: "user",
@@ -48,7 +49,7 @@ async function extractNamedPeople(
         },
       ],
       response_format: { type: "json_object" },
-      max_tokens: 400,
+      max_completion_tokens: 400,
     });
     const parsed = JSON.parse(
       completion.choices[0]?.message?.content ?? "{}",
@@ -110,7 +111,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     query: `Research the UK public-sector buyer "${opp.buyer_name}"${
       opp.buyer_region ? ` (${opp.buyer_region})` : ""
     }. Summarise who they are, what they do, how they are structured, and any recent strategic or procurement priorities a supplier bidding for "${opp.title}" should know.`,
-    maxOutputTokens: 550,
+    maxWords: 350,
   });
 
   const peoplePromises = namedPeople.map((p) =>
@@ -119,7 +120,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       query: `Research the person "${p.name}"${
         p.role ? `, ${p.role}` : ""
       } connected to the UK public-sector buyer "${opp.buyer_name}". Summarise their public professional profile and anything relevant to a supplier engaging with this buyer. If you cannot confidently identify this specific person, say so.`,
-      maxOutputTokens: 350,
+      maxWords: 200,
     }).then((res) => ({
       name: p.name,
       role: p.role,

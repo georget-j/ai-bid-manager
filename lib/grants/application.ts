@@ -36,7 +36,7 @@ export type GrantQuestionSource = "funder-document" | "grant-listing";
 /** An extracted question annotated with its provenance (stored on the draft). */
 export type GrantQuestion = ExtractedQuestion & { source: GrantQuestionSource };
 
-/** Matches the extraction input cap in lib/rfp-extract.ts (text is sliced to 30k). */
+/** One extraction part in lib/rfp-extract.ts, so a grant takes a single AI call. */
 export const QUESTION_TEXT_BUDGET = 30_000;
 
 // Don't bother including a truncated fragment shorter than this — a stub of a document

@@ -153,6 +153,7 @@ async function extractPart(
 
   const completion = await openai.chat.completions.parse({
     model: CHAT_MODEL,
+    reasoning_effort: "low",
     messages: [
       {
         role: "system",
@@ -176,6 +177,10 @@ For each item provide:
 - priority: how much this item matters to winning the bid. "high" = mandatory/pass-fail items or heavily weighted / core scored criteria; "medium" = standard scored questions; "low" = minor, administrative, or guidance items. Mandatory items are always "high"; guidance is always "low".
 
 Smaller tenders often have no numbered questions. They list what to send instead, such as a company overview, references, a method statement, a programme, a priced schedule, insurance certificates or a specification for each part of the works. Make each of those its own item, and keep the detail the buyer asks for in "text". Use question_class "question" where the bidder has to write something, and "requirement" for forms, prices, certificates and confirmations.
+An item is something the bidder has to write, price, send or confirm. A description of the works, the site or how bids are scored is not an item. If it matters to an answer, put the detail in that item's text.
+Where a form only has boxes for prices, names, dates, signatures or a declaration, make one requirement for the whole form that says what it covers. Do not list its boxes.
+Only list what this text asks for, in its own terms. Many notices just describe the works and ask for nothing: return an empty list for those. Never add requirements that tenders usually have.
+When one sentence or list asks for several things, make each its own item. List each thing once. Tenders often end with a list of what to submit that repeats earlier sections: if you already have an item for the methodology, timeline, prices or specifications, do not add the short version from that list.
 Put how, where and when to submit (portal or email address, passwords, file names, deadline) in guidance items, with the exact details.
 
 Include guidance items so buyers' instructions are visible alongside the questions they relate to.
@@ -189,7 +194,6 @@ Skip pure preamble, cover pages, and table-of-contents entries.`,
       },
     ],
     response_format: FORMAT,
-    temperature: 0,
   });
 
   const parsed = completion.choices[0]?.message?.parsed;

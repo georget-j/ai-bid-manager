@@ -30,7 +30,7 @@ Opportunity → extract questions from tender document
   → for each question:
       embed with text-embedding-3-small
       → hybrid search: pgvector cosine + full-text (BM25)
-      → Reciprocal Rank Fusion → gpt-4o-mini rerank (14 → 6 chunks)
+      → Reciprocal Rank Fusion → gpt-6-luna rerank (14 → 6 chunks)
       → GPT-4o structured output (Zod-validated):
             draft answer · executive summary · citations
             confidence level · missing information · next actions
@@ -92,7 +92,7 @@ flowchart LR
 - **Opportunity RFP Response tab** — per-opportunity question list with AI-powered draft answers, editable inline, with compliance matrix generation
 - **Knowledge base** — upload any PDF, DOCX, XLSX, CSV, HTML, JSON, or Markdown file; documents are chunked and embedded for hybrid semantic search
 - **Ask** — single-question RAG with streaming answers, confidence scores, and source citations
-- **Hybrid search** — pgvector cosine similarity + Postgres full-text, merged with Reciprocal Rank Fusion, reranked by gpt-4o-mini
+- **Hybrid search** — pgvector cosine similarity + Postgres full-text, merged with Reciprocal Rank Fusion, reranked by gpt-6-luna
 - **Structured generation** — GPT-4o with a Zod schema: draft answer, executive summary, evidence, citations, confidence, missing information, next actions
 - **Server-verified citations** — cited chunk IDs are cross-checked against the retrieved set; hallucinated citations are stripped before reaching the UI
 - **Review queue** — low-confidence and high-risk answers route to reviewers with email/Slack notification and SLA escalation

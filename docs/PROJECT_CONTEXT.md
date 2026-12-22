@@ -60,7 +60,6 @@ charges only if they win.
   and sends it with the response.
 - Read old `.doc` files. Some buyers still use them, and the firm has to save
   them as `.docx` first.
-- Draft with a stronger model. `lib/openai.ts` uses `gpt-4o-mini` for answers.
 - The public pages and demo data still describe an IT and cyber audience.
 
 ## Working on the code
@@ -99,7 +98,12 @@ Pushing to `main` deploys to production.
 - Migrations are additive and safe to run twice. Apply one before deploying code
   that needs it.
 - The firm's profile is a source for every tender answer (`lib/profile-facts.ts`),
-  unless the bid is for a client. The AI never states a price: the firm does.
+  unless the bid is for a client. The AI never states a price, makes a promise or
+  signs anything: the firm does. It marks what it doesn't know as `[ADD: …]`, and
+  an answer with one of those can't be approved.
+- Every AI feature uses `CHAT_MODEL` in `lib/openai.ts`. When changing it, run a
+  real tender through it and read the answers. OpenAI switches `gpt-4o-mini` off
+  on 14 January 2027, so don't go back to it.
 - Questions are pulled out again whenever a tender file is added. Save them only
   through `saveQuestions`, which never deletes a question that has an answer.
 - A tender's own files are shared between firms. A file a firm uploads is private
