@@ -87,7 +87,9 @@ export async function GET(_request: NextRequest, { params }: Params) {
       rate_bps: WIN_FEE_RATE_BPS,
       terms_version: WIN_FEE_TERMS_VERSION,
       terms: winFeeTerms({ title: opp.title, buyerName: opp.buyer_name }),
-      notice_value: opp.value_amount == null ? null : Number(opp.value_amount),
+      // Some notices carry a placeholder such as £1. Don't quote a fee on it.
+      notice_value:
+        Number(opp.value_amount) >= 1_000 ? Number(opp.value_amount) : null,
     },
   });
 }

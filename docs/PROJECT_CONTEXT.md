@@ -40,7 +40,13 @@ charges only if they win.
 
 ## Open
 
-- Which trade to lead with, and which portals to add.
+- Which trade to lead with. Research recommends roofing: about 37 focused tenders
+  in 13 weeks on Find a Tender, with a median value near £300,000.
+- Which portals to connect. None beyond the four feeds is clear to read
+  automatically yet: ProContract's terms don't mention it (ask Proactis first),
+  eTendersNI uses a CAPTCHA and Delta needs a login. `lib/portals.ts` links to
+  them instead.
+- Whether the 3% applies to the value awarded or to payments as they are received.
 - Whether a percentage fee is allowed on grants. The fee applies to tenders only.
 - The wording in `lib/win-fee.ts` is a draft. It needs a solicitor before
   `WIN_FEE_ENABLED` is turned on.

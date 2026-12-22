@@ -354,6 +354,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/my-opportunities", label: "Matched to you", icon: ICONS.star },
       { href: "/pipeline", label: "Bid pipeline", icon: ICONS.pipeline },
       { href: "/buyers", label: "Buyers", icon: ICONS.building },
+      { href: "/more-portals", label: "More portals", icon: ICONS.nodes },
     ],
   },
   {

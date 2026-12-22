@@ -155,7 +155,7 @@ export function WinFeePanel({
           Pay nothing unless you win. If you do, the fee is{" "}
           <strong>{formatRate(offer.rate_bps)}</strong> of the value awarded to
           you.
-          {offer.notice_value != null && offer.notice_value > 0 && (
+          {offer.notice_value != null && (
             <>
               {" "}
               The notice puts this tender at {formatPounds(offer.notice_value)},

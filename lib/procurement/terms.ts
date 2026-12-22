@@ -1,0 +1,35 @@
+// Matching the words a business uses against notice text. Terms match from the
+// start of a word, so "roof" finds "roofing" and "re-roofing" but not
+// "waterproof", and "gates" doesn't match "mitigates".
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function mentionsTerm(text: string, term: string): boolean {
+  const t = term.trim();
+  if (!t) return false;
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(t)}`, "iu").test(text);
+}
+
+const MAX_TITLE_TERMS = 25;
+
+/** Terms worth searching titles for: distinct, and long enough to mean something. */
+export function titleSearchTerms(terms: string[]): string[] {
+  const seen = new Set<string>();
+  for (const term of terms) {
+    const t = term.trim().toLowerCase();
+    if (t.length >= 3) seen.add(t);
+  }
+  return [...seen].slice(0, MAX_TITLE_TERMS);
+}
+
+/**
+ * The same rule as mentionsTerm, as a PostgREST filter on title. \m is
+ * Postgres's start-of-word. Inside PostgREST's quoted values, backslashes and
+ * quotes are escaped with a backslash.
+ */
+export function titleTermFilter(term: string): string {
+  const pattern = `\\m${escapeRegExp(term)}`;
+  return `title.imatch."${pattern.replace(/[\\"]/g, "\\$&")}"`;
+}

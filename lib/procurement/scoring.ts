@@ -5,6 +5,7 @@ import type {
   RecommendedAction,
 } from "./types";
 import { matchCpvCodes } from "./cpv";
+import { mentionsTerm } from "./terms";
 
 export interface ScoringResult {
   fitScore: number;
@@ -78,9 +79,7 @@ export function scoreOpportunity(
     ...profile.services,
     ...profile.sectors,
   ];
-  const keywordMatches = keywords.filter((kw) =>
-    text.includes(kw.toLowerCase()),
-  );
+  const keywordMatches = keywords.filter((kw) => mentionsTerm(text, kw));
   if (keywordMatches.length > 0) {
     const pts = Math.min(20, keywordMatches.length * 5);
     score += pts;

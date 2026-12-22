@@ -33,6 +33,7 @@ describe("sidebar navigation structure", () => {
       ["Matched to you", "/my-opportunities"],
       ["Bid pipeline", "/pipeline"],
       ["Buyers", "/buyers"],
+      ["More portals", "/more-portals"],
     ]);
   });
 
