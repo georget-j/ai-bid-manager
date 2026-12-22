@@ -1,7 +1,11 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { hashPayload } from "./hash";
 import { matchAlertsForOpportunities } from "./alerts";
 import { dropAlreadyListed } from "./duplicates";
+import { archiveNotices } from "@/lib/catalog/archive";
+import { RateLimitedError } from "@/lib/catalog/feed";
+import { nextDueAt } from "@/lib/catalog/schedule";
 import type {
   ProcurementSourceConnector,
   NormalizedOpportunity,
@@ -21,18 +25,18 @@ export interface SyncResult {
   nextCursor: string | null;
 }
 
+const DEFAULT_CADENCE_MINUTES = 20 * 60;
 const LOOKBACK_HOURS = Number(
   process.env.PROCUREMENT_SYNC_LOOKBACK_HOURS ?? "24",
 );
 const SYNC_LIMIT = Number(process.env.PROCUREMENT_SYNC_LIMIT ?? "100");
 // Max pages per syncSource call — prevents runaway fetches / Vercel timeouts
 const MAX_PAGES = Number(process.env.PROCUREMENT_MAX_PAGES ?? "20");
-// Safety overlap subtracted from last_successful_sync_at so notices published right at
-// a window boundary (or during a partially-failed run) are never skipped. Dedup makes
-// re-fetching the overlap harmless. Default 24h to match the once-daily cron cadence:
-// even a fully-missed run is recovered next time (`from` anchors to the last SUCCESS).
+// Each window starts this long before the last one ended, in case a source publishes
+// a notice late. Dedup makes reading it again harmless. A missed run needs no overlap:
+// windows start from the last complete one, however long ago that was.
 const OVERLAP_MINUTES = Number(
-  process.env.PROCUREMENT_SYNC_OVERLAP_MINUTES ?? "1440",
+  process.env.PROCUREMENT_SYNC_OVERLAP_MINUTES ?? "360",
 );
 
 export async function syncSource(
@@ -86,7 +90,14 @@ export async function syncSource(
             OVERLAP_MINUTES * 60 * 1000,
         )
       : new Date(now.getTime() - LOOKBACK_HOURS * 60 * 60 * 1000));
-  const to = options.toDate ?? now;
+  // An unfinished walk keeps the end date it started with.
+  const resuming =
+    options.cursor === undefined &&
+    !options.fromDate &&
+    Boolean(sourceRow?.last_cursor);
+  const to =
+    options.toDate ??
+    (resuming && sourceRow?.window_to ? new Date(sourceRow.window_to) : now);
 
   // For explicit date ranges (backfills) always start at offset 0 unless an
   // explicit cursor is provided. For incremental syncs, continue from the DB.
@@ -100,6 +111,8 @@ export async function syncSource(
   const pageLimit = options.maxPages ?? MAX_PAGES;
   let currentCursor = startCursor;
   let hasMoreAfterCap = false;
+  // Something wasn't stored, so this window has to be read again.
+  let incomplete = false;
 
   // Paginate until exhausted or page limit reached
   while (totalPages < pageLimit) {
@@ -113,6 +126,11 @@ export async function syncSource(
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      if (err instanceof RateLimitedError) {
+        // Keep the place and carry on next run.
+        hasMoreAfterCap = true;
+        break;
+      }
       if (totalPages === 0) {
         // A backfill blip must NOT clobber the forward-sync status (it runs
         // against old windows and is best-effort). For a forward page-0 failure
@@ -120,7 +138,15 @@ export async function syncSource(
         // cursor can't wedge the source — the next run restarts from the date
         // window, which dedup makes idempotent.
         if (!options.backfill) {
-          await updateSourceError(supabase, connector.sourceName, msg);
+          await updateSourceError(supabase, sourceRow, connector.sourceName, msg);
+          await recordRun(supabase, {
+            source_name: connector.sourceName,
+            started_at: now.toISOString(),
+            window_from: from.toISOString(),
+            window_to: to.toISOString(),
+            complete: false,
+            errors: [msg],
+          });
         }
         return {
           source: connector.sourceName,
@@ -136,6 +162,10 @@ export async function syncSource(
         };
       }
       errors.push(`page ${totalPages + 1} fetch: ${msg}`);
+      // Try this page again next run. If it fails again as the first page, the
+      // cursor is cleared and the window starts over.
+      incomplete = true;
+      hasMoreAfterCap = true;
       break;
     }
 
@@ -143,6 +173,10 @@ export async function syncSource(
     const nextPageCursor: string | null = fetchResult.nextCursor ?? null;
     totalFetched += rawItems.length;
     totalPages++;
+    if (fetchResult.partial) {
+      errors.push(fetchResult.partial);
+      incomplete = true;
+    }
 
     // ── Bulk page processing ────────────────────────────────────────────────
     // Dedup against already-stored content hashes (chunked .in() to bound the
@@ -188,15 +222,14 @@ export async function syncSource(
         fetched_at: fetchResult.fetchedAt,
         parser_version: "1",
       }));
-      const { error: rawErr } = await supabase
-        .from("raw_notices")
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .upsert(rawRows as any, {
-          onConflict: "source_name,source_notice_id,content_hash",
-          ignoreDuplicates: true,
-        });
-      if (rawErr) errors.push(`raw_notices: ${rawErr.message}`);
-      else rawStored += freshItems.length;
+      const archiveError = await archiveNotices(
+        supabase,
+        connector.sourceName,
+        fetchResult.fetchedAt,
+        freshItems.map((i) => i.raw),
+      );
+      // The archive is a backup. Losing a page of it mustn't hold up tenders.
+      if (archiveError) errors.push(`archive: ${archiveError}`);
 
       const normResults = await Promise.allSettled(
         freshItems.map((i) => connector.normalize(i.raw)),
@@ -219,27 +252,28 @@ export async function syncSource(
         : [...oppByKey.values()];
       const oppRows = opps.map(toOpportunityRow);
 
-      if (oppRows.length > 0) {
-        // ignoreDuplicates:false so incremental syncs keep existing
-        // opportunities fresh (status/award updates); .select() returns the
-        // upserted ids for alert matching.
-        const { data: upData, error: oppErr } = await supabase
-          .from("opportunities")
+      const stored = await storeOpportunities(supabase, oppRows);
+      errors.push(...stored.errors);
+      opportunitiesErrored += oppRows.length - stored.ids.length;
+      opportunitiesUpserted += stored.ids.length;
+      upsertedIds.push(...stored.ids);
+
+      if (oppRows.length > 0 && stored.ids.length === 0) {
+        // Nothing went in, so the database is the problem, not a notice. Without
+        // receipts, the next run reads these notices again.
+        incomplete = true;
+      } else {
+        await linkVersions(supabase, oppRows, errors);
+        // Receipts go last: a notice with a receipt is never read again.
+        const { error: rawErr } = await supabase
+          .from("raw_notices")
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .upsert(oppRows as any, {
-            onConflict: "source_name,source_notice_id",
-            ignoreDuplicates: false,
-          })
-          .select("id");
-        if (oppErr) {
-          errors.push(`opportunities: ${oppErr.message}`);
-          opportunitiesErrored += oppRows.length;
-        } else {
-          opportunitiesUpserted += oppRows.length;
-          for (const row of upData ?? []) {
-            if (row?.id) upsertedIds.push(row.id);
-          }
-        }
+          .upsert(rawRows as any, {
+            onConflict: "source_name,source_notice_id,content_hash",
+            ignoreDuplicates: true,
+          });
+        if (rawErr) errors.push(`raw_notices: ${rawErr.message}`);
+        else rawStored += freshItems.length;
       }
     }
 
@@ -272,18 +306,51 @@ export async function syncSource(
     }
   }
 
-  // Don't mutate source-row state during backfills
+  const complete = !hasMoreAfterCap && !incomplete;
+  // A window chosen by hand only moves the routine sync's place if it covers
+  // everything since that place.
+  const place = sourceRow?.last_successful_sync_at
+    ? new Date(sourceRow.last_successful_sync_at)
+    : null;
+  const routine =
+    !options.fromDate || !place || (from <= place && to >= place);
+
   if (!options.backfill) {
+    await recordRun(supabase, {
+      source_name: connector.sourceName,
+      started_at: now.toISOString(),
+      window_from: from.toISOString(),
+      window_to: to.toISOString(),
+      pages: totalPages,
+      fetched: totalFetched,
+      stored: opportunitiesUpserted,
+      duplicates: duplicatesSkipped,
+      complete,
+      errors: errors.slice(0, 20),
+    });
+  }
+
+  // Don't mutate source-row state during backfills
+  if (!options.backfill && routine) {
     await supabase
       .from("sources")
       .update({
-        last_successful_sync_at:
-          rawStored > 0
-            ? now.toISOString()
-            : sourceRow?.last_successful_sync_at,
-        // Persist the cursor only if we hit the page cap mid-window so the
-        // next routine sync can continue where we left off.
+        // Everything up to `to` is stored only once the walk is finished.
+        last_successful_sync_at: complete
+          ? to.toISOString()
+          : sourceRow?.last_successful_sync_at,
         last_cursor: hasMoreAfterCap ? currentCursor : null,
+        window_to: hasMoreAfterCap ? to.toISOString() : null,
+        next_due_at: nextDueAt(
+          new Date(),
+          sourceRow?.cadence_minutes ?? DEFAULT_CADENCE_MINUTES,
+          sourceRow?.consecutive_failures ?? 0,
+          { complete, failed: incomplete },
+        ).toISOString(),
+        locked_until: null,
+        consecutive_failures: incomplete
+          ? (sourceRow?.consecutive_failures ?? 0) + 1
+          : 0,
         last_error: errors.length > 0 ? errors[0] : null,
         // Sync-health (migration 048)
         last_run_at: now.toISOString(),
@@ -360,12 +427,79 @@ function extractOcid(raw: unknown): string | null {
   return typeof r?.ocid === "string" ? r.ocid : null;
 }
 
+/**
+ * Upsert a page. One notice the database refuses fails the whole statement, so a
+ * failed page is retried a notice at a time to lose only the bad one.
+ */
+async function storeOpportunities(
+  supabase: SupabaseClient,
+  rows: Array<Record<string, unknown>>,
+): Promise<{ ids: string[]; errors: string[] }> {
+  const upsert = (batch: Array<Record<string, unknown>>) =>
+    supabase
+      .from("opportunities")
+      .upsert(batch, {
+        onConflict: "source_name,source_notice_id",
+        ignoreDuplicates: false,
+      })
+      .select("id");
+
+  if (rows.length === 0) return { ids: [], errors: [] };
+  const { data, error } = await upsert(rows);
+  if (!error) return { ids: (data ?? []).map((r) => r.id), errors: [] };
+  if (rows.length === 1) {
+    return {
+      ids: [],
+      errors: [`${rows[0].source_notice_id}: ${error.message}`],
+    };
+  }
+
+  const ids: string[] = [];
+  const errors: string[] = [];
+  for (const row of rows) {
+    const one = await upsert([row]);
+    if (one.error) errors.push(`${row.source_notice_id}: ${one.error.message}`);
+    else ids.push(...(one.data ?? []).map((r) => r.id));
+    if (ids.length === 0 && errors.length === 3) break; // the database is down
+  }
+  return { ids, errors };
+}
+
+/** Link these notices to other notices about the same tenders. */
+async function linkVersions(
+  supabase: SupabaseClient,
+  rows: Array<Record<string, unknown>>,
+  errors: string[],
+) {
+  const ocids = [
+    ...new Set(rows.map((r) => r.canonical_ocid).filter(Boolean)),
+  ];
+  if (ocids.length === 0) return;
+  const { error } = await supabase.rpc("link_notice_versions", {
+    p_ocids: ocids,
+  });
+  if (error) errors.push(`link versions: ${error.message}`);
+}
+
+async function recordRun(
+  supabase: SupabaseClient,
+  run: Record<string, unknown>,
+) {
+  const { error } = await supabase.from("source_runs").insert(run);
+  if (error) console.error(`[source_runs] ${error.message}`);
+}
+
 async function updateSourceError(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  supabase: any,
+  supabase: SupabaseClient,
+  sourceRow: {
+    cadence_minutes?: number;
+    consecutive_failures?: number;
+  } | null,
   name: string,
   message: string,
 ) {
+  const now = new Date();
+  const failures = sourceRow?.consecutive_failures ?? 0;
   await supabase
     .from("sources")
     .update({
@@ -374,7 +508,17 @@ async function updateSourceError(
       // a page-0 failure) this lets the source self-recover next run. If the
       // cursor was already null this is a harmless no-op.
       last_cursor: null,
-      updated_at: new Date().toISOString(),
+      window_to: null,
+      last_run_at: now.toISOString(),
+      next_due_at: nextDueAt(
+        now,
+        sourceRow?.cadence_minutes ?? DEFAULT_CADENCE_MINUTES,
+        failures,
+        { complete: false, failed: true },
+      ).toISOString(),
+      locked_until: null,
+      consecutive_failures: failures + 1,
+      updated_at: now.toISOString(),
     })
     .eq("name", name);
 }
@@ -504,6 +648,7 @@ export async function syncPage(
       errors.push(`opportunities: ${oppErr.message}`);
     } else {
       opportunitiesUpserted = oppRows.length;
+      await linkVersions(supabase, oppRows, errors);
     }
   }
 

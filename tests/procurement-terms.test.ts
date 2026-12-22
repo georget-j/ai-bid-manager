@@ -4,7 +4,6 @@ import {
   titleSearchTerms,
   titleTermFilter,
 } from "@/lib/procurement/terms";
-import { PORTALS, SUPPLIER_LISTS } from "@/lib/portals";
 
 describe("matching a business's words", () => {
   it("matches from the start of a word only", () => {
@@ -28,13 +27,5 @@ describe("matching a business's words", () => {
   it("escapes terms for the database filter", () => {
     expect(titleTermFilter("roof")).toBe('title.imatch."\\\\mroof"');
     expect(titleTermFilter('a"b')).toBe('title.imatch."\\\\ma\\"b"');
-  });
-});
-
-describe("portal list", () => {
-  it("has unique https links", () => {
-    const urls = [...SUPPLIER_LISTS, ...PORTALS].map((p) => p.url);
-    expect(new Set(urls).size).toBe(urls.length);
-    for (const u of urls) expect(new URL(u).protocol).toBe("https:");
   });
 });

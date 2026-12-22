@@ -4,6 +4,7 @@ import type {
   SourceFetchResult,
   NormalizedOpportunity,
 } from "../types";
+import { fetchFeedJson } from "@/lib/catalog/feed";
 import { normalizeOcdsRelease } from "../normalizers/ocds";
 
 const BASE_URL =
@@ -50,39 +51,10 @@ export const findTenderConnector: ProcurementSourceConnector = {
             return url.toString();
           })();
 
-    const response = await fetch(fetchUrl, {
-      headers: {
-        Accept: "application/json",
-        // Identify the client — some gov.uk WAFs reject requests with no/bot UA.
-        "User-Agent": USER_AGENT,
-      },
-      signal: AbortSignal.timeout(30_000),
-    });
-
-    if (!response.ok) {
-      // These OCDS feeds return a 4xx once a cursor runs past the end of the
-      // result set. When paging (cursor set), treat that as "no more data"
-      // rather than a hard failure; a first-page error (no cursor) is real.
-      if (cursor && response.status >= 400 && response.status < 500) {
-        return {
-          sourceName: "find-tender",
-          rawItems: [],
-          nextCursor: null,
-          fetchedAt: new Date().toISOString(),
-          hasMore: false,
-        };
-      }
-      // Capture the body — the WAF/error reason lives here, not in statusText.
-      const body = await response.text().catch(() => "");
-      const detail = body
-        ? ` — ${body.slice(0, 200).replace(/\s+/g, " ")}`
-        : "";
-      throw new Error(
-        `Find a Tender API returned ${response.status}: ${response.statusText}${detail}`,
-      );
-    }
-
-    const payload = (await response.json()) as AnyRecord;
+    const payload = (await fetchFeedJson(
+      "Find a Tender",
+      fetchUrl,
+    )) as AnyRecord;
 
     // The API may return releases at top level or nested in packages
     const rawItems: unknown[] = Array.isArray(payload.releases)
@@ -109,11 +81,7 @@ export const findTenderConnector: ProcurementSourceConnector = {
   },
 
   async normalize(raw: unknown): Promise<NormalizedOpportunity[]> {
-    try {
-      return [normalizeOcdsRelease(raw, "find-tender")];
-    } catch {
-      return [];
-    }
+    return [normalizeOcdsRelease(raw, "find-tender")];
   },
 };
 
