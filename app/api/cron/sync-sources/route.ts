@@ -1,22 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { syncSource } from "@/lib/procurement/sync";
-import { findTenderConnector } from "@/lib/procurement/connectors/find-tender";
-import { contractsFinderConnector } from "@/lib/procurement/connectors/contracts-finder";
-import { publicContractsScotlandConnector } from "@/lib/procurement/connectors/public-contracts-scotland";
-import { sell2walesConnector } from "@/lib/procurement/connectors/sell2wales";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { pruneRawReceipts } from "@/lib/catalog-retention";
-import type { ProcurementSourceConnector } from "@/lib/procurement/types";
+import { CONNECTORS } from "@/lib/procurement/connectors";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // 5 min — sources can be slow
-
-const ALL_CONNECTORS: ProcurementSourceConnector[] = [
-  findTenderConnector,
-  contractsFinderConnector,
-  publicContractsScotlandConnector,
-  sell2walesConnector,
-];
 
 export async function GET(request: NextRequest) {
   // Require CRON_SECRET — same pattern as /api/cron/escalate
@@ -32,6 +21,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Portals that repeat the national feeds run on their own later schedule
+  // (?portals=1), so notices the feeds already have can be left out.
+  const portals = request.nextUrl.searchParams.get("portals") === "1";
+  const connectors = CONNECTORS.filter(
+    (c) => Boolean(c.overlapsNational) === portals,
+  );
+
   const supabase = getServiceSupabase();
   const { data: enabledSources } = await supabase
     .from("sources")
@@ -39,7 +35,7 @@ export async function GET(request: NextRequest) {
     .eq("enabled", true);
 
   const enabledNames = new Set((enabledSources ?? []).map((s) => s.name));
-  const enabled = ALL_CONNECTORS.filter((c) => enabledNames.has(c.sourceName));
+  const enabled = connectors.filter((c) => enabledNames.has(c.sourceName));
 
   if (enabled.length === 0) {
     return NextResponse.json({ message: "No sources enabled", results: [] });
@@ -93,7 +89,7 @@ export async function GET(request: NextRequest) {
   const HISTORY_FLOOR = new Date(Date.now() - 2 * 365 * 24 * 60 * 60 * 1000);
   const CHUNK_MS = 14 * 24 * 60 * 60 * 1000;
   const catchUp: Array<Record<string, unknown>> = [];
-  const byName = new Map(ALL_CONNECTORS.map((c) => [c.sourceName, c]));
+  const byName = new Map(connectors.map((c) => [c.sourceName, c]));
 
   // Historical backfills can add years of notices. Keep them opt-in while this
   // portfolio runs within the Free database allowance.

@@ -134,6 +134,11 @@ export default function PipelinePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>("all");
+  const [updateError, setUpdateError] = useState<{
+    itemId: string;
+    message: string;
+    needsResult: boolean;
+  } | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
   const [clientFilter, setClientFilter] = useState<string>("");
@@ -170,6 +175,8 @@ export default function PipelinePage() {
 
   async function updateStatus(id: string, status: BidPipelineStatus) {
     setUpdatingId(id);
+    setUpdateError(null);
+    const failed = "That didn't save. Try again.";
     try {
       const res = await fetch(`/api/pipeline/${id}`, {
         method: "PATCH",
@@ -180,7 +187,16 @@ export default function PipelinePage() {
         setItems((prev) =>
           prev.map((item) => (item.id === id ? { ...item, status } : item)),
         );
+      } else {
+        const body = (await res.json()) as { error?: string; code?: string };
+        setUpdateError({
+          itemId: id,
+          message: body.error ?? failed,
+          needsResult: body.code === "win-fee-result",
+        });
       }
+    } catch {
+      setUpdateError({ itemId: id, message: failed, needsResult: false });
     } finally {
       setUpdatingId(null);
     }
@@ -622,6 +638,23 @@ export default function PipelinePage() {
                       </>
                     )}
                   </div>
+
+                  {updateError?.itemId === item.id && (
+                    <p
+                      role="alert"
+                      style={{ fontSize: 12.5, color: "#dc2626", marginTop: 8 }}
+                    >
+                      {updateError.message}{" "}
+                      {updateError.needsResult && (
+                        <Link
+                          href={`/opportunities/${item.opportunity_id}/rfp#win-fee`}
+                          style={{ color: "var(--accent)" }}
+                        >
+                          Record the result
+                        </Link>
+                      )}
+                    </p>
+                  )}
 
                   {/* Question progress + matrix quick-links */}
                   {(item.question_count > 0 || item.matrix_count > 0) && (

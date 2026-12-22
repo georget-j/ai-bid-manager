@@ -1,3 +1,4 @@
+import { TRADES, tradeSearchPrefix } from "@/lib/trades";
 import Link from "next/link";
 import { listOpportunities } from "@/lib/procurement/data";
 import { getIsOperator } from "@/lib/admin-auth";
@@ -60,9 +61,16 @@ const SOURCE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "contracts-finder", label: "Contracts Finder" },
   { value: "public-contracts-scotland", label: "Public Contracts Scotland" },
   { value: "sell2wales", label: "Sell2Wales" },
+  { value: "procontract", label: "ProContract" },
   { value: "etenders-ni", label: "eTenders NI" },
   { value: "manual-upload", label: "Manual upload" },
 ];
+
+// One entry per trade, searched by the trade's main CPV code.
+const TRADE_OPTIONS = TRADES.map((t) => ({
+  value: tradeSearchPrefix(t),
+  label: t.label,
+}));
 
 // CPV divisions (2-digit prefix) most relevant to UK public-sector SME suppliers.
 const SECTOR_OPTIONS: Array<{ value: string; label: string }> = [
@@ -223,12 +231,21 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
             className="input"
             style={{ flex: "0 0 200px" }}
           >
-            <option value="">All sectors</option>
-            {SECTOR_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
+            <option value="">All trades and sectors</option>
+            <optgroup label="Trades">
+              {TRADE_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Sectors">
+              {SECTOR_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </optgroup>
           </select>
           <select
             name="source"

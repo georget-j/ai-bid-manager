@@ -1,22 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { syncSource } from "@/lib/procurement/sync";
-import { findTenderConnector } from "@/lib/procurement/connectors/find-tender";
-import { contractsFinderConnector } from "@/lib/procurement/connectors/contracts-finder";
-import { publicContractsScotlandConnector } from "@/lib/procurement/connectors/public-contracts-scotland";
-import { sell2walesConnector } from "@/lib/procurement/connectors/sell2wales";
 import { getServiceSupabase } from "@/lib/supabase-service";
-import type { ProcurementSourceConnector } from "@/lib/procurement/types";
+import { CONNECTORS } from "@/lib/procurement/connectors";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // sources can be slow; allow a full sweep
-
-const ALL_CONNECTORS: ProcurementSourceConnector[] = [
-  findTenderConnector,
-  contractsFinderConnector,
-  publicContractsScotlandConnector,
-  sell2walesConnector,
-];
 
 // "Sync all" pulls a fixed recent window for EVERY enabled source so the result
 // is predictable ("the last week") rather than each source's incremental lag.
@@ -38,7 +27,7 @@ export async function POST() {
     .eq("enabled", true);
 
   const enabledNames = new Set((enabledSources ?? []).map((s) => s.name));
-  const enabledConnectors = ALL_CONNECTORS.filter((c) =>
+  const enabledConnectors = CONNECTORS.filter((c) =>
     enabledNames.has(c.sourceName),
   );
 

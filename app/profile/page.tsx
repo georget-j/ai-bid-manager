@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ProfileAiFill } from "@/components/ProfileAiFill";
+import { TRADES, selectedTrades, toggleTrade } from "@/lib/trades";
 import {
   computeProfileSections,
   profileCompletenessPct,
@@ -244,6 +245,36 @@ export default function ProfilePage() {
             options={ORG_TYPES.map((t) => ({ value: t, label: t }))}
             placeholder="Select type…"
             style={{ marginBottom: 4 }}
+          />
+        </SectionCard>
+
+        <SectionCard
+          title="Your trade"
+          hint="Pick every trade you want work in. This fills in the services, keywords and CPV codes below that match you to tenders. You can edit them."
+        >
+          <ChipToggleGroup
+            label="Trades"
+            options={TRADES.map((t) => t.label)}
+            selected={selectedTrades(splitTags(form.cpv_codes)).map(
+              (t) => t.label,
+            )}
+            onToggle={(label) => {
+              const trade = TRADES.find((t) => t.label === label);
+              if (!trade) return;
+              const next = toggleTrade(
+                {
+                  cpv_codes: splitTags(form.cpv_codes),
+                  services: splitTags(form.services),
+                  keywords: splitTags(form.keywords),
+                },
+                trade.id,
+              );
+              update({
+                cpv_codes: next.cpv_codes.join(", "),
+                services: next.services.join(", "),
+                keywords: next.keywords.join(", "),
+              });
+            }}
           />
         </SectionCard>
 

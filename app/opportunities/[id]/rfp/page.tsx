@@ -4,6 +4,7 @@ import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { OpportunityTabs } from "../OpportunityTabs";
 import { RFPWorkflow } from "./RFPWorkflow";
+import { isWinFeeEnabled } from "@/lib/win-fee";
 import { SaveAsDraftButton } from "./SaveAsDraftButton";
 import type { NormalizedDocument } from "@/lib/procurement/types";
 
@@ -87,6 +88,7 @@ export default async function RFPResponsePage({ params }: PageProps) {
         }}
         initialDocs={docs}
         initialCounts={initialCounts}
+        winFeeEnabled={isWinFeeEnabled()}
       />
     </div>
   );

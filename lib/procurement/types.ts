@@ -3,6 +3,7 @@ export type ProcurementSourceName =
   | "contracts-finder"
   | "public-contracts-scotland"
   | "sell2wales"
+  | "procontract"
   | "etenders-ni"
   | "manual-upload";
 
@@ -371,6 +372,12 @@ export interface ProcurementSourceConnector {
   sourceName: ProcurementSourceName;
   displayName: string;
   baseUrl: string;
+  /**
+   * True for a portal whose notices mostly appear on the national feeds too.
+   * It syncs after them, notices they already have are left out, and it lists
+   * only open notices, so there is no history to backfill.
+   */
+  overlapsNational?: boolean;
   fetchSince(params: FetchSinceParams): Promise<SourceFetchResult>;
   normalize(raw: unknown): Promise<NormalizedOpportunity[]>;
 }
