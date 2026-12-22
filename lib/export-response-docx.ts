@@ -278,7 +278,7 @@ function renderSection(
         new Paragraph({
           spacing: { after: 120 },
           children: [
-            ...(forBuyer
+            ...(forBuyer || !item.ai_draft
               ? []
               : [
                   new TextRun({
