@@ -33,7 +33,9 @@ export async function POST(_request: NextRequest, { params }: Params) {
     supabase.from("opportunities").select("title").eq("id", id).maybeSingle(),
     supabase
       .from("opportunity_questions")
-      .select("question_text, section_ref, question_type")
+      .select(
+        "question_text, section_ref, question_type, question_class, word_limit, is_mandatory, priority",
+      )
       .eq("opportunity_id", id)
       .eq("org_id", orgId)
       .order("created_at", { ascending: true }),
@@ -52,10 +54,10 @@ export async function POST(_request: NextRequest, { params }: Params) {
     section: (q.section_ref as string | null) ?? "",
     topic: TYPE_TO_TOPIC[q.question_type as string] ?? "general",
     risk_level: "medium",
-    question_class: "question",
-    word_limit: null,
-    mandatory: false,
-    priority: "medium",
+    question_class: (q.question_class as string | null) ?? "question",
+    word_limit: (q.word_limit as number | null) ?? null,
+    mandatory: Boolean(q.is_mandatory),
+    priority: (q.priority as string | null) ?? "medium",
   }));
 
   const draft = await createResponseDraft(orgId, {

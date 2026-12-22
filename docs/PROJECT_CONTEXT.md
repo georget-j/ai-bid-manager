@@ -56,6 +56,10 @@ charges only if they win.
 
 - Check reported results against published award notices, which already arrive in
   the tender feeds, and prompt when a tender the business answered is awarded.
+- Fill in the buyer's own pricing form. Today the firm downloads it, completes it
+  and sends it with the response.
+- Read old `.doc` files. Some buyers still use them, and the firm has to save
+  them as `.docx` first.
 - Draft with a stronger model. `lib/openai.ts` uses `gpt-4o-mini` for answers.
 - The public pages and demo data still describe an IT and cyber audience.
 
@@ -94,6 +98,14 @@ Pushing to `main` deploys to production.
   on business data must filter by `getRequestOrgId()`.
 - Migrations are additive and safe to run twice. Apply one before deploying code
   that needs it.
+- The firm's profile is a source for every tender answer (`lib/profile-facts.ts`),
+  unless the bid is for a client. The AI never states a price: the firm does.
+- Questions are pulled out again whenever a tender file is added. Save them only
+  through `saveQuestions`, which never deletes a question that has an answer.
+- A tender's own files are shared between firms. A file a firm uploads is private
+  to it (`org_tender_documents`), so read both with `getOpportunityTenderTexts`.
+- "Approved only" is the Word file for the buyer. Notes, counts and labels go in
+  the working copy only.
 - Compare CPV codes with `matchCpvCodes`, never `===`. They are a hierarchy.
 - A new tender portal is a `ProcurementSourceConnector` that normalises to
   `NormalizedOpportunity`, plus a row in `sources`. Check the portal's terms allow

@@ -4,6 +4,10 @@ import { getServiceSupabase } from "@/lib/supabase-service";
 import { retrieveChunks } from "@/lib/retrieval";
 import { generateRFPResponse } from "@/lib/generation";
 import { verifyCitations } from "@/lib/citations";
+import { withWordLimit } from "@/lib/prompts";
+import { getOrgProfile } from "@/lib/procurement/data";
+import { profileChunk } from "@/lib/profile-facts";
+import { answerFields } from "@/lib/opportunity-answers";
 
 interface Params {
   params: Promise<{ id: string }>;
@@ -13,6 +17,10 @@ interface Params {
 // default serverless timeout was silently truncating the SSE batch mid-flight, so
 // later questions were never written. Raise to the platform max.
 export const maxDuration = 60;
+
+// Start no new batch after this, so the last one finishes inside maxDuration.
+// The page asks again for whatever is left (see draftAnswers).
+const STOP_STARTING_AFTER_MS = 35_000;
 
 const encoder = new TextEncoder();
 
@@ -28,6 +36,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     });
   }
 
+  const startedAt = Date.now();
   const { id } = await params;
 
   // Optional filter: only answer specific question IDs (used by per-row Answer button)
@@ -54,7 +63,7 @@ export async function POST(request: NextRequest, { params }: Params) {
 
   let query = supabase
     .from("opportunity_questions")
-    .select("id, question_text, answer_status")
+    .select("id, question_text, word_limit")
     .eq("opportunity_id", id)
     .eq("org_id", orgId);
 
@@ -87,6 +96,10 @@ export async function POST(request: NextRequest, { params }: Params) {
     );
   }
 
+  // The firm's own details are a source for every answer. When the bid is for a
+  // client, the profile describes someone else, so leave it out.
+  const profile = clientId ? null : profileChunk(await getOrgProfile(orgId));
+
   const total = questions.length;
   let answered = 0;
 
@@ -96,36 +109,31 @@ export async function POST(request: NextRequest, { params }: Params) {
 
       const CONCURRENCY = 3;
       for (let i = 0; i < questions.length; i += CONCURRENCY) {
+        if (Date.now() - startedAt > STOP_STARTING_AFTER_MS) break;
         const batch = questions.slice(i, i + CONCURRENCY);
 
         await Promise.allSettled(
           batch.map(async (q) => {
             try {
-              const chunks = await retrieveChunks(
+              const found = await retrieveChunks(
                 q.question_text,
                 orgId,
                 clientId,
               );
+              const chunks = profile ? [profile, ...found] : found;
               const rawResponse = await generateRFPResponse(
-                q.question_text,
+                withWordLimit(q.question_text, q.word_limit),
                 chunks,
               );
               const retrievedIds = new Set(chunks.map((c) => c.id));
               const { response } = verifyCitations(rawResponse, retrievedIds);
 
-              const confLevel = response.confidence?.level ?? "low";
-              const confScore =
-                confLevel === "high" ? 85 : confLevel === "medium" ? 60 : 35;
+              const fields = answerFields(response);
 
               await supabase
                 .from("opportunity_questions")
                 .update({
-                  ai_draft: response.draft_answer,
-                  answer_status: confScore >= 60 ? "drafted" : "needs-review",
-                  confidence_level: confLevel,
-                  confidence_score: confScore,
-                  confidence_reason: response.confidence?.reason ?? null,
-                  citations: response.citations ?? [],
+                  ...fields,
                   updated_at: new Date().toISOString(),
                 })
                 .eq("id", q.id);
@@ -134,7 +142,7 @@ export async function POST(request: NextRequest, { params }: Params) {
               controller.enqueue(
                 sseEvent("progress", {
                   questionId: q.id,
-                  status: "drafted",
+                  status: fields.answer_status,
                   preview: response.draft_answer?.slice(0, 120) ?? "",
                   answered,
                   total,

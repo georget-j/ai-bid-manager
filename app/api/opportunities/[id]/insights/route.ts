@@ -55,7 +55,7 @@ export async function POST(_request: NextRequest, { params }: Params) {
   const lotText = lots
     .map((l, i) => `Lot ${i + 1}: ${l.title ?? ""}\n${l.description ?? ""}`)
     .join("\n\n");
-  const linked = await getOpportunityTenderTexts(opportunityId);
+  const linked = await getOpportunityTenderTexts(opportunityId, orgId);
   const docText = linked
     .map((d) => `### ${d.title}\n${d.extractedText.slice(0, 5000)}`)
     .join("\n\n");

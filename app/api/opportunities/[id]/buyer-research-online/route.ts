@@ -95,7 +95,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   }
 
   // Gather text to mine for named people: description + any extracted document text.
-  const docTexts = await getOpportunityTenderTexts(id);
+  const docTexts = await getOpportunityTenderTexts(id, orgId);
   const peopleSource = [
     opp.description ?? "",
     ...docTexts.map((d) => d.extractedText),

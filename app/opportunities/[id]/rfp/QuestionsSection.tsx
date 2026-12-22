@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { draftAnswers } from "@/lib/draft-answers-client";
 
 interface OppQuestion {
   id: string;
@@ -94,23 +95,7 @@ function QuestionCard({
   async function answerSingle() {
     setAnswering(true);
     try {
-      const res = await fetch(
-        `/api/opportunities/${opportunityId}/questions/answer-all`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ questionIds: [q.id] }),
-        },
-      );
-      if (res.ok && res.body) {
-        // Drain the stream (backend writes DB before sending events)
-        const reader = res.body.getReader();
-        while (true) {
-          const { done } = await reader.read();
-          if (done) break;
-        }
-      }
-      // Reload from DB once stream is complete
+      await draftAnswers(opportunityId, [q.id]);
       await onAnswered();
     } finally {
       setAnswering(false);
@@ -324,6 +309,7 @@ function QuestionCard({
         {/* Quick approve / unapprove */}
         {(q.answer_status === "drafted" ||
           q.answer_status === "needs-review") &&
+          q.ai_draft &&
           !editing && (
             <button
               className="btn"
@@ -357,6 +343,7 @@ function QuestionCard({
             fontSize: 12,
             color: "#92400e",
             marginBottom: 8,
+            whiteSpace: "pre-line",
           }}
         >
           {q.confidence_reason}
@@ -459,6 +446,29 @@ function QuestionCard({
         >
           {answering ? "Generating answer…" : "Generate answer"}
         </button>
+      )}
+
+      {/* No draft: the firm writes this one */}
+      {!q.ai_draft && !editing && !isStreaming && (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <button
+            className="btn"
+            onClick={() => setEditing(true)}
+            style={{ fontSize: 12, padding: "4px 12px" }}
+          >
+            Write it myself
+          </button>
+          {q.answer_status === "needs-review" && (
+            <button
+              className="btn ghost"
+              onClick={answerSingle}
+              disabled={answering}
+              style={{ fontSize: 12, padding: "4px 12px" }}
+            >
+              {answering ? "Drafting…" : "Try again"}
+            </button>
+          )}
+        </div>
       )}
 
       {/* Edit mode */}
@@ -631,47 +641,11 @@ export function QuestionsSection({
     setAnsweringAll(true);
     setAnswerProgress({ answered: 0, total: unanswered.length });
 
-    try {
-      const res = await fetch(
-        `/api/opportunities/${opportunityId}/questions/answer-all`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ questionIds: unanswered }),
-        },
-      );
-      if (res.ok && res.body) {
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buf = "";
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buf += decoder.decode(value, { stream: true });
-          const lines = buf.split("\n");
-          buf = lines.pop() ?? "";
-          for (const line of lines) {
-            if (!line.startsWith("data:")) continue;
-            try {
-              const evt = JSON.parse(line.slice(5)) as {
-                answered?: number;
-                total?: number;
-              };
-              if (evt.answered != null && evt.total != null) {
-                setAnswerProgress({ answered: evt.answered, total: evt.total });
-              }
-            } catch {
-              // ignore
-            }
-          }
-        }
-      }
-    } catch {
-      // network error — still reload below
-    }
+    await draftAnswers(opportunityId, unanswered, setAnswerProgress);
 
     // Single reload after all questions are answered
     await loadQuestions();
+    onApproval?.();
     setAnsweringAll(false);
     setAnswerProgress(null);
   }
@@ -753,8 +727,8 @@ export function QuestionsSection({
             Questions to answer
           </h2>
           <p style={{ fontSize: 12.5, color: "var(--muted)", margin: 0 }}>
-            AI drafts each answer from your knowledge base. Review, edit, and
-            approve before exporting.
+            AI drafts each answer from your profile and documents. Review, edit,
+            and approve before exporting.
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -916,7 +890,10 @@ export function QuestionsSection({
               q={q}
               opportunityId={opportunityId}
               onUpdate={updateQ}
-              onAnswered={loadQuestions}
+              onAnswered={async () => {
+                await loadQuestions();
+                onApproval?.();
+              }}
               onApproval={onApproval}
             />
           ))}
@@ -945,6 +922,7 @@ export function ExportSection({
   const [reqApproved, setReqApproved] = useState(0);
   const [qApproved, setQApproved] = useState(0);
   const [mandatoryUnapproved, setMandatoryUnapproved] = useState<string[]>([]);
+  const [howToSubmit, setHowToSubmit] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -965,6 +943,11 @@ export function ExportSection({
             (q) =>
               q.question_class === "question" && q.answer_status === "approved",
           ).length,
+        );
+        setHowToSubmit(
+          all
+            .filter((q) => q.question_class === "guidance")
+            .map((q) => q.question_text),
         );
         setMandatoryUnapproved(
           all
@@ -1076,6 +1059,28 @@ export function ExportSection({
         </div>
       )}
 
+      {howToSubmit.length > 0 && (
+        <div style={{ marginBottom: 14 }}>
+          <p style={{ fontSize: 12.5, fontWeight: 600, margin: "0 0 6px" }}>
+            The buyer&apos;s instructions
+          </p>
+          <ul style={{ margin: 0, padding: "0 0 0 16px" }}>
+            {howToSubmit.map((t, i) => (
+              <li
+                key={i}
+                style={{
+                  fontSize: 12.5,
+                  color: "var(--ink-2)",
+                  marginBottom: 2,
+                }}
+              >
+                {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {locked ? (
         <p style={{ fontSize: 13, color: "var(--ink-2)", margin: 0 }}>
           <a href="#win-fee" style={{ color: "var(--accent)" }}>
@@ -1125,8 +1130,9 @@ export function ExportSection({
               marginTop: 10,
             }}
           >
-            Exports a DOCX with your compliance statements and answers.
-            “Approved only” excludes drafts and flagged items
+            “Approved only” is the Word document to send to the buyer. “All
+            answered” is a working copy with drafts and notes in it. The
+            approved one leaves out drafts and flagged items
             {mandatoryUnapproved.length > 0
               ? " and is locked until every mandatory item is approved."
               : "."}

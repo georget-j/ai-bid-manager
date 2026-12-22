@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { draftAnswers } from "@/lib/draft-answers-client";
 
 interface OppQuestion {
   id: string;
@@ -89,25 +90,7 @@ function RequirementCard({
   async function startAnswering() {
     setAnswering(true);
     try {
-      const res = await fetch(
-        `/api/opportunities/${opportunityId}/questions/answer-all`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ questionIds: [req.id] }),
-        },
-      );
-      if (res.ok && res.body) {
-        // Drain the stream — DB is written before each SSE event
-        const reader = res.body.getReader();
-        while (true) {
-          const { done } = await reader.read();
-          if (done) break;
-        }
-      }
-      await onAnswered();
-    } catch {
-      // network error — still reload
+      await draftAnswers(opportunityId, [req.id]);
       await onAnswered();
     } finally {
       setAnswering(false);
@@ -355,6 +338,7 @@ function RequirementCard({
           )}
           {(req.answer_status === "drafted" ||
             req.answer_status === "needs-review") &&
+            req.ai_draft &&
             !editing && (
               <button
                 className="btn"
@@ -389,6 +373,7 @@ function RequirementCard({
             fontSize: 12,
             color: "#92400e",
             marginBottom: 8,
+            whiteSpace: "pre-line",
           }}
         >
           {req.confidence_reason}
@@ -444,6 +429,29 @@ function RequirementCard({
               </button>
             )}
           </div>
+        </div>
+      )}
+
+      {/* No draft: the firm writes this one */}
+      {!req.ai_draft && !editing && (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <button
+            className="btn"
+            onClick={() => setEditing(true)}
+            style={{ fontSize: 12, padding: "4px 12px" }}
+          >
+            Write it myself
+          </button>
+          {req.answer_status === "needs-review" && (
+            <button
+              className="btn ghost"
+              onClick={startAnswering}
+              disabled={answering}
+              style={{ fontSize: 12, padding: "4px 12px" }}
+            >
+              {answering ? "Drafting…" : "Try again"}
+            </button>
+          )}
         </div>
       )}
 
@@ -613,46 +621,10 @@ export function RequirementsSection({
     setAnsweringAll(true);
     setAnswerProgress({ answered: 0, total: unanswered.length });
 
-    try {
-      const res = await fetch(
-        `/api/opportunities/${opportunityId}/questions/answer-all`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ questionIds: unanswered }),
-        },
-      );
-      if (res.ok && res.body) {
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buf = "";
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buf += decoder.decode(value, { stream: true });
-          const lines = buf.split("\n");
-          buf = lines.pop() ?? "";
-          for (const line of lines) {
-            if (!line.startsWith("data:")) continue;
-            try {
-              const evt = JSON.parse(line.slice(5)) as {
-                answered?: number;
-                total?: number;
-              };
-              if (evt.answered != null && evt.total != null) {
-                setAnswerProgress({ answered: evt.answered, total: evt.total });
-              }
-            } catch {
-              // ignore
-            }
-          }
-        }
-      }
-    } catch {
-      // network error — still reload
-    }
+    await draftAnswers(opportunityId, unanswered, setAnswerProgress);
 
     await loadRequirements();
+    onApproval?.();
     setAnsweringAll(false);
     setAnswerProgress(null);
   }
@@ -780,7 +752,10 @@ export function RequirementsSection({
               req={req}
               opportunityId={opportunityId}
               onUpdate={updateReq}
-              onAnswered={loadRequirements}
+              onAnswered={async () => {
+                await loadRequirements();
+                onApproval?.();
+              }}
               onApproval={onApproval}
             />
           ))}
