@@ -43,6 +43,13 @@ function daysUntil(iso: string | null | undefined) {
   return diff;
 }
 
+const REPLACED_TEXT = {
+  updated:
+    "The buyer has published a newer notice for this tender. The deadline or requirements may have changed, or it may have been cancelled.",
+  awarded: "The buyer has announced the result of this tender.",
+  duplicate: "This tender is also listed with fuller details.",
+};
+
 const STAGE_LABELS: Record<string, string> = {
   planning: "Planning notice",
   tender: "Contract notice",
@@ -135,6 +142,24 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
       >
         ← Back to opportunities
       </Link>
+
+      {opp.replaced_by && opp.replaced_reason && (
+        <p
+          role="status"
+          className="card card-pad"
+          style={{ fontSize: 14, marginBottom: 20 }}
+        >
+          {REPLACED_TEXT[opp.replaced_reason]}{" "}
+          <Link
+            href={`/opportunities/${opp.replaced_by}`}
+            style={{ color: "var(--accent)" }}
+          >
+            {opp.replaced_reason === "awarded"
+              ? "See the award"
+              : "Open that notice"}
+          </Link>
+        </p>
+      )}
 
       {/* Tab navigation */}
       <OpportunityTabs id={id} />

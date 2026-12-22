@@ -9,10 +9,6 @@
       "schedule": "59 22 * * *"
     },
     {
-      "path": "/api/cron/sync-sources?portals=1",
-      "schedule": "15 23 * * *"
-    },
-    {
       "path": "/api/cron/sync-grants",
       "schedule": "30 23 * * *"
     },

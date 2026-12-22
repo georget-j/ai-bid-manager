@@ -121,6 +121,9 @@ export interface OpportunityRow {
   lots: NormalizedLot[] | null;
   documents: NormalizedDocument[] | null;
   raw_json: unknown | null;
+  /** The notice to show instead: a newer version, the award, or another source's copy. */
+  replaced_by?: string | null;
+  replaced_reason?: "updated" | "awarded" | "duplicate" | null;
   created_at: string;
   updated_at: string;
 }
@@ -366,6 +369,8 @@ export interface SourceFetchResult {
   nextCursor?: string | null;
   fetchedAt: string;
   hasMore: boolean;
+  /** Set when some of the page could not be read. The window is read again. */
+  partial?: string;
 }
 
 export interface ProcurementSourceConnector {

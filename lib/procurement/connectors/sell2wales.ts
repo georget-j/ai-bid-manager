@@ -33,10 +33,6 @@ export const sell2walesConnector: ProcurementSourceConnector = {
   fetchSince,
 
   async normalize(raw: unknown): Promise<NormalizedOpportunity[]> {
-    try {
-      return [normalizeOcdsRelease(raw, "sell2wales")];
-    } catch {
-      return [];
-    }
+    return [normalizeOcdsRelease(raw, "sell2wales")];
   },
 };

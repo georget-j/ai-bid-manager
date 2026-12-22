@@ -1,10 +1,11 @@
+import { getServiceSupabase } from "@/lib/supabase-service";
+
 // Places to find work that the app doesn't search itself, checked by hand.
 // These are links, not connectors: some need a login, some block automated
 // reading, and some haven't given permission for it.
 //
-// When you add or re-check an entry, open the page and update CHECKED_ON.
-
-export const CHECKED_ON = "2026-12-22";
+// They live in the manual_sources table. When you add or re-check one, open the
+// page and set checked_on. The sources page lists those due a check.
 
 export interface Portal {
   name: string;
@@ -14,66 +15,23 @@ export interface Portal {
   how: string;
 }
 
-/** Join once, then get invited to compete for each job. */
-export const SUPPLIER_LISTS: Portal[] = [
-  {
-    name: "Roofing & Associated Works Dynamic Market",
-    url: "https://www.procurementforhousing.co.uk/framework/roofing-associated-works-dynamic-market/",
-    area: "England, Wales and Northern Ireland",
-    what: "Roofing for housing associations, councils and other public bodies.",
-    how: "Open to new firms until February 2036. Apply from the page.",
-  },
-  {
-    name: "Capital Works and Decarbonisation Dynamic Markets",
-    url: "https://www.inprova.com/dynamic-markets/",
-    area: "See each market",
-    what: "Refurbishment, retrofit and low-carbon building work.",
-    how: "Open to new firms at any time. Apply through a Panacea account.",
-  },
-  {
-    name: "Chelmsford building maintenance and works",
-    url: "https://www.chelmsford.gov.uk/business/procurement-and-supplying-the-council/dynamic-purchasing-system-for-building-maintenance-and-works/",
-    area: "Chelmsford City Council",
-    what: "Reactive and planned maintenance, minor works and groundworks.",
-    how: "Apply at any time through a free Delta eSourcing account.",
-  },
-];
-
-/** Sites to search yourself. */
-export const PORTALS: Portal[] = [
-  {
-    name: "Delta eSourcing",
-    url: "https://www.delta-esourcing.com/",
-    area: "UK",
-    what: "Used by councils, housing associations and other public bodies.",
-    how: "Free supplier account needed.",
-  },
-  {
-    name: "myTenders",
-    url: "https://www.mytenders.co.uk/",
-    area: "UK",
-    what: "Contract notices published by public bodies.",
-    how: "Free supplier account.",
-  },
-  {
-    name: "eTendersNI",
-    url: "https://etendersni.gov.uk/epps/home.do",
-    area: "Northern Ireland",
-    what: "Northern Ireland government departments and public bodies.",
-    how: "Search without an account. Register to respond.",
-  },
-  {
-    name: "CompeteFor",
-    url: "https://www.competefor.com/",
-    area: "UK",
-    what: "Subcontract work on large projects, including new housing and refurbishment.",
-    how: "Free supplier account.",
-  },
-  {
-    name: "HS2 supply chain",
-    url: "https://www.hs2.org.uk/suppliers/indirect-contract-opportunities?dir=desc",
-    area: "HS2 route",
-    what: "Subcontract packages from HS2's main contractors, live and past.",
-    how: "Browse without an account. Apply through CompeteFor.",
-  },
-];
+export async function listPortals(): Promise<{
+  supplierLists: Portal[];
+  portals: Portal[];
+  /** The oldest check, so the page never claims to be fresher than it is. */
+  checkedOn: string;
+}> {
+  const { data, error } = await getServiceSupabase()
+    .from("manual_sources")
+    .select("kind, name, url, area, what, how, checked_on")
+    .order("position");
+  if (error) throw new Error(`Failed to list portals: ${error.message}`);
+  const rows = (data ?? []) as Array<
+    Portal & { kind: string; checked_on: string }
+  >;
+  return {
+    supplierLists: rows.filter((r) => r.kind === "supplier-list"),
+    portals: rows.filter((r) => r.kind === "portal"),
+    checkedOn: rows.map((r) => r.checked_on).sort()[0] ?? "",
+  };
+}
