@@ -374,7 +374,7 @@ export default function ProfilePage() {
             <>
               Add the names here for matching.{" "}
               <Link href="/documents" style={{ color: "var(--accent)" }}>
-                Track expiry dates and certificates in your Evidence library →
+                Track expiry dates and certificates in My documents →
               </Link>
             </>
           }
@@ -412,35 +412,7 @@ export default function ProfilePage() {
           tick={ticks.frameworks}
         />
 
-        {/* 10 — Buyer preferences */}
-        <SectionCard
-          title="Buyer preferences and exclusions"
-          tick={ticks.buyers}
-        >
-          <TagInput
-            label="Preferred buyers"
-            hint="Boost fit score when these buyers publish opportunities."
-            value={form.preferred_buyers}
-            onChange={(v) => update({ preferred_buyers: v })}
-            placeholder="e.g. NHS, Ministry of Defence, HMRC"
-          />
-          <TagInput
-            label="Excluded buyers"
-            hint="Opportunities from these buyers will score very low."
-            value={form.excluded_buyers}
-            onChange={(v) => update({ excluded_buyers: v })}
-            placeholder="e.g. Specific council, competitor authority"
-          />
-          <TagInput
-            label="Excluded keywords"
-            hint="Opportunities containing these keywords will score very low."
-            value={form.excluded_keywords}
-            onChange={(v) => update({ excluded_keywords: v })}
-            placeholder="e.g. construction, cleaning, catering"
-          />
-        </SectionCard>
-
-        {/* 11 — Grant eligibility */}
+        {/* 10 — Grant eligibility */}
         <SectionCard
           title="Grants (optional)"
           tick={ticks.grants}
@@ -482,6 +454,34 @@ export default function ProfilePage() {
             value={form.beneficiaries}
             onChange={(v) => update({ beneficiaries: v })}
             placeholder="e.g. young people, rural communities, SMEs"
+          />
+        </SectionCard>
+
+        {/* 11 — Buyer preferences */}
+        <SectionCard
+          title="Buyer preferences and exclusions"
+          tick={ticks.buyers}
+        >
+          <TagInput
+            label="Preferred buyers"
+            hint="Boost fit score when these buyers publish opportunities."
+            value={form.preferred_buyers}
+            onChange={(v) => update({ preferred_buyers: v })}
+            placeholder="e.g. NHS, Ministry of Defence, HMRC"
+          />
+          <TagInput
+            label="Excluded buyers"
+            hint="Opportunities from these buyers will score very low."
+            value={form.excluded_buyers}
+            onChange={(v) => update({ excluded_buyers: v })}
+            placeholder="e.g. Specific council, competitor authority"
+          />
+          <TagInput
+            label="Excluded keywords"
+            hint="Opportunities containing these keywords will score very low."
+            value={form.excluded_keywords}
+            onChange={(v) => update({ excluded_keywords: v })}
+            placeholder="e.g. construction, cleaning, catering"
           />
         </SectionCard>
 

@@ -362,7 +362,7 @@ export const NAV_EXTRA: NavItem = {
 
 /**
  * Everything that isn't about roofing tenders. Listed on /everything-else, and
- * in the sidebar only while someone is on one of these pages.
+ * in the sidebar only while someone is on one of them.
  */
 export const NAV_EXTRA_GROUPS: NavGroup[] = [
   {

@@ -17,7 +17,7 @@ import { crumbLabelFor } from "@/components/AppTopbar";
 const HELP_PAGE_SOURCE = readFileSync(
   join(__dirname, "..", "app", "help", "page.tsx"),
   "utf8",
-);
+).replace(/\s+/g, " "); // so line wrapping doesn't matter
 
 // Engineering/internal words that must never reach a non-technical user.
 // (Help copy says "evidence library", never "knowledge base" or "KB".)

@@ -133,6 +133,7 @@ export function AppSidebar({
         </nav>
 
         {isExtraPath(path) &&
+          path !== NAV_EXTRA.href &&
           NAV_EXTRA_GROUPS.map((group) => {
             const items = group.items.filter(isVisible);
             if (items.length === 0) return null;

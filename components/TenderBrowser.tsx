@@ -86,7 +86,7 @@ const SECTOR_OPTIONS: Array<{ value: string; label: string }> = [
 ];
 
 const DEADLINE_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: "open", label: "Open (default)" },
+  { value: "open", label: "Open" },
   { value: "soon", label: "Closing soon (7d)" },
   { value: "closed", label: "Closed" },
   { value: "all", label: "Any deadline" },
