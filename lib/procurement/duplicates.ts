@@ -57,7 +57,9 @@ export interface ListedOpportunity {
 }
 
 export function isSameTender(
-  opp: NormalizedOpportunity,
+  opp: Pick<NormalizedOpportunity, "title" | "buyerName" | "deadlineAt"> & {
+    procurementStage: string;
+  },
   other: ListedOpportunity,
 ): boolean {
   if (other.procurement_stage !== opp.procurementStage) return false;
@@ -113,4 +115,98 @@ export async function dropAlreadyListed(
     if (!data || data.length < PAGE) break;
   }
   return opps.filter((o) => !listed.some((l) => isSameTender(o, l)));
+}
+
+// Where a tender appears on several sources, the first of these is the one shown.
+const PREFERRED: string[] = [
+  "find-tender",
+  "public-contracts-scotland",
+  "sell2wales",
+  "contracts-finder",
+  "procontract",
+];
+
+export interface LiveNotice extends ListedOpportunity {
+  id: string;
+  source_name: string;
+  replaced_by: string | null;
+}
+
+/** For each notice that repeats a preferred source's tender, the one to show. */
+export function findCopies(notices: LiveNotice[]): Map<string, string> {
+  const rank = (n: LiveNotice) => {
+    const i = PREFERRED.indexOf(n.source_name);
+    return i < 0 ? PREFERRED.length : i;
+  };
+  const day = (n: LiveNotice) =>
+    Math.floor(Date.parse(n.deadline_at ?? "") / DAY_MS);
+
+  const originals = new Map<number, LiveNotice[]>();
+  const copies = new Map<string, string>();
+  for (const n of [...notices].sort((a, b) => rank(a) - rank(b))) {
+    if (!n.deadline_at) continue;
+    let original: LiveNotice | undefined;
+    for (let d = day(n) - 2; d <= day(n) + 2 && !original; d++) {
+      original = originals
+        .get(d)
+        ?.find(
+          (o) =>
+            o.source_name !== n.source_name &&
+            isSameTender(
+              {
+                title: n.title,
+                buyerName: n.buyer_name,
+                deadlineAt: n.deadline_at,
+                procurementStage: n.procurement_stage,
+              },
+              o,
+            ),
+        );
+    }
+    if (original) copies.set(n.id, original.id);
+    else originals.set(day(n), [...(originals.get(day(n)) ?? []), n]);
+  }
+  return copies;
+}
+
+/**
+ * Compare every live tender with the other sources and mark the copies. It looks
+ * at all of them each time, so it doesn't matter which source published first, and
+ * a copy is shown again if the original goes away. Returns how many rows changed.
+ */
+export async function markDuplicates(
+  supabase: SupabaseClient,
+): Promise<number> {
+  const live: LiveNotice[] = [];
+  const PAGE = 1000;
+  for (let start = 0; ; start += PAGE) {
+    const { data, error } = await supabase
+      .from("opportunities")
+      .select(
+        "id, source_name, title, buyer_name, deadline_at, procurement_stage, replaced_by",
+      )
+      .in("status", ["active", "planned"])
+      .gt("deadline_at", new Date().toISOString())
+      .or("replaced_by.is.null,replaced_reason.eq.duplicate")
+      .order("id")
+      .range(start, start + PAGE - 1);
+    if (error) throw new Error(`duplicates: ${error.message}`);
+    live.push(...((data ?? []) as LiveNotice[]));
+    if (!data || data.length < PAGE) break;
+  }
+
+  const copies = findCopies(live);
+  const changed = live.filter((n) => (copies.get(n.id) ?? null) !== n.replaced_by);
+  for (const n of changed) {
+    const original = copies.get(n.id) ?? null;
+    const { error } = await supabase
+      .from("opportunities")
+      .update({
+        replaced_by: original,
+        replaced_reason: original && "duplicate",
+      })
+      .eq("id", n.id);
+    if (error) throw new Error(`duplicates: ${error.message}`);
+  }
+  return changed.length;
 }

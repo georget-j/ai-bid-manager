@@ -3,10 +3,17 @@ import { syncSource } from "@/lib/procurement/sync";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { pruneRawReceipts } from "@/lib/catalog-retention";
 import { CONNECTORS } from "@/lib/procurement/connectors";
+import { markDuplicates } from "@/lib/procurement/duplicates";
+import { warnAboutFailingSources } from "@/lib/catalog/warnings";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // 5 min — sources can be slow
 
+/**
+ * Reads the sources that are due, each on its own schedule (sources.cadence_minutes).
+ * Calling it often is cheap and safe: when nothing is due it does nothing, and a
+ * source being read is leased so a second call leaves it alone.
+ */
 export async function GET(request: NextRequest) {
   // Require CRON_SECRET — same pattern as /api/cron/escalate
   const secret = process.env.CRON_SECRET;
@@ -21,24 +28,22 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Portals that repeat the national feeds run on their own later schedule
-  // (?portals=1), so notices the feeds already have can be left out.
-  const portals = request.nextUrl.searchParams.get("portals") === "1";
-  const connectors = CONNECTORS.filter(
-    (c) => Boolean(c.overlapsNational) === portals,
-  );
-
   const supabase = getServiceSupabase();
-  const { data: enabledSources } = await supabase
-    .from("sources")
-    .select("name")
-    .eq("enabled", true);
+  const { data: due, error: claimError } = await supabase.rpc(
+    "claim_due_sources",
+    { p_names: CONNECTORS.map((c) => c.sourceName) },
+  );
+  if (claimError) {
+    return NextResponse.json({ error: claimError.message }, { status: 500 });
+  }
 
-  const enabledNames = new Set((enabledSources ?? []).map((s) => s.name));
-  const enabled = connectors.filter((c) => enabledNames.has(c.sourceName));
+  const dueNames = new Set(
+    ((due ?? []) as Array<{ name: string }>).map((s) => s.name),
+  );
+  const enabled = CONNECTORS.filter((c) => dueNames.has(c.sourceName));
 
   if (enabled.length === 0) {
-    return NextResponse.json({ message: "No sources enabled", results: [] });
+    return NextResponse.json({ message: "Nothing is due", results: [] });
   }
 
   // Pull as much as fits in the function's time budget rather than a tiny fixed
@@ -89,7 +94,7 @@ export async function GET(request: NextRequest) {
   const HISTORY_FLOOR = new Date(Date.now() - 2 * 365 * 24 * 60 * 60 * 1000);
   const CHUNK_MS = 14 * 24 * 60 * 60 * 1000;
   const catchUp: Array<Record<string, unknown>> = [];
-  const byName = new Map(connectors.map((c) => [c.sourceName, c]));
+  const byName = new Map(CONNECTORS.map((c) => [c.sourceName, c]));
 
   // Historical backfills can add years of notices. Keep them opt-in while this
   // portfolio runs within the Free database allowance.
@@ -167,7 +172,15 @@ export async function GET(request: NextRequest) {
     `[cron/sync-sources] synced ${enabled.length} sources, ${totalNew} new opportunities, ${catchUp.length} catch-up sweep(s)`,
   );
 
+  let copiesChanged = 0;
+  try {
+    copiesChanged = await markDuplicates(supabase);
+  } catch (err) {
+    console.error("[cron/sync-sources]", err);
+  }
+
+  await warnAboutFailingSources(supabase, [...dueNames]);
   await pruneRawReceipts("raw_notices");
 
-  return NextResponse.json({ ok: true, results, catchUp });
+  return NextResponse.json({ ok: true, results, catchUp, copiesChanged });
 }

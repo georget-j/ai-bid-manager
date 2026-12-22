@@ -45,7 +45,7 @@ charges only if they win.
 - Which trade to lead with. Research recommends roofing: about 37 focused tenders
   in 13 weeks on Find a Tender, with a median value near £300,000.
 - Which portals to connect next. eTendersNI uses a CAPTCHA and Delta needs a
-  login, so `lib/portals.ts` links to them instead.
+  login, so the `manual_sources` table links to them instead.
 - Whether a percentage fee is allowed on grants. The fee applies to tenders only.
 - The wording in `lib/win-fee.ts` is a draft. It needs a solicitor before
   `WIN_FEE_ENABLED` is turned on.
@@ -78,6 +78,7 @@ Pushing to `main` deploys to production.
 | Area                                       | Path                                                         |
 | ------------------------------------------ | ------------------------------------------------------------ |
 | Tender sources, sync, matching             | `lib/procurement/` (`connectors/` has one per portal)        |
+| Source schedule, archive, health           | `lib/catalog/`, see `docs/SOURCE_CATALOG.md`                 |
 | CPV code comparison                        | `lib/procurement/cpv.ts`                                     |
 | Trades: codes, services, keywords          | `lib/trades.ts`                                              |
 | Win fee: rate, terms, rules                | `lib/win-fee.ts`, `app/api/opportunities/[id]/win-fee/`      |
@@ -100,9 +101,12 @@ Pushing to `main` deploys to production.
   automated reading first.
 - ProContract has no API, so `connectors/procontract.ts` reads its public pages
   slowly, one at a time. Its robots.txt allows this and its terms don't mention it.
-  Never store the contact names or emails shown there. It syncs after the national
-  feeds, and `duplicates.ts` leaves out tenders they already have. A deadline
-  extended after we read a notice isn't picked up.
+  Never store the contact names or emails shown there. A deadline extended after
+  we read a notice isn't picked up.
+- Lists of live tenders must filter `replaced_by is null`. Older versions and
+  copies of a tender stay in the table because saved bids point at them.
+- A source's `last_successful_sync_at` means "everything up to here is stored".
+  Only move it when a whole window has been read.
 - `win_fee_agreements` and `win_fee_payments` are financial records. Never
   recalculate or delete a signed agreement or an invoiced payment, and bump `WIN_FEE_TERMS_VERSION` when the wording changes.
 - Text users see is plain English for people who don't write bids for a living.

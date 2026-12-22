@@ -68,6 +68,10 @@ export async function listOpportunities(
     .order("deadline_at", { ascending: true, nullsFirst: false })
     .range(offset, offset + limit - 1);
 
+  // One row per tender: leave out older versions and other sources' copies.
+  if (!status || status === "active" || status === "planned") {
+    query = query.is("replaced_by", null);
+  }
   if (status) query = query.eq("status", status);
   if (stage) query = query.eq("procurement_stage", stage);
   if (region) query = query.ilike("region", `%${region}%`);
