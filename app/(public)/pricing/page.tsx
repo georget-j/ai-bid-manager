@@ -99,7 +99,7 @@ function WinFeePricing() {
           marginBottom: 24,
         }}
       >
-        {`Finding tenders and preparing your response is free. If you win, you pay ${formatRate(WIN_FEE_RATE_BPS)} of the value awarded to you. If you don't, you pay nothing. You see and agree the terms for each tender before you download your response.`}
+        {`Finding tenders and preparing your response is free. If you win, you pay ${formatRate(WIN_FEE_RATE_BPS)} of each payment you receive for the contract, as it arrives. If you don't, you pay nothing. You see and agree the terms for each tender before you download your response.`}
       </p>
       <Link href="/login" className="btn primary">
         Get started

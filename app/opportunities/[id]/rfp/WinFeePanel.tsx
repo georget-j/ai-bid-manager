@@ -1,16 +1,18 @@
 "use client";
 
 // No win, no fee, for one tender. Before signing: the terms and a sign form.
-// After signing: record the result, and see the fee if it was a win.
+// After signing: record the result and, after a win, each payment and its fee.
 
 import { useCallback, useEffect, useState } from "react";
 import {
   canChangeOutcome,
   formatPounds,
   formatRate,
+  totalFees,
   winFeeAmount,
   type WinFeeAgreementRow,
   type WinFeeOutcome,
+  type WinFeePaymentRow,
 } from "@/lib/win-fee";
 
 interface Offer {
@@ -28,8 +30,7 @@ const RESULTS: { value: Result; label: string }[] = [
   { value: "withdrawn", label: "We didn't submit" },
 ];
 
-const PAYMENT_LABEL = {
-  "not-due": "",
+const FEE_LABEL = {
   due: "Invoice to follow",
   invoiced: "Invoiced",
   paid: "Paid",
@@ -55,6 +56,12 @@ function formatDate(iso: string) {
     month: "long",
     year: "numeric",
   });
+}
+
+/** "£85,000" → 85000. Null when it isn't an amount above zero. */
+function parsePounds(text: string): number | null {
+  const n = Number(text.replace(/[£,\s]/g, ""));
+  return n > 0 && Number.isFinite(n) ? n : null;
 }
 
 export function WinFeePanel({
@@ -153,17 +160,17 @@ export function WinFeePanel({
         </h2>
         <p style={{ ...body, marginBottom: 14 }}>
           Pay nothing unless you win. If you do, the fee is{" "}
-          <strong>{formatRate(offer.rate_bps)}</strong> of the value awarded to
-          you.
+          <strong>{formatRate(offer.rate_bps)}</strong> of each payment you
+          receive for the contract.
           {offer.notice_value != null && (
             <>
               {" "}
               The notice puts this tender at {formatPounds(offer.notice_value)},
-              so winning all of it would cost{" "}
+              so being paid all of it would cost{" "}
               <strong>
                 {formatPounds(winFeeAmount(offer.notice_value, offer.rate_bps))}
-              </strong>
-              .
+              </strong>{" "}
+              in total.
             </>
           )}
         </p>
@@ -235,8 +242,7 @@ export function WinFeePanel({
   // ── Signed ──────────────────────────────────────────────────────────────────
   const { outcome } = agreement;
   const choosing = outcome === "pending" || editing;
-  const amount = Number(value.replace(/[£,\s]/g, ""));
-  const validAmount = value.trim() !== "" && amount > 0;
+  const contractValue = parsePounds(value);
 
   return (
     <div id="win-fee" className="card card-pad">
@@ -246,11 +252,14 @@ export function WinFeePanel({
 
       {outcome === "won" && !editing && (
         <p style={{ ...body, marginBottom: 6 }}>
-          You won a contract worth{" "}
-          <strong>{formatPounds(agreement.award_value ?? 0)}</strong>. The{" "}
-          {formatRate(agreement.fee_rate_bps)} fee is{" "}
-          <strong>{formatPounds(agreement.fee_amount ?? 0)}</strong>.{" "}
-          {PAYMENT_LABEL[agreement.payment_status]}
+          You won this contract
+          {agreement.award_value != null && (
+            <>
+              , worth <strong>{formatPounds(agreement.award_value)}</strong>
+            </>
+          )}
+          . Add each payment here when the buyer pays you. The fee is{" "}
+          {formatRate(agreement.fee_rate_bps)} of what you receive.
         </p>
       )}
       {(outcome === "lost" || outcome === "withdrawn") && !editing && (
@@ -269,7 +278,7 @@ export function WinFeePanel({
             void send(
               "PATCH",
               result === "won"
-                ? { outcome: result, award_value: amount }
+                ? { outcome: result, award_value: contractValue }
                 : { outcome: result },
             );
           }}
@@ -311,7 +320,7 @@ export function WinFeePanel({
           {result === "won" && (
             <label style={{ display: "block", marginBottom: 14 }}>
               <span style={fieldLabel}>
-                Value awarded to you, excluding VAT (£)
+                Contract value, excluding VAT (£), if you know it
               </span>
               <input
                 className="input"
@@ -321,20 +330,15 @@ export function WinFeePanel({
                 placeholder="e.g. 85,000"
                 style={{ width: 200 }}
               />
-              {validAmount && (
-                <span style={{ ...body, marginLeft: 12 }}>
-                  Fee:{" "}
-                  <strong>
-                    {formatPounds(winFeeAmount(amount, agreement.fee_rate_bps))}
-                  </strong>
-                </span>
-              )}
             </label>
           )}
           {result && (
             <button
               className="btn primary"
-              disabled={saving || (result === "won" && !validAmount)}
+              disabled={
+                saving ||
+                (result === "won" && value.trim() !== "" && !contractValue)
+              }
             >
               {saving ? "Saving…" : "Save result"}
             </button>
@@ -342,7 +346,7 @@ export function WinFeePanel({
         </form>
       )}
 
-      {!choosing && canChangeOutcome(agreement.payment_status) && (
+      {!choosing && canChangeOutcome(agreement.payments) && (
         <button
           className="btn ghost"
           onClick={() => {
@@ -361,6 +365,15 @@ export function WinFeePanel({
       )}
       {errorLine}
 
+      {outcome === "won" && !editing && (
+        <Payments
+          url={`${url}/payments`}
+          rateBps={agreement.fee_rate_bps}
+          payments={agreement.payments}
+          onChange={(payments) => setAgreement({ ...agreement, payments })}
+        />
+      )}
+
       <details style={{ marginTop: 14 }}>
         <summary
           style={{ fontSize: 12, color: "var(--muted)", cursor: "pointer" }}
@@ -373,5 +386,168 @@ export function WinFeePanel({
         </p>
       </details>
     </div>
+  );
+}
+
+const cell: React.CSSProperties = {
+  padding: "8px 12px 8px 0",
+  textAlign: "left",
+  fontSize: 13,
+  color: "var(--ink-2)",
+  borderBottom: "1px solid var(--border)",
+};
+
+/** Payments received for a won contract, and the fee on each. */
+function Payments({
+  url,
+  rateBps,
+  payments,
+  onChange,
+}: {
+  url: string;
+  rateBps: number;
+  payments: WinFeePaymentRow[];
+  onChange: (payments: WinFeePaymentRow[]) => void;
+}) {
+  const [date, setDate] = useState("");
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const amount = parsePounds(text);
+
+  async function save(path: string, init: RequestInit) {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(path, init);
+      const data = await res.json();
+      if (res.ok) return data;
+      setError(data.error ?? "That didn't save. Try again.");
+    } catch {
+      setError("That didn't save. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
+    return null;
+  }
+
+  async function add() {
+    const data = await save(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ received_on: date, amount }),
+    });
+    if (!data) return;
+    onChange([...payments, data.payment]);
+    setDate("");
+    setText("");
+  }
+
+  async function remove(id: string) {
+    if (await save(`${url}/${id}`, { method: "DELETE" })) {
+      onChange(payments.filter((p) => p.id !== id));
+    }
+  }
+
+  const newestFirst = [...payments].sort((a, b) =>
+    b.received_on.localeCompare(a.received_on),
+  );
+
+  return (
+    <section style={{ marginTop: 14 }}>
+      <h3 style={{ fontSize: 14, fontWeight: 700, margin: "0 0 8px" }}>
+        Payments received
+      </h3>
+      {payments.length > 0 && (
+        <div style={{ overflowX: "auto", marginBottom: 14 }}>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead>
+              <tr>
+                <th style={cell}>Date</th>
+                <th style={cell}>You received</th>
+                <th style={cell}>Fee</th>
+                <th style={cell}>Status</th>
+                <th style={cell} aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {newestFirst.map((p) => (
+                <tr key={p.id}>
+                  <td style={cell}>{formatDate(p.received_on)}</td>
+                  <td style={cell}>{formatPounds(p.amount)}</td>
+                  <td style={cell}>{formatPounds(p.fee_amount)}</td>
+                  <td style={cell}>{FEE_LABEL[p.fee_status]}</td>
+                  <td style={cell}>
+                    {p.fee_status === "due" && (
+                      <button
+                        className="btn ghost"
+                        disabled={saving}
+                        aria-label={`Remove the ${formatPounds(p.amount)} payment`}
+                        onClick={() => void remove(p.id)}
+                        style={{ fontSize: 12.5 }}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p style={{ ...body, marginTop: 8 }}>
+            Total fees so far:{" "}
+            <strong>{formatPounds(totalFees(payments))}</strong>
+          </p>
+        </div>
+      )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void add();
+        }}
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 12,
+          alignItems: "flex-end",
+        }}
+      >
+        <label>
+          <span style={fieldLabel}>Date you were paid</span>
+          <input
+            className="input"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            required
+          />
+        </label>
+        <label>
+          <span style={fieldLabel}>Amount, excluding VAT (£)</span>
+          <input
+            className="input"
+            inputMode="decimal"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="e.g. 12,500"
+            required
+            style={{ width: 170 }}
+          />
+        </label>
+        <button className="btn primary" disabled={saving || !date || !amount}>
+          {saving ? "Saving…" : "Add payment"}
+        </button>
+        {amount && (
+          <span style={{ ...body, paddingBottom: 8 }}>
+            Fee: <strong>{formatPounds(winFeeAmount(amount, rateBps))}</strong>
+          </span>
+        )}
+      </form>
+      {error && (
+        <p role="alert" style={{ ...body, color: "#dc2626", marginTop: 12 }}>
+          {error}
+        </p>
+      )}
+    </section>
   );
 }

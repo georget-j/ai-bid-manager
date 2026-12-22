@@ -50,8 +50,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  // A tender with a win-fee agreement has its result recorded there, with the
-  // value awarded, so the board can't say won or lost on its own.
+  // A tender with a win-fee agreement has its result recorded there, because
+  // a win is what lets payments be recorded, so the board can't say won or lost on its own.
   const { status } = parsed.data;
   if (isWinFeeEnabled() && status && status !== "archived") {
     const { data: agreement, error: agreementError } = await supabase

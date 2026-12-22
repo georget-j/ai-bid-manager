@@ -20,38 +20,37 @@ charges only if they win.
 4. It agrees to the no-win-no-fee terms and downloads the response.
 5. It submits on the buyer's portal. The app can't do this step: buyers require
    the supplier to submit through their own account.
-6. It records the result. A win creates the fee.
+6. It records the result. After a win it records each payment it receives, and
+   each payment creates a fee.
 
 ## Decided
 
-| Decision                                                              | Date       |
-| --------------------------------------------------------------------- | ---------- |
-| Focus on trades businesses bidding for council work                   | 2026-12-22 |
-| No win, no fee: 3% of the tender's value on a win, whatever the value | 2026-12-22 |
-| Search more portals than the current four tender feeds                | 2026-12-22 |
+| Decision                                                               | Date       |
+| ---------------------------------------------------------------------- | ---------- |
+| Focus on trades businesses bidding for council work                    | 2026-12-22 |
+| No win, no fee: 3% on a win, whatever the value                        | 2026-12-22 |
+| The 3% is charged on each payment the business receives, as it arrives | 2026-12-22 |
+| Search more portals than the original four tender feeds                | 2026-12-22 |
 
 ## Built on an assumption, easy to change
 
-- The fee is based on the value awarded to that business, excluding VAT. On a
-  framework it is the value of orders received.
+- The fee is on payments excluding VAT, and includes contract extensions and
+  framework orders.
 - The terms are agreed for each tender, before the Word export. Drafts stay
   visible without agreeing.
-- The business reports its own result. Nothing checks it against award notices yet.
+- The business reports its own result and payments. Nothing checks either yet.
 
 ## Open
 
 - Which trade to lead with. Research recommends roofing: about 37 focused tenders
   in 13 weeks on Find a Tender, with a median value near £300,000.
-- Which portals to connect. None beyond the four feeds is clear to read
-  automatically yet: ProContract's terms don't mention it (ask Proactis first),
-  eTendersNI uses a CAPTCHA and Delta needs a login. `lib/portals.ts` links to
-  them instead.
-- Whether the 3% applies to the value awarded or to payments as they are received.
+- Which portals to connect next. eTendersNI uses a CAPTCHA and Delta needs a
+  login, so `lib/portals.ts` links to them instead.
 - Whether a percentage fee is allowed on grants. The fee applies to tenders only.
 - The wording in `lib/win-fee.ts` is a draft. It needs a solicitor before
   `WIN_FEE_ENABLED` is turned on.
-- How fees are collected. Today an operator marks each one invoiced or paid on
-  `/admin`; no payment is taken.
+- How fees are collected. Today an operator marks the fee on each payment
+  invoiced or paid on `/admin`; no payment is taken.
 
 ## Ideas worth doing next
 
@@ -99,8 +98,13 @@ Pushing to `main` deploys to production.
 - A new tender portal is a `ProcurementSourceConnector` that normalises to
   `NormalizedOpportunity`, plus a row in `sources`. Check the portal's terms allow
   automated reading first.
-- `win_fee_agreements` is a financial record. Never recalculate or delete a signed
-  row, and bump `WIN_FEE_TERMS_VERSION` when the wording changes.
+- ProContract has no API, so `connectors/procontract.ts` reads its public pages
+  slowly, one at a time. Its robots.txt allows this and its terms don't mention it.
+  Never store the contact names or emails shown there. It syncs after the national
+  feeds, and `duplicates.ts` leaves out tenders they already have. A deadline
+  extended after we read a notice isn't picked up.
+- `win_fee_agreements` and `win_fee_payments` are financial records. Never
+  recalculate or delete a signed agreement or an invoiced payment, and bump `WIN_FEE_TERMS_VERSION` when the wording changes.
 - Text users see is plain English for people who don't write bids for a living.
 
 ### Older documents

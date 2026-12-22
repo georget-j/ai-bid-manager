@@ -5,14 +5,14 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { getServiceSupabase } from "@/lib/supabase-service";
 
 const PatchSchema = z.object({
-  payment_status: z.enum(["due", "invoiced", "paid"]),
+  fee_status: z.enum(["due", "invoiced", "paid"]),
 });
 
 interface Params {
   params: Promise<{ id: string }>;
 }
 
-/** Move a won fee between due, invoiced and paid. Operators only. */
+/** Move the fee on one payment between due, invoiced and paid. Operators only. */
 export async function PATCH(request: NextRequest, { params }: Params) {
   const limited = await checkRateLimit(request, "admin_write");
   if (limited) return limited;
@@ -26,19 +26,18 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
   const { id } = await params;
   const { data, error } = await getServiceSupabase()
-    .from("win_fee_agreements")
+    .from("win_fee_payments")
     .update({
-      payment_status: parsed.data.payment_status,
+      fee_status: parsed.data.fee_status,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)
-    .eq("outcome", "won")
     .select("*")
     .maybeSingle();
   if (error)
     return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) {
-    return NextResponse.json({ error: "No won fee found" }, { status: 404 });
+    return NextResponse.json({ error: "Fee not found" }, { status: 404 });
   }
-  return NextResponse.json({ agreement: data });
+  return NextResponse.json({ payment: data });
 }

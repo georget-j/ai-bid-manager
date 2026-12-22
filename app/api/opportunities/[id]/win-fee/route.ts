@@ -6,6 +6,7 @@ import { getServiceSupabase } from "@/lib/supabase-service";
 import {
   canChangeOutcome,
   isWinFeeEnabled,
+  WIN_FEE_SELECT,
   winFeeTerms,
   WIN_FEE_RATE_BPS,
   WIN_FEE_TERMS_VERSION,
@@ -29,9 +30,10 @@ const OutcomeSchema = z.discriminatedUnion("outcome", [
   z.object({
     outcome: z.literal("won"),
     award_value: z
-      .number("Enter the value awarded to you.")
-      .positive("Enter the value awarded to you.")
-      .max(999_999_999_999, "That value is too large."),
+      .number("Enter the contract value as a number.")
+      .positive("Enter a contract value above zero.")
+      .max(999_999_999_999, "That value is too large.")
+      .nullish(),
   }),
   z.object({ outcome: z.enum(["pending", "lost", "withdrawn"]) }),
 ]);
@@ -58,7 +60,7 @@ async function readJson(request: NextRequest): Promise<unknown> {
 async function findAgreement(orgId: string, opportunityId: string) {
   const { data, error } = await getServiceSupabase()
     .from("win_fee_agreements")
-    .select("*")
+    .select(WIN_FEE_SELECT)
     .eq("org_id", orgId)
     .eq("opportunity_id", opportunityId)
     .maybeSingle();
@@ -145,7 +147,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       accepted_by: user.id,
       accepted_email: user.email,
     })
-    .select("*")
+    .select(WIN_FEE_SELECT)
     .single();
 
   if (error) {
@@ -158,7 +160,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   return NextResponse.json({ agreement: data }, { status: 201 });
 }
 
-/** Record or correct the result. A win creates the fee. */
+/** Record or correct the result. Fees come later, from each payment. */
 export async function PATCH(request: NextRequest, { params }: Params) {
   if (!isWinFeeEnabled()) return fail("Not available", 404);
   const denied = await requireOrgRole("admin");
@@ -175,8 +177,9 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const agreement = await findAgreement(orgId, id);
   if (!agreement) return fail("No agreement for this tender", 404);
   const locked =
-    "This fee has been invoiced, so the result can't be changed here.";
-  if (!canChangeOutcome(agreement.payment_status)) return fail(locked, 409);
+    "You've recorded a payment for this contract, so the result can't be changed.";
+  if (!canChangeOutcome(agreement.payments) && parsed.data.outcome !== "won")
+    return fail(locked, 409);
 
   const { outcome } = parsed.data;
   const now = new Date().toISOString();
@@ -187,17 +190,19 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       outcome,
       outcome_at: outcome === "pending" ? null : now,
       award_value:
-        parsed.data.outcome === "won" ? parsed.data.award_value : null,
-      payment_status: outcome === "won" ? "due" : "not-due",
+        parsed.data.outcome === "won"
+          ? (parsed.data.award_value ?? null)
+          : null,
       updated_at: now,
     })
     .eq("id", agreement.id)
-    // Re-checked in the write itself in case it was invoiced a moment ago.
-    .in("payment_status", ["not-due", "due"])
-    .select("*")
-    .maybeSingle();
+    .select(WIN_FEE_SELECT)
+    .single();
+  // 23001/23503: a payment was recorded a moment ago, which fixes the result.
+  if (error?.code === "23001" || error?.code === "23503") {
+    return fail(locked, 409);
+  }
   if (error) return fail(error.message, 500);
-  if (!data) return fail(locked, 409);
 
   // Keep the pipeline board in step. The agreement is the record that matters,
   // so a failure here is logged rather than reported as a failed save.

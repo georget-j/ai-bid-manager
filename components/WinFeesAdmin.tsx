@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import {
   formatPounds,
+  totalFees,
   type WinFeeAgreementRow,
-  type WinFeePaymentStatus,
+  type WinFeePaymentRow,
+  type WinFeeStatus,
 } from "@/lib/win-fee";
 
 const OUTCOME_LABEL = {
@@ -14,7 +16,7 @@ const OUTCOME_LABEL = {
   withdrawn: "Not submitted",
 };
 
-const PAYMENT_OPTIONS: { value: WinFeePaymentStatus; label: string }[] = [
+const STATUS_OPTIONS: { value: WinFeeStatus; label: string }[] = [
   { value: "due", label: "To invoice" },
   { value: "invoiced", label: "Invoiced" },
   { value: "paid", label: "Paid" },
@@ -26,6 +28,12 @@ const cell: React.CSSProperties = {
   fontSize: 13,
   borderBottom: "1px solid var(--border)",
   verticalAlign: "top",
+};
+
+const heading: React.CSSProperties = {
+  fontSize: 14,
+  fontWeight: 700,
+  margin: "18px 0 8px",
 };
 
 /** Every no-win-no-fee agreement, and which fees still need collecting. */
@@ -45,21 +53,24 @@ export function WinFeesAdmin() {
       .catch(() => setError("Couldn't load win fees. Refresh to try again."));
   }, []);
 
-  async function setPayment(id: string, payment_status: string) {
+  async function setFeeStatus(id: string, fee_status: string) {
     setError(null);
-    const res = await fetch(`/api/admin/win-fees/${id}`, {
+    const res = await fetch(`/api/admin/win-fees/payments/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ payment_status }),
+      body: JSON.stringify({ fee_status }),
     }).catch(() => null);
     if (!res?.ok) {
       setError("That didn't save. Try again.");
       return;
     }
-    const { agreement } = (await res.json()) as {
-      agreement: WinFeeAgreementRow;
-    };
-    setRows((prev) => (prev ?? []).map((r) => (r.id === id ? agreement : r)));
+    const { payment } = (await res.json()) as { payment: WinFeePaymentRow };
+    setRows((prev) =>
+      (prev ?? []).map((r) => ({
+        ...r,
+        payments: r.payments.map((p) => (p.id === id ? payment : p)),
+      })),
+    );
   }
 
   if (error && !rows) return <p style={{ color: "#dc2626" }}>{error}</p>;
@@ -79,10 +90,16 @@ export function WinFeesAdmin() {
     );
   }
 
-  const total = (status: WinFeePaymentStatus) =>
-    rows
-      .filter((r) => r.payment_status === status)
-      .reduce((sum, r) => sum + Number(r.fee_amount), 0);
+  const payments = rows
+    .flatMap((agreement) =>
+      agreement.payments.map((payment) => ({ agreement, payment })),
+    )
+    .sort((a, b) => b.payment.received_on.localeCompare(a.payment.received_on));
+  const total = (status: WinFeeStatus) =>
+    totalFees(
+      payments.map((p) => p.payment),
+      status,
+    );
 
   return (
     <>
@@ -96,62 +113,97 @@ export function WinFeesAdmin() {
           {error}
         </p>
       )}
-      <div className="card" style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead>
-            <tr>
-              {["Tender", "Agreed by", "Result", "Value", "Fee", "Payment"].map(
-                (h) => (
-                  <th key={h} style={{ ...cell, color: "var(--muted)" }}>
-                    {h}
-                  </th>
-                ),
-              )}
+      <h3 style={heading}>Fees on payments received</h3>
+      {payments.length === 0 ? (
+        <p style={{ fontSize: 13, color: "var(--muted)" }}>
+          None yet. A fee appears here when a winner records a payment.
+        </p>
+      ) : (
+        <Table columns={["Paid on", "Business", "Received", "Fee", "Status"]}>
+          {payments.map(({ agreement: a, payment: p }) => (
+            <tr key={p.id}>
+              <td style={cell}>
+                {new Date(p.received_on).toLocaleDateString("en-GB")}
+              </td>
+              <td style={cell}>
+                {a.signatory_name}, {a.accepted_email}
+                <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                  {a.opportunity_title}
+                </div>
+              </td>
+              <td style={cell}>{formatPounds(p.amount)}</td>
+              <td style={cell}>{formatPounds(p.fee_amount)}</td>
+              <td style={cell}>
+                <select
+                  className="input"
+                  aria-label={`Status of the ${formatPounds(p.fee_amount)} fee for ${a.opportunity_title}`}
+                  value={p.fee_status}
+                  onChange={(e) => void setFeeStatus(p.id, e.target.value)}
+                >
+                  {STATUS_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <td style={cell}>
-                  {r.opportunity_title}
-                  <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                    {r.buyer_name}
-                  </div>
-                </td>
-                <td style={cell}>
-                  {r.signatory_name}
-                  <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                    {r.accepted_email}
-                  </div>
-                </td>
-                <td style={cell}>{OUTCOME_LABEL[r.outcome]}</td>
-                <td style={cell}>
-                  {r.award_value == null ? "" : formatPounds(r.award_value)}
-                </td>
-                <td style={cell}>
-                  {r.fee_amount == null ? "" : formatPounds(r.fee_amount)}
-                </td>
-                <td style={cell}>
-                  {r.outcome === "won" && (
-                    <select
-                      className="input"
-                      aria-label={`Payment for ${r.opportunity_title}`}
-                      value={r.payment_status}
-                      onChange={(e) => void setPayment(r.id, e.target.value)}
-                    >
-                      {PAYMENT_OPTIONS.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </Table>
+      )}
+      <h3 style={heading}>Agreements</h3>
+      <Table
+        columns={["Tender", "Agreed by", "Result", "Contract value", "Fees"]}
+      >
+        {rows.map((r) => (
+          <tr key={r.id}>
+            <td style={cell}>
+              {r.opportunity_title}
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                {r.buyer_name}
+              </div>
+            </td>
+            <td style={cell}>
+              {r.signatory_name}
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                {r.accepted_email}
+              </div>
+            </td>
+            <td style={cell}>{OUTCOME_LABEL[r.outcome]}</td>
+            <td style={cell}>
+              {r.award_value == null ? "" : formatPounds(r.award_value)}
+            </td>
+            <td style={cell}>
+              {r.outcome === "won" ? formatPounds(totalFees(r.payments)) : ""}
+            </td>
+          </tr>
+        ))}
+      </Table>
     </>
+  );
+}
+
+function Table({
+  columns,
+  children,
+}: {
+  columns: string[];
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="card" style={{ overflowX: "auto" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead>
+          <tr>
+            {columns.map((c) => (
+              <th key={c} style={{ ...cell, color: "var(--muted)" }}>
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
   );
 }

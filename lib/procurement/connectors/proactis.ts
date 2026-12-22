@@ -9,7 +9,7 @@ import type {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRecord = Record<string, any>;
 
-// The Proactis API hosts (Public Contracts Scotland, Sell2Wales) serve a leaf
+// The Proactis API hosts (Public Contracts Scotland, Sell2Wales, ProContract) serve a leaf
 // certificate issued by "Sectigo Public Server Authentication CA DV R36" but
 // FAIL TO SEND that intermediate in the TLS handshake, so Node rejects them with
 // UNABLE_TO_VERIFY_LEAF_SIGNATURE (curl tolerates it via its CA bundle). We supply
@@ -60,35 +60,48 @@ const PROACTIS_CA: string[] = [
 ];
 
 /**
- * GET JSON over HTTPS supplying the Sectigo intermediate the Proactis hosts omit.
+ * GET over HTTPS supplying the Sectigo intermediate the Proactis hosts omit.
  * rejectUnauthorized stays true (default) — this only completes the chain, it does
- * not weaken TLS. Throws on non-2xx, expired/invalid certs, timeouts, or non-JSON.
+ * not weaken TLS. Throws on non-2xx, expired/invalid certs or timeouts.
  */
-function secureGetJson(url: string, timeoutMs: number): Promise<AnyRecord> {
+export function proactisGet(
+  url: string,
+  headers: Record<string, string>,
+  timeoutMs: number,
+): Promise<string> {
   return new Promise((resolve, reject) => {
-    const req = https.get(
-      url,
-      { headers: { Accept: "application/json" }, ca: PROACTIS_CA },
-      (res) => {
-        const status = res.statusCode ?? 0;
-        const chunks: Buffer[] = [];
-        res.on("data", (c) => chunks.push(c as Buffer));
-        res.on("end", () => {
-          if (status < 200 || status >= 300) {
-            reject(new Error(`HTTP ${status}`));
-            return;
-          }
-          try {
-            resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-          } catch {
-            reject(new Error("non-JSON response"));
-          }
-        });
-      },
-    );
+    const req = https.get(url, { headers, ca: PROACTIS_CA }, (res) => {
+      const status = res.statusCode ?? 0;
+      const chunks: Buffer[] = [];
+      res.on("data", (c) => chunks.push(c as Buffer));
+      res.on("error", reject);
+      res.on("end", () => {
+        if (status < 200 || status >= 300) {
+          reject(new Error(`HTTP ${status}`));
+          return;
+        }
+        resolve(Buffer.concat(chunks).toString("utf8"));
+      });
+    });
     req.setTimeout(timeoutMs, () => req.destroy(new Error("request timeout")));
     req.on("error", reject);
   });
+}
+
+async function secureGetJson(
+  url: string,
+  timeoutMs: number,
+): Promise<AnyRecord> {
+  const body = await proactisGet(
+    url,
+    { Accept: "application/json" },
+    timeoutMs,
+  );
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new Error("non-JSON response");
+  }
 }
 
 /**

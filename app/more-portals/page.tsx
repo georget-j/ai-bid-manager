@@ -101,8 +101,8 @@ export default function MorePortalsPage() {
             Find tenders
           </Link>{" "}
           already covers Find a Tender, Contracts Finder, Public Contracts
-          Scotland and Sell2Wales. These are places it can&apos;t search for
-          you.
+          Scotland, Sell2Wales and ProContract. These are places it can&apos;t
+          search for you.
         </p>
       </div>
       <PortalList

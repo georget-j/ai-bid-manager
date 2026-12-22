@@ -1,6 +1,7 @@
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { hashPayload } from "./hash";
 import { matchAlertsForOpportunities } from "./alerts";
+import { dropAlreadyListed } from "./duplicates";
 import type {
   ProcurementSourceConnector,
   NormalizedOpportunity,
@@ -202,7 +203,7 @@ export async function syncSource(
       );
       // Dedupe by (source_name, source_notice_id) so a single bulk upsert never
       // tries to touch the same conflict target twice (Postgres errors on that).
-      const oppByKey = new Map<string, Record<string, unknown>>();
+      const oppByKey = new Map<string, NormalizedOpportunity>();
       for (const res of normResults) {
         if (res.status === "rejected") {
           normalizeErrors++;
@@ -210,13 +211,13 @@ export async function syncSource(
           continue;
         }
         for (const opp of res.value) {
-          oppByKey.set(
-            `${opp.sourceName}|${opp.sourceNoticeId}`,
-            toOpportunityRow(opp),
-          );
+          oppByKey.set(`${opp.sourceName}|${opp.sourceNoticeId}`, opp);
         }
       }
-      const oppRows = [...oppByKey.values()];
+      const opps = connector.overlapsNational
+        ? await dropAlreadyListed(supabase, [...oppByKey.values()])
+        : [...oppByKey.values()];
+      const oppRows = opps.map(toOpportunityRow);
 
       if (oppRows.length > 0) {
         // ignoreDuplicates:false so incremental syncs keep existing
@@ -473,16 +474,18 @@ export async function syncPage(
     rawItems.map((raw) => connector.normalize(raw)),
   );
 
-  const oppRows: Record<string, unknown>[] = [];
+  let opps: NormalizedOpportunity[] = [];
   for (const r of normalizeResults) {
     if (r.status === "rejected") {
       errors.push(`normalize: ${String(r.reason)}`);
       continue;
     }
-    for (const opp of r.value) {
-      oppRows.push(toOpportunityRow(opp));
-    }
+    opps.push(...r.value);
   }
+  if (connector.overlapsNational) {
+    opps = await dropAlreadyListed(supabase, opps);
+  }
+  const oppRows = opps.map(toOpportunityRow);
 
   let opportunitiesUpserted = 0;
   if (oppRows.length > 0) {
@@ -553,6 +556,16 @@ export async function seedSources(): Promise<void> {
       display_name: "Sell2Wales",
       type: "OCDS API",
       base_url: "https://api.sell2wales.gov.wales",
+      enabled: true,
+      last_successful_sync_at: null,
+      last_cursor: null,
+      last_error: null,
+    },
+    {
+      name: "procontract",
+      display_name: "ProContract",
+      type: "Web pages",
+      base_url: "https://procontract.due-north.com",
       enabled: true,
       last_successful_sync_at: null,
       last_cursor: null,

@@ -61,6 +61,7 @@ const SOURCE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "contracts-finder", label: "Contracts Finder" },
   { value: "public-contracts-scotland", label: "Public Contracts Scotland" },
   { value: "sell2wales", label: "Sell2Wales" },
+  { value: "procontract", label: "ProContract" },
   { value: "etenders-ni", label: "eTenders NI" },
   { value: "manual-upload", label: "Manual upload" },
 ];

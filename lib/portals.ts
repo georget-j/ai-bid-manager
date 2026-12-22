@@ -42,13 +42,6 @@ export const SUPPLIER_LISTS: Portal[] = [
 /** Sites to search yourself. */
 export const PORTALS: Portal[] = [
   {
-    name: "ProContract",
-    url: "https://procontract.due-north.com/Opportunities/Index",
-    area: "Mostly England",
-    what: "Used by many councils. Some of its notices don't reach Find a Tender.",
-    how: "Browse without an account. Filter by region and keyword.",
-  },
-  {
     name: "Delta eSourcing",
     url: "https://www.delta-esourcing.com/",
     area: "UK",

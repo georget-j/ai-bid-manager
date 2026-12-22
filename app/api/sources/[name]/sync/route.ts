@@ -1,18 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { syncSource } from "@/lib/procurement/sync";
-import { findTenderConnector } from "@/lib/procurement/connectors/find-tender";
-import { contractsFinderConnector } from "@/lib/procurement/connectors/contracts-finder";
-import { publicContractsScotlandConnector } from "@/lib/procurement/connectors/public-contracts-scotland";
-import { sell2walesConnector } from "@/lib/procurement/connectors/sell2wales";
-import type { ProcurementSourceConnector } from "@/lib/procurement/types";
-
-const CONNECTORS: Record<string, ProcurementSourceConnector> = {
-  "find-tender": findTenderConnector,
-  "contracts-finder": contractsFinderConnector,
-  "public-contracts-scotland": publicContractsScotlandConnector,
-  sell2wales: sell2walesConnector,
-};
+import { CONNECTORS, findConnector } from "@/lib/procurement/connectors";
 
 interface Params {
   params: Promise<{ name: string }>;
@@ -23,12 +12,12 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (denied) return denied;
 
   const { name } = await params;
-  const connector = CONNECTORS[name];
+  const connector = findConnector(name);
 
   if (!connector) {
     return NextResponse.json(
       {
-        error: `No connector implemented for source "${name}". Available: ${Object.keys(CONNECTORS).join(", ")}`,
+        error: `No connector implemented for source "${name}". Available: ${CONNECTORS.map((c) => c.sourceName).join(", ")}`,
       },
       { status: 404 },
     );

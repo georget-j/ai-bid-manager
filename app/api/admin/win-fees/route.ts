@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireOperator } from "@/lib/admin-auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getServiceSupabase } from "@/lib/supabase-service";
-import { isWinFeeEnabled } from "@/lib/win-fee";
+import { isWinFeeEnabled, WIN_FEE_SELECT } from "@/lib/win-fee";
 
 export const dynamic = "force-dynamic";
 
-/** Every agreement across all businesses, newest first. Operators only. */
+/** Every agreement and its payments, across all businesses, newest first. Operators only. */
 export async function GET(request: NextRequest) {
   const limited = await checkRateLimit(request, "admin_read");
   if (limited) return limited;
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
 
   const { data, error } = await getServiceSupabase()
     .from("win_fee_agreements")
-    .select("*")
+    .select(WIN_FEE_SELECT)
     .order("accepted_at", { ascending: false })
     .limit(500);
   if (error)
