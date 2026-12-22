@@ -245,6 +245,13 @@ export function createProactisFetchSince(
       );
     }
 
+    // The other notice types are worth keeping, but the month isn't complete.
+    const partial = lastErr
+      ? `${month}: ${failures} of ${config.noticeTypes.length} notice types failed: ${
+          lastErr instanceof Error ? lastErr.message : String(lastErr)
+        }`
+      : undefined;
+
     const nextCursor = idx + 1 < months.length ? months[idx + 1] : null;
     return {
       sourceName: config.sourceName,
@@ -252,6 +259,7 @@ export function createProactisFetchSince(
       nextCursor,
       fetchedAt: new Date().toISOString(),
       hasMore: nextCursor != null,
+      partial,
     };
   };
 }

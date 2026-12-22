@@ -31,10 +31,6 @@ export const publicContractsScotlandConnector: ProcurementSourceConnector = {
   fetchSince,
 
   async normalize(raw: unknown): Promise<NormalizedOpportunity[]> {
-    try {
-      return [normalizeOcdsRelease(raw, "public-contracts-scotland")];
-    } catch {
-      return [];
-    }
+    return [normalizeOcdsRelease(raw, "public-contracts-scotland")];
   },
 };

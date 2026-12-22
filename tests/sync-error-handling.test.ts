@@ -24,6 +24,10 @@ const state = vi.hoisted(() => ({
 // update().eq(), update().in(), insert(), upsert().select().
 vi.mock("@/lib/supabase-service", () => ({
   getServiceSupabase: () => ({
+    rpc: () => Promise.resolve({ data: 0, error: null }),
+    storage: {
+      from: () => ({ upload: () => Promise.resolve({ error: null }) }),
+    },
     from(table: string) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const b: any = {

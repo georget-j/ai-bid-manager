@@ -1,11 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import {
-  CHECKED_ON,
-  PORTALS,
-  SUPPLIER_LISTS,
-  type Portal,
-} from "@/lib/portals";
+import { listPortals, type Portal } from "@/lib/portals";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = { title: "More portals" };
 
@@ -81,8 +78,9 @@ function PortalList({
   );
 }
 
-export default function MorePortalsPage() {
-  const checked = new Date(CHECKED_ON).toLocaleDateString("en-GB", {
+export default async function MorePortalsPage() {
+  const { supplierLists, portals, checkedOn } = await listPortals();
+  const checked = new Date(checkedOn).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -108,12 +106,12 @@ export default function MorePortalsPage() {
       <PortalList
         title="Supplier lists to join"
         intro="Many buyers only invite firms on a list. You apply once, then compete for jobs as they come up. Joining doesn't guarantee work."
-        portals={SUPPLIER_LISTS}
+        portals={supplierLists}
       />
       <PortalList
         title="Sites to search"
         intro="Some of the work here never appears on the national sites."
-        portals={PORTALS}
+        portals={portals}
       />
       <p style={{ fontSize: 12.5, color: "var(--muted)" }}>
         Links last checked {checked}. Confirm the details on each site before

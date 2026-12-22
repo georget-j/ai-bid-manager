@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import CatalogHealthPanel from "./CatalogHealthPanel";
 import GrantSourcesPanel from "./GrantSourcesPanel";
 import EventSourcesPanel from "./EventSourcesPanel";
 
@@ -569,8 +570,7 @@ export default function SourcesPage() {
         </h1>
         <p className="subtitle">
           Connect official UK procurement feeds to automatically surface
-          relevant opportunities. All sources store raw notices before
-          normalisation to maintain a full audit trail.
+          relevant opportunities. Each source is read on its own schedule.
         </p>
         <button
           className="btn primary"
@@ -601,6 +601,8 @@ export default function SourcesPage() {
           Jump to investor event sources ↓
         </a>
       </div>
+
+      <CatalogHealthPanel />
 
       {loading && (
         <div

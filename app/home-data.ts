@@ -217,6 +217,7 @@ async function dueSoonItems(orgId: string | null): Promise<DueSoonItem[]> {
       .from("opportunities")
       .select("id, title, buyer_name, deadline_at")
       .eq("status", "active")
+      .is("replaced_by", null)
       .gte("deadline_at", nowIso)
       .lte("deadline_at", horizonIso)
       .order("deadline_at", { ascending: true })
@@ -288,7 +289,8 @@ async function homeCounts(orgId: string | null): Promise<HomeCounts> {
           supabase
             .from("opportunities")
             .select("id", { count: "exact", head: true })
-            .eq("status", "active"),
+            .eq("status", "active")
+            .is("replaced_by", null),
         ),
       ),
       safe(
