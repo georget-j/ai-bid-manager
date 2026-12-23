@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { canDownload } from "@/lib/billing";
 import { getRequestOrgId } from "@/lib/org";
 import { listPortals } from "@/lib/portals";
 import { getOrgProfile } from "@/lib/procurement/data";
@@ -13,14 +14,14 @@ export const metadata = { title: "Supplier lists" };
 
 export default async function SupplierListsPage() {
   const orgId = await getRequestOrgId();
-  const [profile, pack, logo, { supplierLists, checkedOn }] = await Promise.all(
-    [
+  const [profile, pack, logo, { supplierLists, checkedOn }, unlocked] =
+    await Promise.all([
       orgId ? getOrgProfile(orgId) : null,
       orgId ? getSupplierPack(orgId) : EMPTY_PACK,
       orgId ? getLogoPng(orgId) : null,
       listPortals(),
-    ],
-  );
+      canDownload(orgId),
+    ]);
   return (
     <div style={{ maxWidth: 760 }}>
       <div
@@ -44,6 +45,7 @@ export default async function SupplierListsPage() {
           logo ? `data:image/png;base64,${logo.toString("base64")}` : null
         }
         lists={supplierLists}
+        locked={!unlocked}
       />
       <p style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 20 }}>
         Lists last checked{" "}

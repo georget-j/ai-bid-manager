@@ -137,7 +137,6 @@ export default function PipelinePage() {
   const [updateError, setUpdateError] = useState<{
     itemId: string;
     message: string;
-    needsResult: boolean;
   } | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
@@ -188,15 +187,14 @@ export default function PipelinePage() {
           prev.map((item) => (item.id === id ? { ...item, status } : item)),
         );
       } else {
-        const body = (await res.json()) as { error?: string; code?: string };
+        const body = (await res.json()) as { error?: string };
         setUpdateError({
           itemId: id,
           message: body.error ?? failed,
-          needsResult: body.code === "win-fee-result",
         });
       }
     } catch {
-      setUpdateError({ itemId: id, message: failed, needsResult: false });
+      setUpdateError({ itemId: id, message: failed });
     } finally {
       setUpdatingId(null);
     }
@@ -640,15 +638,7 @@ export default function PipelinePage() {
                       role="alert"
                       style={{ fontSize: 12.5, color: "#dc2626", marginTop: 8 }}
                     >
-                      {updateError.message}{" "}
-                      {updateError.needsResult && (
-                        <Link
-                          href={`/opportunities/${item.opportunity_id}/rfp#win-fee`}
-                          style={{ color: "var(--accent)" }}
-                        >
-                          Record the result
-                        </Link>
-                      )}
+                      {updateError.message}
                     </p>
                   )}
 

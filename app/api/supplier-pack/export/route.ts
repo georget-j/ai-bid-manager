@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePlan } from "@/lib/billing";
 import { getRequestOrgId } from "@/lib/org";
 import { getOrgProfile } from "@/lib/procurement/data";
 import { getDocTheme, getSupplierPack } from "@/lib/supplier-pack/data";
@@ -14,6 +15,8 @@ export async function GET(request: NextRequest) {
   if (!orgId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const denied = await requirePlan(request, orgId);
+  if (denied) return denied;
   const [profile, pack, theme] = await Promise.all([
     getOrgProfile(orgId),
     getSupplierPack(orgId),

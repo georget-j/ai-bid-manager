@@ -127,7 +127,10 @@ export function ResponseCard({
           edited_draft: isEdited ? editedDraft : undefined,
         }),
       });
-      if (!res.ok) throw new Error("Export failed");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error ?? "Export failed");
+      }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");

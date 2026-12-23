@@ -137,7 +137,7 @@ export default function PlatformPage() {
           <Link href="/login" className="btn primary">
             Sign in
           </Link>
-          <Link href="/plans" className="btn ghost">
+          <Link href="/pricing" className="btn ghost">
             View pricing
           </Link>
         </div>

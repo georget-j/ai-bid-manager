@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { TextField } from "@/app/profile/fields";
+import { billingPath } from "@/lib/price";
 import {
   missingPractices,
   POLICIES,
@@ -16,11 +18,13 @@ export function Policies({
   onSave,
   hasName,
   saving,
+  locked,
 }: {
   pack: SupplierPack;
   onSave: (fields: Partial<SupplierPack>) => Promise<boolean>;
   hasName: boolean;
   saving: boolean;
+  locked: boolean;
 }) {
   const [person, setPerson] = useState(pack.responsible_person ?? "");
   const [role, setRole] = useState(pack.responsible_role ?? "");
@@ -74,6 +78,7 @@ export function Policies({
           onSave={onSave}
           canDownload={canDownload}
           saving={saving}
+          locked={locked}
         />
       ))}
     </Section>
@@ -86,12 +91,14 @@ function Policy({
   onSave,
   canDownload,
   saving,
+  locked,
 }: {
   policy: PolicyTemplate;
   pack: SupplierPack;
   onSave: (fields: Partial<SupplierPack>) => Promise<boolean>;
   canDownload: boolean;
   saving: boolean;
+  locked: boolean;
 }) {
   const own = pack.own_policies.includes(policy.id);
   const all = practicesOf(policy);
@@ -189,7 +196,11 @@ function Policy({
             )}
             {ticked > 0 && (
               <div style={{ marginTop: 14 }}>
-                {canDownload ? (
+                {canDownload && locked ? (
+                  <Link className="btn" href={billingPath("/supplier-lists")}>
+                    Start your plan to download this policy
+                  </Link>
+                ) : canDownload ? (
                   <a
                     className="btn"
                     href={
