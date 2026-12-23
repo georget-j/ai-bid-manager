@@ -1,4 +1,4 @@
-# AI Bid Manager
+# RoofTenders
 
 > Find, qualify, manage, and respond to UK public-sector tenders with AI — from opportunity discovery and bid/no-bid assessment through pipeline management, evidence-grounded drafting, review, and export.
 

@@ -75,7 +75,7 @@ export function OpportunityInsights({
       </div>
 
       {error && (
-        <p style={{ fontSize: 14, color: "#dc2626", margin: "4px 0" }}>
+        <p style={{ fontSize: 14, color: "var(--danger)", margin: "4px 0" }}>
           {error}
         </p>
       )}
@@ -181,7 +181,7 @@ export function OpportunityInsights({
                   fontWeight: 600,
                   textTransform: "uppercase",
                   letterSpacing: "0.06em",
-                  color: "#b45309",
+                  color: "var(--warn)",
                   marginBottom: 6,
                 }}
               >
@@ -201,7 +201,7 @@ export function OpportunityInsights({
                     key={i}
                     style={{
                       fontSize: 15,
-                      color: "#92400e",
+                      color: "var(--warn)",
                       lineHeight: 1.5,
                     }}
                   >

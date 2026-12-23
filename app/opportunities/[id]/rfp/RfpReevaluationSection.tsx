@@ -22,7 +22,7 @@ interface Evaluation {
 }
 
 function scoreColor(s: number) {
-  return s >= 75 ? "#059669" : s >= 50 ? "#d97706" : "#dc2626";
+  return s >= 75 ? "var(--success)" : s >= 50 ? "var(--warn)" : "var(--danger)";
 }
 
 function verdict(s: number) {
@@ -160,7 +160,7 @@ export function RfpReevaluationSection({
       </div>
 
       {error && (
-        <p style={{ fontSize: 14, color: "#dc2626", marginBottom: 8 }}>
+        <p style={{ fontSize: 14, color: "var(--danger)", marginBottom: 8 }}>
           {error}
         </p>
       )}
@@ -282,7 +282,7 @@ export function RfpReevaluationSection({
                         style={{
                           fontSize: 13,
                           fontWeight: 700,
-                          color: "#dc2626",
+                          color: "var(--danger)",
                           marginRight: 6,
                         }}
                       >
@@ -338,7 +338,7 @@ export function RfpReevaluationSection({
                         key={i}
                         style={{
                           fontSize: 14,
-                          color: "#92400e",
+                          color: "var(--warn)",
                           marginBottom: 2,
                           lineHeight: 1.45,
                         }}
@@ -352,7 +352,7 @@ export function RfpReevaluationSection({
                   <p
                     style={{
                       fontSize: 14,
-                      color: "#047857",
+                      color: "var(--success)",
                       margin: "3px 0 0",
                       lineHeight: 1.45,
                     }}

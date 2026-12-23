@@ -67,12 +67,24 @@ const STATUS_STYLES: Record<
   string,
   { label: string; color: string; bg: string }
 > = {
-  active: { label: "Active", color: "#059669", bg: "#d1fae5" },
-  planned: { label: "Planned", color: "#b45309", bg: "#fef3c7" },
-  closed: { label: "Closed", color: "#6b7280", bg: "#f3f4f6" },
-  awarded: { label: "Awarded", color: "#1d4ed8", bg: "#dbeafe" },
-  cancelled: { label: "Cancelled", color: "#dc2626", bg: "#fee2e2" },
-  unknown: { label: "Unknown", color: "#6b7280", bg: "#f3f4f6" },
+  active: {
+    label: "Active",
+    color: "var(--success)",
+    bg: "var(--success-tint)",
+  },
+  planned: { label: "Planned", color: "var(--warn)", bg: "var(--warn-tint)" },
+  closed: { label: "Closed", color: "var(--muted)", bg: "var(--bg-tint)" },
+  awarded: {
+    label: "Awarded",
+    color: "var(--accent)",
+    bg: "var(--accent-tint)",
+  },
+  cancelled: {
+    label: "Cancelled",
+    color: "var(--danger)",
+    bg: "var(--danger-tint)",
+  },
+  unknown: { label: "Unknown", color: "var(--muted)", bg: "var(--bg-tint)" },
 };
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
@@ -228,8 +240,8 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
                   fontSize: 14,
                   padding: "2px 8px",
                   borderRadius: 999,
-                  background: "#dbeafe",
-                  color: "#1d4ed8",
+                  background: "var(--accent-tint)",
+                  color: "var(--accent)",
                   fontWeight: 600,
                 }}
               >

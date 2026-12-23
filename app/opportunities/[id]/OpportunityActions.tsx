@@ -200,8 +200,8 @@ export function OpportunityActions({
             marginTop: 10,
             padding: "8px 12px",
             borderRadius: "var(--r-sm)",
-            background: "#fee2e2",
-            color: "#dc2626",
+            background: "var(--danger-tint)",
+            color: "var(--danger)",
             fontSize: 14,
             display: "flex",
             alignItems: "center",
@@ -214,7 +214,7 @@ export function OpportunityActions({
               We need to know about your business first.{" "}
               <Link
                 href="/profile"
-                style={{ color: "#dc2626", fontWeight: 600 }}
+                style={{ color: "var(--danger)", fontWeight: 600 }}
               >
                 Add your details
               </Link>
@@ -265,7 +265,7 @@ export function OpportunityActions({
                   fontWeight: 600,
                   textTransform: "uppercase",
                   letterSpacing: "0.07em",
-                  color: "#059669",
+                  color: "var(--success)",
                   marginBottom: 8,
                 }}
               >
@@ -282,7 +282,9 @@ export function OpportunityActions({
                     gap: 8,
                   }}
                 >
-                  <span style={{ color: "#059669", flexShrink: 0 }}>✓</span>
+                  <span style={{ color: "var(--success)", flexShrink: 0 }}>
+                    ✓
+                  </span>
                   {r}
                 </div>
               ))}
@@ -305,7 +307,7 @@ export function OpportunityActions({
                   fontWeight: 600,
                   textTransform: "uppercase",
                   letterSpacing: "0.07em",
-                  color: "#dc2626",
+                  color: "var(--danger)",
                   marginBottom: 8,
                 }}
               >
@@ -322,7 +324,9 @@ export function OpportunityActions({
                     gap: 8,
                   }}
                 >
-                  <span style={{ color: "#dc2626", flexShrink: 0 }}>⚠</span>
+                  <span style={{ color: "var(--danger)", flexShrink: 0 }}>
+                    ⚠
+                  </span>
                   {r}
                 </div>
               ))}
@@ -337,7 +341,7 @@ export function OpportunityActions({
                   fontWeight: 600,
                   textTransform: "uppercase",
                   letterSpacing: "0.07em",
-                  color: "#d97706",
+                  color: "var(--warn)",
                   marginBottom: 8,
                 }}
               >
@@ -354,7 +358,7 @@ export function OpportunityActions({
                     gap: 8,
                   }}
                 >
-                  <span style={{ color: "#d97706", flexShrink: 0 }}>→</span>
+                  <span style={{ color: "var(--warn)", flexShrink: 0 }}>→</span>
                   {r}
                 </div>
               ))}

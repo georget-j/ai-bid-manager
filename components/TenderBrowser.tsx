@@ -448,13 +448,13 @@ export async function TenderBrowser({
         <div
           className="card card-pad"
           style={{
-            background: "#fef2f2",
+            background: "var(--danger-tint)",
             border: "1px solid #fca5a5",
             padding: "16px 20px",
             marginBottom: 16,
           }}
         >
-          <p style={{ fontSize: 15, color: "#dc2626" }}>
+          <p style={{ fontSize: 15, color: "var(--danger)" }}>
             Error loading tenders: {fetchError}
           </p>
         </div>
@@ -555,8 +555,8 @@ export async function TenderBrowser({
                             fontSize: 13,
                             padding: "1px 6px",
                             borderRadius: 999,
-                            background: "#dbeafe",
-                            color: "#1d4ed8",
+                            background: "var(--accent-tint)",
+                            color: "var(--accent)",
                             fontWeight: 600,
                             flexShrink: 0,
                           }}
@@ -570,8 +570,8 @@ export async function TenderBrowser({
                             fontSize: 13,
                             padding: "1px 6px",
                             borderRadius: 999,
-                            background: "#fef3c7",
-                            color: "#92400e",
+                            background: "var(--warn-tint)",
+                            color: "var(--warn)",
                             fontWeight: 600,
                             flexShrink: 0,
                           }}

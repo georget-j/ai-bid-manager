@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 };
 
 const FONTS =
-  "https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,400..500&family=Geist:wght@300..600&family=Geist+Mono:wght@400..500&display=swap";
+  "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..750&display=swap";
 
 const isDemoMode =
   process.env.DEMO_MODE === "true" && process.env.NODE_ENV !== "production";

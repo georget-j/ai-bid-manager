@@ -152,7 +152,7 @@ export default function MyBidsPage() {
             {!stage.done && days !== null && (
               <span
                 style={{
-                  color: days >= 0 && days <= 7 ? "#dc2626" : undefined,
+                  color: days >= 0 && days <= 7 ? "var(--danger)" : undefined,
                   fontWeight: days >= 0 && days <= 7 ? 600 : undefined,
                 }}
               >
@@ -173,7 +173,7 @@ export default function MyBidsPage() {
             )}
           </div>
           {rowError === bid.id && (
-            <p role="alert" style={{ ...meta, color: "#dc2626" }}>
+            <p role="alert" style={{ ...meta, color: "var(--danger)" }}>
               That didn&apos;t save. Try again.
             </p>
           )}
@@ -182,7 +182,7 @@ export default function MyBidsPage() {
           {(stage.key === "new-match" || stage.key === "in-progress") && (
             <Link
               href={`/opportunities/${bid.opportunity_id}/rfp`}
-              className="btn primary"
+              className={started ? "btn primary" : "btn"}
             >
               {started ? "Carry on" : "Start"}
             </Link>
@@ -253,7 +253,7 @@ export default function MyBidsPage() {
       )}
 
       {failed && (
-        <p role="alert" style={{ fontSize: 16, color: "#dc2626" }}>
+        <p role="alert" style={{ fontSize: 16, color: "var(--danger)" }}>
           We couldn&apos;t load your bids. Refresh the page to try again.
         </p>
       )}

@@ -151,7 +151,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
         </p>
       )}
 
-      {error && <p style={{ fontSize: 15, color: "#dc2626" }}>{error}</p>}
+      {error && <p style={{ fontSize: 15, color: "var(--danger)" }}>{error}</p>}
 
       {!loading && started && data && !hasResults && (
         <p style={{ fontSize: 15, color: "var(--muted)" }}>
@@ -165,7 +165,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
             style={{
               fontSize: 14,
               color: "var(--muted)",
-              background: "#fef3c7",
+              background: "var(--warn-tint)",
               border: "1px solid #fde68a",
               borderRadius: "var(--r-sm)",
               padding: "7px 11px",

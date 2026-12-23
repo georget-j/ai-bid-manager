@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/Logo";
 import { PRODUCT_NAME } from "@/lib/product";
 import { useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -116,7 +117,12 @@ export function AppTopbar() {
 
   return (
     <header className="topbar">
-      <div className="crumb">
+      {!isExtraPath(path) && (
+        <Link href="/" className="brand topbar-logo">
+          <Logo />
+        </Link>
+      )}
+      <div className={isExtraPath(path) ? "crumb" : "crumb crumb-main"}>
         {isExtraPath(path) && path !== NAV_EXTRA.href ? (
           <Link
             href={NAV_EXTRA.href}

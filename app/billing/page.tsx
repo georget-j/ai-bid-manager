@@ -157,9 +157,7 @@ export default async function BillingPage({
         className="page-head"
         style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}
       >
-        <h1>
-          Your <em>plan</em>
-        </h1>
+        <h1>Your plan</h1>
         <p className="subtitle">
           {query.paid && plan?.state === "active"
             ? "Thank you. You're all set."

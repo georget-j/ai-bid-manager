@@ -86,7 +86,11 @@ export default function DocumentsPage() {
               >
                 <span
                   aria-hidden
-                  style={{ color: "#059669", fontWeight: 700, flexShrink: 0 }}
+                  style={{
+                    color: "var(--success)",
+                    fontWeight: 700,
+                    flexShrink: 0,
+                  }}
                 >
                   ✓
                 </span>

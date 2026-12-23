@@ -48,7 +48,7 @@ function SourceCards({ sources }: { sources: SourceStatus[] }) {
           const statusColor = !src.enabled
             ? "var(--muted)"
             : hasError
-              ? "#dc2626"
+              ? "var(--danger)"
               : synced
                 ? "var(--success)"
                 : "var(--muted)";

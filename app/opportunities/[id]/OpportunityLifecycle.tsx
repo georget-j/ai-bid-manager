@@ -28,9 +28,9 @@ interface Lifecycle {
 }
 
 const STAGE_COLOR: Record<string, string> = {
-  planning: "#3b82f6",
-  tender: "#059669",
-  award: "#d97706",
+  planning: "var(--accent)",
+  tender: "var(--success)",
+  award: "var(--warn)",
   contract: "#6366f1",
   implementation: "#0891b2",
   unknown: "#9ca3af",
@@ -42,11 +42,11 @@ function stageColor(stage: string): string {
 
 function statusColor(status: string | null): string {
   const s = (status ?? "").toLowerCase();
-  if (s === "active" || s === "open") return "#059669";
-  if (s === "cancelled" || s === "withdrawn") return "#dc2626";
+  if (s === "active" || s === "open") return "var(--success)";
+  if (s === "cancelled" || s === "withdrawn") return "var(--danger)";
   if (s === "complete" || s === "closed" || s === "unsuccessful")
-    return "#6b7280";
-  return "#3b82f6";
+    return "var(--muted)";
+  return "var(--accent)";
 }
 
 function fmtDate(iso: string | null): string {

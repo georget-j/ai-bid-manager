@@ -174,11 +174,11 @@ function QuestionCard({
 
   const borderColor =
     q.answer_status === "approved"
-      ? "#059669"
+      ? "var(--success)"
       : q.answer_status === "needs-review"
-        ? "#d97706"
+        ? "var(--warn)"
         : q.answer_status === "drafted"
-          ? "#3b82f6"
+          ? "var(--accent)"
           : "var(--border)";
 
   return (
@@ -246,8 +246,8 @@ function QuestionCard({
                 style={{
                   fontSize: 13,
                   fontWeight: 700,
-                  color: "#dc2626",
-                  background: "#fee2e2",
+                  color: "var(--danger)",
+                  background: "var(--danger-tint)",
                   borderRadius: 999,
                   padding: "1px 6px",
                 }}
@@ -279,11 +279,11 @@ function QuestionCard({
         <div
           style={{
             padding: "6px 10px",
-            background: "#fef3c7",
+            background: "var(--warn-tint)",
             border: "1px solid #fcd34d",
             borderRadius: "var(--r-sm)",
             fontSize: 14,
-            color: "#92400e",
+            color: "var(--warn)",
             marginBottom: 8,
             whiteSpace: "pre-line",
           }}
@@ -383,7 +383,7 @@ function QuestionCard({
             <span
               style={{
                 fontSize: 14,
-                color: overLimit ? "#dc2626" : "var(--muted)",
+                color: overLimit ? "var(--danger)" : "var(--muted)",
                 marginLeft: "auto",
                 fontWeight: overLimit ? 600 : 400,
               }}
@@ -502,7 +502,10 @@ function QuestionCard({
               Save and mark done
             </button>
             {error && (
-              <span role="alert" style={{ fontSize: 14, color: "#dc2626" }}>
+              <span
+                role="alert"
+                style={{ fontSize: 14, color: "var(--danger)" }}
+              >
                 {error}
               </span>
             )}
@@ -512,7 +515,7 @@ function QuestionCard({
             <span
               style={{
                 fontSize: 14,
-                color: overLimit ? "#dc2626" : "var(--muted)",
+                color: overLimit ? "var(--danger)" : "var(--muted)",
                 marginLeft: "auto",
                 fontWeight: overLimit ? 600 : 400,
               }}
@@ -920,7 +923,7 @@ export function ExportSection({
             {requirements > 0 && (
               <span style={{ fontSize: 15, color: "var(--ink-2)" }}>
                 Requirements:{" "}
-                <strong style={{ color: "#059669" }}>
+                <strong style={{ color: "var(--success)" }}>
                   {reqApproved}/{requirements}
                 </strong>{" "}
                 done
@@ -929,7 +932,7 @@ export function ExportSection({
             {questions > 0 && (
               <span style={{ fontSize: 15, color: "var(--ink-2)" }}>
                 Questions:{" "}
-                <strong style={{ color: "#059669" }}>
+                <strong style={{ color: "var(--success)" }}>
                   {qApproved}/{questions}
                 </strong>{" "}
                 done
@@ -941,7 +944,7 @@ export function ExportSection({
             <div
               style={{
                 padding: "10px 14px",
-                background: "#fef3c7",
+                background: "var(--warn-tint)",
                 border: "1px solid #fcd34d",
                 borderRadius: "var(--r-sm)",
                 marginBottom: 14,
@@ -951,7 +954,7 @@ export function ExportSection({
                 style={{
                   fontSize: 14,
                   fontWeight: 600,
-                  color: "#92400e",
+                  color: "var(--warn)",
                   margin: "0 0 6px",
                 }}
               >
@@ -966,7 +969,7 @@ export function ExportSection({
                     key={i}
                     style={{
                       fontSize: 14,
-                      color: "#92400e",
+                      color: "var(--warn)",
                       marginBottom: 2,
                     }}
                   >

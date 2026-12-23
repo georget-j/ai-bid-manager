@@ -28,9 +28,7 @@ export default async function SupplierListsPage() {
         className="page-head"
         style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}
       >
-        <h1>
-          Get on <em>supplier lists</em>
-        </h1>
+        <h1>Get on supplier lists</h1>
         <p className="subtitle">
           Many councils and housing associations only invite firms on their
           list. Fill this in once. We write the paperwork in your branding,

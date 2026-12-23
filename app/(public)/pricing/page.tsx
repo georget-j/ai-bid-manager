@@ -22,7 +22,7 @@ export default function PricingPage() {
           marginBottom: 16,
         }}
       >
-        One company, <em>one price.</em>
+        One company, one price.
       </h1>
       <p
         style={{

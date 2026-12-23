@@ -303,7 +303,7 @@ export function RFPWorkflow({
           {days !== null && (
             <span
               style={{
-                color: days >= 0 && days <= 7 ? "#dc2626" : undefined,
+                color: days >= 0 && days <= 7 ? "var(--danger)" : undefined,
                 fontWeight: days >= 0 && days <= 7 ? 600 : undefined,
               }}
             >
@@ -396,11 +396,11 @@ export function RFPWorkflow({
                 style={{
                   marginBottom: 12,
                   padding: "10px 14px",
-                  background: "#d1fae5",
+                  background: "var(--success-tint)",
                   border: "1px solid #6ee7b7",
                   borderRadius: "var(--r-sm)",
                   fontSize: 15,
-                  color: "#065f46",
+                  color: "var(--success)",
                 }}
               >
                 ✓ Found <strong>{detailsResult.requirements}</strong>{" "}
@@ -413,7 +413,13 @@ export function RFPWorkflow({
                   : ""}
                 .
                 {detailsResult.sources.length > 0 && (
-                  <div style={{ fontSize: 14, color: "#047857", marginTop: 4 }}>
+                  <div
+                    style={{
+                      fontSize: 14,
+                      color: "var(--success)",
+                      marginTop: 4,
+                    }}
+                  >
                     Sources: {detailsResult.sources.join(" · ")}
                   </div>
                 )}
@@ -425,7 +431,11 @@ export function RFPWorkflow({
               detailsResult.warnings.map((w) => (
                 <p
                   key={w}
-                  style={{ fontSize: 14, color: "#92400e", marginBottom: 12 }}
+                  style={{
+                    fontSize: 14,
+                    color: "var(--warn)",
+                    marginBottom: 12,
+                  }}
                 >
                   {w}
                 </p>
@@ -440,8 +450,8 @@ export function RFPWorkflow({
                       fontSize: 14,
                       padding: "3px 10px",
                       borderRadius: 99,
-                      background: "#dbeafe",
-                      color: "#1d4ed8",
+                      background: "var(--accent-tint)",
+                      color: "var(--accent)",
                       fontWeight: 600,
                     }}
                   >
@@ -455,8 +465,8 @@ export function RFPWorkflow({
                       fontSize: 14,
                       padding: "3px 10px",
                       borderRadius: 99,
-                      background: "#d1fae5",
-                      color: "#065f46",
+                      background: "var(--success-tint)",
+                      color: "var(--success)",
                       fontWeight: 600,
                     }}
                   >
@@ -481,12 +491,24 @@ export function RFPWorkflow({
             )}
 
             {detailsError && (
-              <p style={{ fontSize: 14, color: "#dc2626", marginBottom: 12 }}>
+              <p
+                style={{
+                  fontSize: 14,
+                  color: "var(--danger)",
+                  marginBottom: 12,
+                }}
+              >
                 {detailsError}
               </p>
             )}
             {fetchDocsError && (
-              <p style={{ fontSize: 14, color: "#dc2626", marginBottom: 12 }}>
+              <p
+                style={{
+                  fontSize: 14,
+                  color: "var(--danger)",
+                  marginBottom: 12,
+                }}
+              >
                 {fetchDocsError}
               </p>
             )}
@@ -593,7 +615,7 @@ export function RFPWorkflow({
                 </>
               )}
               {uploadError && (
-                <span style={{ fontSize: 14, color: "#dc2626" }}>
+                <span style={{ fontSize: 14, color: "var(--danger)" }}>
                   {uploadError}
                 </span>
               )}

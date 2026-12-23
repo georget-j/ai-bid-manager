@@ -1,6 +1,7 @@
 "use client";
 
-import { PRODUCT_MARK, PRODUCT_NAME } from "@/lib/product";
+import { Logo } from "@/components/Logo";
+import { PRODUCT_NAME } from "@/lib/product";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
@@ -120,13 +121,9 @@ export function AppSidebar({
         onClick={() => setOpen(false)}
       />
       <aside className={`sidebar${open ? " sidebar-open" : ""}`}>
-        <div className="brand">
-          <div className="brand-mark">{PRODUCT_MARK}</div>
-          <div className="brand-text">
-            {PRODUCT_NAME}
-            <small>Roofing tenders</small>
-          </div>
-        </div>
+        <Link href="/" className="brand" onClick={() => setOpen(false)}>
+          <Logo />
+        </Link>
 
         <nav className="nav-section">{NAV_MAIN.map(renderItem)}</nav>
 

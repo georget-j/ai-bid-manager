@@ -7,38 +7,45 @@
 }
 
 /* ============================================
-   RFP Generation Suite — Design Tokens
+   RoofTenders design tokens
    ============================================ */
 
 :root {
-  /* Palette: warm cream + ink + petrol-teal + terracotta */
-  --bg: #f5f1e8;
-  --bg-tint: #efeade;
-  --surface: #fbf8f1;
+  /* RoofTenders: slate, lead and one clay tile. Clay marks the one thing to do
+     next (the main button and the lit slate in the logo), so use it nowhere else
+     as decoration. See docs/BRAND.md. */
+  --bg: #f2f5f7;
+  --bg-tint: #e6ebef;
+  --surface: #f9fafb;
   --surface-2: #ffffff;
-  --ink: #1f1b16;
-  --ink-2: #3a332b;
-  --muted: #6e6458;
-  --muted-2: #908676;
-  --border: #e5ddcc;
-  --border-strong: #d4c9b2;
-  --accent: #1f4347;
-  --accent-soft: #2c5c61;
-  --accent-tint: #dde6e6;
-  --terra: #c2724a;
-  --terra-soft: #e8d4c5;
-  --gold: #b89150;
-  --success: #4a7c59;
-  --success-tint: #dce7dc;
-  --warn: #b88040;
-  --warn-tint: #f0e2c9;
-  --danger: #a04535;
-  --info: #3d5a80;
+  --ink: #1c2935;
+  --ink-2: #364654;
+  --muted: #566573;
+  --muted-2: #647381;
+  --border: #dbe2e8;
+  --border-strong: #bcc8d2;
+  --accent: #245a7e;
+  --accent-soft: #306d96;
+  --accent-tint: #dde9f1;
+  --terra: #b23a16;
+  --terra-soft: #fbe3da;
+  --action: #c7431c;
+  --action-hover: #ab3614;
+  --gold: #a87414;
+  --success: #256b45;
+  --success-tint: #dceee3;
+  --warn: #8a5a00;
+  --warn-tint: #fbebc8;
+  --danger: #a81e32;
+  --danger-tint: #f9e1e5;
+  --info: #245a7e;
 
-  --font-serif: "Newsreader", ui-serif, Georgia, serif;
+  /* One typeface. --font-serif is the heading face and --font-mono is for small
+     labels and figures; the names are from an earlier design. */
   --font-sans:
-    "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, "JetBrains Mono", monospace;
+    "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: var(--font-sans);
+  --font-mono: var(--font-sans);
 
   --r-xs: 3px;
   --r-sm: 5px;
@@ -46,11 +53,11 @@
   --r-lg: 12px;
   --r-xl: 18px;
 
-  --shadow-sm: 0 1px 2px rgba(31, 27, 22, 0.04);
+  --shadow-sm: 0 1px 2px rgba(28, 41, 53, 0.04);
   --shadow-md:
-    0 2px 8px rgba(31, 27, 22, 0.06), 0 1px 2px rgba(31, 27, 22, 0.04);
+    0 2px 8px rgba(28, 41, 53, 0.06), 0 1px 2px rgba(28, 41, 53, 0.04);
   --shadow-lg:
-    0 8px 24px rgba(31, 27, 22, 0.08), 0 2px 6px rgba(31, 27, 22, 0.04);
+    0 8px 24px rgba(28, 41, 53, 0.08), 0 2px 6px rgba(28, 41, 53, 0.04);
 }
 
 * {
@@ -70,7 +77,6 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: "ss01", "cv11";
 }
 
 button {
@@ -105,19 +111,19 @@ select {
 /* ===== Type utilities ===== */
 .serif {
   font-family: var(--font-serif);
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font-weight: 680;
+  font-stretch: 108%;
+  letter-spacing: -0.015em;
 }
 .mono {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .eyebrow {
   font-family: var(--font-mono);
-  font-size: 13px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 14px;
   color: var(--muted);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 h1,
@@ -125,7 +131,9 @@ h2,
 h3,
 h4 {
   margin: 0;
-  font-weight: 400;
+  font-weight: 680;
+  font-stretch: 108%;
+  letter-spacing: -0.015em;
 }
 
 /* ===== Layout shell ===== */
@@ -137,6 +145,16 @@ h4 {
 }
 
 .sidebar {
+  /* The menu is slate, so its parts use light-on-dark versions of the tokens */
+  --bg: #1c2935;
+  --bg-tint: #283948;
+  --surface-2: #30434f;
+  --ink: #ffffff;
+  --ink-2: #d5dee6;
+  --muted: #a9b7c3;
+  --border: #30434f;
+  --accent: #8fc1e0;
+  color: var(--ink);
   background: var(--bg);
   border-right: 1px solid var(--border);
   padding: 22px 16px 18px;
@@ -150,41 +168,19 @@ h4 {
 }
 
 .brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 8px;
-}
-.brand-mark {
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  background: var(--ink);
-  display: grid;
-  place-items: center;
-  color: var(--bg);
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 15px;
-  font-weight: 500;
-  flex-shrink: 0;
-}
-.brand-text {
-  font-family: var(--font-serif);
-  font-size: 16.5px;
-  letter-spacing: -0.01em;
-  line-height: 1.1;
+  padding: 2px 8px;
   color: var(--ink);
+  text-decoration: none;
 }
-.brand-text small {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  letter-spacing: 0.14em;
-  color: var(--muted);
-  text-transform: uppercase;
-  margin-top: 2px;
-  font-weight: 500;
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  font-weight: 720;
+  font-stretch: 110%;
+  letter-spacing: -0.005em;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .nav-section {
@@ -199,10 +195,8 @@ h4 {
 
 .nav-group-label {
   padding: 4px 10px 2px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--muted);
 }
 
@@ -294,6 +288,7 @@ h4 {
 }
 .avatar.petrol {
   background: var(--accent);
+  color: var(--bg);
 }
 .avatar.gold {
   background: var(--gold);
@@ -363,8 +358,6 @@ h4 {
   color: var(--warn);
   font-family: var(--font-mono);
   font-size: 13px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   font-weight: 500;
 }
 .demo-pill::before {
@@ -497,16 +490,18 @@ h4 {
   border-color: var(--muted-2);
 }
 .btn.primary {
-  background: var(--ink);
-  color: var(--bg);
-  border-color: var(--ink);
+  background: var(--action);
+  color: #fff;
+  border-color: var(--action);
+  font-weight: 600;
 }
 .btn.primary:hover {
-  background: var(--ink-2);
+  background: var(--action-hover);
+  border-color: var(--action-hover);
 }
 .btn.accent {
   background: var(--accent);
-  color: var(--bg);
+  color: #fff;
   border-color: var(--accent);
 }
 .btn.accent:hover {
@@ -657,8 +652,6 @@ h4 {
   color: var(--muted);
   margin-bottom: 5px;
   font-family: var(--font-mono);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 /* ===== Tables ===== */
@@ -675,8 +668,6 @@ h4 {
   border-bottom: 1px solid var(--border);
   font-size: 14px;
   font-family: var(--font-mono);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   background: var(--bg);
 }
 .tbl td {
@@ -804,11 +795,10 @@ h4 {
   font-family: var(--font-serif);
   font-size: 36px;
   line-height: 1.1;
-  letter-spacing: -0.02em;
-  font-weight: 400;
+  letter-spacing: -0.025em;
 }
 .page-head h1 em {
-  font-style: italic;
+  font-style: normal;
   color: var(--accent);
 }
 .page-head .subtitle {
@@ -824,6 +814,8 @@ h4 {
 
 .section-title {
   font-family: var(--font-serif);
+  font-weight: 680;
+  font-stretch: 108%;
   font-size: 22px;
   letter-spacing: -0.01em;
   margin-bottom: 14px;
@@ -1248,7 +1240,6 @@ h4 {
 .ask-source-excerpt {
   font-family: var(--font-serif);
   font-size: 14px;
-  font-style: italic;
   color: var(--ink-2);
   line-height: 1.5;
 }
@@ -1333,7 +1324,7 @@ h4 {
 .drawer-scrim {
   position: fixed;
   inset: 0;
-  background: rgba(31, 27, 22, 0.18);
+  background: rgba(28, 41, 53, 0.18);
   z-index: 50;
   animation: fadeIn 200ms ease-out;
 }
@@ -1530,7 +1521,7 @@ h4 {
   display: none;
   position: fixed;
   inset: 0;
-  background: rgba(31, 27, 22, 0.45);
+  background: rgba(28, 41, 53, 0.45);
   z-index: 39;
 }
 .sidebar-scrim.sidebar-open {
@@ -1856,6 +1847,7 @@ h4 {
 }
 .login-logo {
   margin-bottom: 4px;
+  color: var(--ink);
 }
 .login-title {
   font-size: 20px;
@@ -1900,7 +1892,7 @@ h4 {
 .login-btn {
   margin-top: 4px;
   padding: 11px 16px;
-  background: var(--accent);
+  background: var(--action);
   color: #fff;
   border: none;
   border-radius: 7px;
@@ -1948,4 +1940,50 @@ h4 {
   cursor: pointer;
   text-decoration: underline;
   padding: 0;
+}
+
+/* ===== Public pages ===== */
+.public-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  padding: 12px 24px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+.public-head nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+@media (max-width: 480px) {
+  .public-head {
+    position: static;
+    padding: 14px 16px;
+  }
+  .public-head nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px 12px;
+  }
+}
+
+/* On phones the logo sits where the page trail is on a computer */
+.topbar-logo {
+  display: none;
+  padding: 0;
+}
+@media (max-width: 768px) {
+  .topbar-logo {
+    display: block;
+  }
+  .topbar .crumb-main {
+    display: none;
+  }
 }
