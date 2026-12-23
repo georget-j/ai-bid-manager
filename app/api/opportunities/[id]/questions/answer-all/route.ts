@@ -5,9 +5,14 @@ import { retrieveChunks } from "@/lib/retrieval";
 import { generateRFPResponse } from "@/lib/generation";
 import { verifyCitations } from "@/lib/citations";
 import { withWordLimit } from "@/lib/prompts";
-import { getOrgProfile } from "@/lib/procurement/data";
+import { getOpportunity, getOrgProfile } from "@/lib/procurement/data";
 import { profileChunk } from "@/lib/profile-facts";
 import { answerFields } from "@/lib/opportunity-answers";
+import {
+  answerGuide,
+  isRoofingTender,
+  presetSectionFor,
+} from "@/lib/response-preset";
 
 interface Params {
   params: Promise<{ id: string }>;
@@ -63,7 +68,7 @@ export async function POST(request: NextRequest, { params }: Params) {
 
   let query = supabase
     .from("opportunity_questions")
-    .select("id, question_text, word_limit")
+    .select("id, question_text, question_class, word_limit")
     .eq("opportunity_id", id)
     .eq("org_id", orgId);
 
@@ -100,6 +105,9 @@ export async function POST(request: NextRequest, { params }: Params) {
   // client, the profile describes someone else, so leave it out.
   const profile = clientId ? null : profileChunk(await getOrgProfile(orgId));
 
+  const opp = await getOpportunity(id);
+  const roofingTender = opp && isRoofingTender(opp) ? opp : null;
+
   const total = questions.length;
   let answered = 0;
 
@@ -121,9 +129,23 @@ export async function POST(request: NextRequest, { params }: Params) {
                 clientId,
               );
               const chunks = profile ? [profile, ...found] : found;
+              const section =
+                roofingTender && q.question_class === "question"
+                  ? presetSectionFor(q.question_text)
+                  : null;
               const rawResponse = await generateRFPResponse(
                 withWordLimit(q.question_text, q.word_limit),
                 chunks,
+                undefined,
+                section && roofingTender
+                  ? {
+                      answerGuide: answerGuide(
+                        section,
+                        roofingTender,
+                        q.word_limit,
+                      ),
+                    }
+                  : undefined,
               );
               const retrievedIds = new Set(chunks.map((c) => c.id));
               const { response } = verifyCitations(rawResponse, retrievedIds);

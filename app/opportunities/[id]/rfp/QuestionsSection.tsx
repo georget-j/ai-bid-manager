@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { draftAnswers } from "@/lib/draft-answers-client";
 import { hasGaps } from "@/lib/opportunity-answers";
+import { presetSectionFor } from "@/lib/response-preset";
 
 interface OppQuestion {
   id: string;
@@ -71,6 +72,7 @@ function QuestionCard({
   onAnswered,
   onApproval,
   streamingText,
+  roofing,
 }: {
   q: OppQuestion;
   opportunityId: string;
@@ -78,6 +80,7 @@ function QuestionCard({
   onAnswered: () => Promise<void>;
   onApproval?: () => void;
   streamingText?: string;
+  roofing: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(q.ai_draft ?? "");
@@ -180,6 +183,7 @@ function QuestionCard({
       ? CONFIDENCE_CONFIG[q.confidence_level as keyof typeof CONFIDENCE_CONFIG]
       : null;
   const prioPill = priorityPill(q);
+  const guide = roofing ? presetSectionFor(q.question_text) : null;
 
   const isStreaming = !!streamingText && q.answer_status === "unanswered";
   const displayText = isStreaming ? streamingText : q.ai_draft;
@@ -355,6 +359,27 @@ function QuestionCard({
         >
           {q.confidence_reason}
         </div>
+      )}
+
+      {guide && q.answer_status !== "approved" && (
+        <details style={{ fontSize: 12.5, marginBottom: 8 }}>
+          <summary style={{ cursor: "pointer", color: "var(--muted)" }}>
+            What a good answer covers
+          </summary>
+          <ul
+            style={{
+              margin: "6px 0 0",
+              paddingLeft: 18,
+              listStyle: "disc",
+              lineHeight: 1.6,
+              color: "var(--ink-2)",
+            }}
+          >
+            {guide.cover.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {/* Streaming preview */}
@@ -604,10 +629,12 @@ export function QuestionsSection({
   opportunityId,
   initialTotal,
   onApproval,
+  roofing,
 }: {
   opportunityId: string;
   initialTotal: number;
   onApproval?: () => void;
+  roofing: boolean;
 }) {
   const [questions, setQuestions] = useState<OppQuestion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -907,6 +934,7 @@ export function QuestionsSection({
                 onApproval?.();
               }}
               onApproval={onApproval}
+              roofing={roofing}
             />
           ))}
         </div>

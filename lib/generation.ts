@@ -14,6 +14,8 @@ const RESPONSE_FORMAT = zodResponseFormat(RFPResponseSchema, "rfp_response");
 export type GenerateOptions = {
   /** Aborts the in-flight LLM call (e.g. when the run deadline is hit). */
   signal?: AbortSignal;
+  /** What a strong answer to this question covers. See lib/response-preset.ts. */
+  answerGuide?: string;
 };
 
 export async function generateRFPResponse(
@@ -23,7 +25,12 @@ export async function generateRFPResponse(
   options?: GenerateOptions,
 ): Promise<RFPResponse> {
   const systemPrompt = buildSystemPrompt(rfpContext);
-  const userPrompt = buildUserPrompt(query, chunks, rfpContext);
+  const userPrompt = buildUserPrompt(
+    query,
+    chunks,
+    rfpContext,
+    options?.answerGuide,
+  );
 
   const completion = await openai.chat.completions.parse(
     {

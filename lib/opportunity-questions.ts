@@ -4,6 +4,7 @@
 // run has to line up with the first: a question that is still there keeps its
 // answer, and an answered question is never deleted.
 
+import { PRESET_SOURCE, presetSectionFor } from "@/lib/response-preset";
 import type { ExtractedQuestion } from "@/lib/rfp-extract";
 import type { getServiceSupabase } from "@/lib/supabase-service";
 
@@ -101,6 +102,8 @@ function hasWork(q: ExistingQuestion): boolean {
 /**
  * Work out what to write. `unreadSources` are tender files that couldn't be
  * read this time: their questions stay, because nothing says they've gone.
+ * Preset headings aren't in the tender, so they stay too, until the buyer turns
+ * out to ask the same thing.
  */
 export function planQuestions(
   existing: ExistingQuestion[],
@@ -137,7 +140,18 @@ export function planQuestions(
     });
   }
 
+  const asked = new Set(
+    extracted
+      .filter((f) => f.question_class === "question")
+      .map((f) => presetSectionFor(f.question_text)?.id),
+  );
   for (const q of left) {
+    if (
+      q.source_document === PRESET_SOURCE &&
+      !asked.has(presetSectionFor(q.question_text)?.id)
+    ) {
+      continue;
+    }
     const unread = q.source_document && unreadSources.has(q.source_document);
     if (!hasWork(q) && !unread) plan.deleteIds.push(q.id);
   }
@@ -149,6 +163,19 @@ export interface SavedCounts {
   requirements: number;
   questions: number;
   guidance: number;
+}
+
+export function countQuestions(
+  rows: Array<{ question_class: string }>,
+): SavedCounts {
+  const count = (c: string) =>
+    rows.filter((r) => r.question_class === c).length;
+  return {
+    total: rows.length,
+    requirements: count("requirement"),
+    questions: count("question"),
+    guidance: count("guidance"),
+  };
 }
 
 /** Add first and delete last, so a failure part-way never loses a question. */
@@ -214,15 +241,5 @@ export async function saveQuestions(
     .eq("org_id", orgId);
   if (error) throw new Error(error.message);
 
-  const count = (c: string) =>
-    (saved ?? []).filter((r) => r.question_class === c).length;
-  return {
-    added: plan.insert.length,
-    counts: {
-      total: (saved ?? []).length,
-      requirements: count("requirement"),
-      questions: count("question"),
-      guidance: count("guidance"),
-    },
-  };
+  return { added: plan.insert.length, counts: countQuestions(saved ?? []) };
 }
