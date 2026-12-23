@@ -68,8 +68,9 @@ async function withTimeout<T>(
 
 /**
  * Download every opportunity/award F-type for one month and return the
- * concatenated OCDS releases. Tolerates per-type failures; throws only if the
- * page itself can't be loaded.
+ * concatenated OCDS releases. Tolerates per-type failures while other types work.
+ * Throws if nothing could be downloaded: this only runs after the API has failed,
+ * so an empty answer would make a missed month look complete.
  */
 export async function fetchSell2WalesMonthBulk(
   month: string,
@@ -91,8 +92,7 @@ export async function fetchSell2WalesMonthBulk(
 
   const dateOption = findMonthOption(html, month);
   if (!dateOption) {
-    // The month isn't offered (e.g. too old) — nothing to download, not an error.
-    return [];
+    throw new Error(`Sell2Wales download page doesn't offer ${month}`);
   }
 
   const base = {
@@ -110,6 +110,7 @@ export async function fetchSell2WalesMonthBulk(
   };
 
   const releases: unknown[] = [];
+  let failures = 0;
   for (const ftype of BULK_NOTICE_FTYPES) {
     const body = new URLSearchParams({
       ...base,
@@ -130,13 +131,19 @@ export async function fetchSell2WalesMonthBulk(
           signal,
         }),
       );
-      if (!res.ok) continue;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
       const payload = JSON.parse(text) as AnyRecord; // throws on the HTML error page
       if (Array.isArray(payload.releases)) releases.push(...payload.releases);
     } catch {
       // Per-type failure (HTML error page / parse) — skip; other types may work.
+      failures += 1;
     }
+  }
+  if (releases.length === 0 && failures > 0) {
+    throw new Error(
+      `Sell2Wales download failed for ${failures} of ${BULK_NOTICE_FTYPES.length} notice types`,
+    );
   }
   return releases;
 }
