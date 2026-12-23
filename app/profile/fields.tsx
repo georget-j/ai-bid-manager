@@ -170,18 +170,25 @@ export function TagInput({
 /** Toggleable chip row — regions, delivery models. */
 export function ChipToggleGroup({
   label,
+  hint,
   options,
   selected,
   onToggle,
 }: {
   label: string;
+  hint?: ReactNode;
   options: string[];
   selected: string[];
   onToggle: (option: string) => void;
 }) {
   return (
     <div role="group" aria-label={label}>
-      <span style={{ ...labelStyle, marginBottom: 6 }}>{label}</span>
+      <span style={{ ...labelStyle, marginBottom: hint == null ? 6 : 4 }}>
+        {label}
+      </span>
+      {hint != null && (
+        <span style={{ ...hintStyle, display: "block" }}>{hint}</span>
+      )}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {options.map((option) => {
           const isSelected = selected.includes(option);

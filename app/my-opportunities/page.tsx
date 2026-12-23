@@ -24,7 +24,6 @@ interface Recommendation {
   recommended_action: string;
   reasons: string[];
   risks: string[];
-  missing: string[];
   saved: boolean;
 }
 
@@ -91,9 +90,19 @@ function MissingBasics() {
   );
 }
 
-// True when the user could lift this recommendation mainly by adding evidence.
-function isEvidenceLimited(rec: Recommendation): boolean {
-  return rec.missing.some((m) => /knowledge base|readiness|evidence/i.test(m));
+type LeftOut = "area" | "size" | "kind" | "word" | "buyer";
+
+const LEFT_OUT: Record<LeftOut, string> = {
+  area: "areas",
+  size: "job size",
+  kind: "kinds of roof",
+  word: "words to leave out",
+  buyer: "buyers to leave out",
+};
+
+/** "areas, job size or kinds of roof" */
+function orList(words: string[]): string {
+  return words.join(", ").replace(/, ([^,]*)$/, " or $1");
 }
 
 function formatValue(amount: string | number | null) {
@@ -120,6 +129,10 @@ export default function BestForYouPage() {
   const [loadingRecs, setLoadingRecs] = useState(true);
   const [failed, setFailed] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [leftOut, setLeftOut] = useState<{ count: number; why: LeftOut[] }>({
+    count: 0,
+    why: [],
+  });
   const [noProfile, setNoProfile] = useState(false);
 
   useEffect(() => {
@@ -128,10 +141,17 @@ export default function BestForYouPage() {
         if (!r.ok) throw new Error();
         return r.json();
       })
-      .then((d: { recommendations?: Recommendation[]; reason?: string }) => {
-        if (d.reason === "no-profile") setNoProfile(true);
-        else setRecs(d.recommendations ?? []);
-      })
+      .then(
+        (d: {
+          recommendations?: Recommendation[];
+          reason?: string;
+          leftOut?: typeof leftOut;
+        }) => {
+          if (d.reason === "no-profile") setNoProfile(true);
+          else setRecs(d.recommendations ?? []);
+          if (d.leftOut) setLeftOut(d.leftOut);
+        },
+      )
       .catch(() => setFailed(true))
       .finally(() => setLoadingRecs(false));
   }, []);
@@ -319,25 +339,6 @@ export default function BestForYouPage() {
                       {rec.reasons.slice(0, 2).join(" · ")}
                     </div>
                   )}
-
-                  {isEvidenceLimited(rec) && (
-                    <div
-                      style={{
-                        fontSize: 14,
-                        color: "var(--warn)",
-                        marginTop: 4,
-                      }}
-                    >
-                      💡{" "}
-                      <Link
-                        href="/documents"
-                        style={{ color: "var(--warn)", fontWeight: 600 }}
-                      >
-                        Add documents
-                      </Link>{" "}
-                      to improve your fit on this tender.
-                    </div>
-                  )}
                 </div>
 
                 <button
@@ -354,6 +355,17 @@ export default function BestForYouPage() {
             );
           })}
         </div>
+      )}
+
+      {leftOut.count > 0 && (
+        <p style={{ fontSize: 15, color: "var(--muted)", marginTop: 16 }}>
+          We left out {leftOut.count} job{leftOut.count === 1 ? "" : "s"} that{" "}
+          {leftOut.count === 1 ? "doesn" : "don"}&apos;t match your{" "}
+          {orList(leftOut.why.map((w) => LEFT_OUT[w]))}.{" "}
+          <Link href="/profile" style={{ color: "var(--accent)" }}>
+            Change what you want
+          </Link>
+        </p>
       )}
     </div>
   );

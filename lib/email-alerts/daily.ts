@@ -1,4 +1,11 @@
-import { FOCUS_TENDER_FILTER } from "@/lib/focus";
+import { FOCUS_TENDER_FILTER, type TenderFilter } from "@/lib/focus";
+import {
+  FIRM_COLUMNS,
+  doesHeritage,
+  hasRules,
+  tenderFilterFor,
+  type Firm,
+} from "@/lib/firm-jobs";
 import { listOpportunities } from "@/lib/procurement/data";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { newTendersMessage } from "./messages";
@@ -24,13 +31,16 @@ function fail(what: string, error: { message: string } | null) {
 }
 
 /** Open roofing tenders from the last two weeks, by the site list's own rules. */
-async function recentTenders(now: Date): Promise<AlertTender[]> {
+async function recentTenders(
+  now: Date,
+  anyOf: TenderFilter,
+): Promise<AlertTender[]> {
   const all: AlertTender[] = [];
   for (;;) {
     const { opportunities } = await listOpportunities({
       status: "active",
       deadline: "open",
-      anyOf: FOCUS_TENDER_FILTER,
+      anyOf,
       publishedSince: new Date(now.getTime() - NEWS_DAYS * 86_400_000),
       limit: 200,
       offset: all.length,
@@ -70,6 +80,20 @@ async function subscribers(): Promise<EmailAlert[]> {
   }
 }
 
+/** What each firm said it wants on My business. */
+async function firmsOf(orgIds: string[]): Promise<Map<string, Firm>> {
+  const firms = new Map<string, Firm>();
+  for (let i = 0; i < orgIds.length; i += IDS_PER_REQUEST) {
+    const { data, error } = await getServiceSupabase()
+      .from("organisation_profiles")
+      .select(FIRM_COLUMNS)
+      .in("org_id", orgIds.slice(i, i + IDS_PER_REQUEST));
+    fail("firms", error);
+    for (const row of data ?? []) firms.set(row.org_id, row);
+  }
+  return firms;
+}
+
 export interface DailyResult {
   subscribers: number;
   sent: number;
@@ -91,9 +115,15 @@ export async function sendDailyAlerts(
   result.subscribers = people.length;
   if (people.length === 0) return result;
 
-  const tenders = await recentTenders(now);
-  if (tenders.length === 0) return result;
-  const others = await otherNotices(tenders.map((t) => t.id));
+  const firms = await firmsOf(people.map((p) => p.org_id));
+  const roofing = await recentTenders(now, FOCUS_TENDER_FILTER);
+  // Church and listed building work is only for the firms that picked it.
+  const heritageFirm = [...firms.values()].find(doesHeritage);
+  const withHeritage = heritageFirm
+    ? await recentTenders(now, tenderFilterFor(heritageFirm))
+    : roofing;
+  if (withHeritage.length === 0) return result;
+  const others = await otherNotices(withHeritage.map((t) => t.id));
   const supabase = getServiceSupabase();
   const startedAt = Date.now();
 
@@ -109,9 +139,10 @@ export async function sendDailyAlerts(
       .order("sent_at", { ascending: false })
       .limit(PAGE);
     fail("already sent", sendsError);
+    const firm = firms.get(person.org_id) ?? null;
     const fresh = newTendersFor(
-      { regions: person.regions, on_since: person.on_since! },
-      tenders,
+      { regions: person.regions, on_since: person.on_since!, firm },
+      doesHeritage(firm) ? withHeritage : roofing,
       others,
       new Set((sends ?? []).map((s) => s.opportunity_id as string)),
       now,
@@ -124,6 +155,7 @@ export async function sendDailyAlerts(
       newTendersMessage({
         tenders: fresh,
         regions: person.regions,
+        tailored: !!firm && hasRules(firm),
         appUrl: settings.appUrl,
         token: person.token,
         now,

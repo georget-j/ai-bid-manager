@@ -16,12 +16,27 @@ export const FOCUS_TRADE = TRADES.find((t) => t.id === FOCUS_TRADE_ID)!;
 /** "roofing" as in "roofing tenders". */
 export const FOCUS_WORK = "roofing";
 
+/** Which tenders to ask the database for. Any one part is enough. */
+export interface TenderFilter {
+  /** Filed under one of these codes. */
+  cpvPrefixes: string[];
+  /** One of these starts a word in the title or a lot's name. */
+  titleTerms: string[];
+  /** See HERITAGE_RULE in lib/firm-jobs.ts. */
+  heritage?: {
+    cpvPrefixes: string[];
+    title: string;
+    description: string;
+    roofWork: string;
+  };
+}
+
 /**
  * Finds the trade's tenders: filed under its CPV codes, or named in the title,
  * because buyers often file trade work under a general code. Wider categories
  * such as "Construction work" are left out, as most of those aren't roofing.
  */
-export const FOCUS_TENDER_FILTER = {
+export const FOCUS_TENDER_FILTER: TenderFilter = {
   cpvPrefixes: FOCUS_TRADE.cpvCodes.map(cpvPrefix),
   titleTerms: titleSearchTerms(FOCUS_TRADE.keywords),
 };

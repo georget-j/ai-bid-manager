@@ -110,7 +110,8 @@ export function EmailAlerts() {
         >
           {status === "on" && (
             <>
-              New roofing tenders in {where}, sent to {state.email}.
+              New roofing tenders in {where}, sent to {state.email}. We leave
+              out any that don&apos;t match what you told us in My business.
             </>
           )}
           {status === "waiting" && (

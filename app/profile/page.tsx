@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ProfileAiFill } from "@/components/ProfileAiFill";
 import { TRADES, selectedTrades, toggleTrade } from "@/lib/trades";
+import { ROOF_KINDS, pickedRoofKinds, toggleRoofKind } from "@/lib/firm-jobs";
 import { BUSINESS_TABS, PageTabs } from "@/components/PageTabs";
 import {
   ChipToggleGroup,
@@ -264,6 +265,22 @@ export default function ProfilePage() {
                 }}
               />
             </div>
+            <div style={{ marginBottom: 20 }}>
+              <ChipToggleGroup
+                label="Kinds of roof"
+                hint="Leave blank if you do most kinds. Picking churches also finds repairs that don't say roof in the title."
+                options={ROOF_KINDS}
+                selected={pickedRoofKinds(splitTags(form.services))}
+                onToggle={(kind) =>
+                  update({
+                    services: toggleRoofKind(
+                      splitTags(form.services),
+                      kind,
+                    ).join(", "),
+                  })
+                }
+              />
+            </div>
             <div
               style={{
                 display: "grid",
@@ -286,6 +303,17 @@ export default function ProfilePage() {
                 placeholder="e.g. 250000"
               />
             </div>
+            {!inSetup && (
+              <div style={{ marginTop: 20 }}>
+                <TagInput
+                  label="Words to leave out"
+                  hint="We leave out jobs with these words in the title. Put a comma between each one."
+                  value={form.excluded_keywords}
+                  onChange={(v) => update({ excluded_keywords: v })}
+                  placeholder="e.g. asbestos, solar"
+                />
+              </div>
+            )}
           </SectionCard>
         )}
 
@@ -445,17 +473,10 @@ export default function ProfilePage() {
               />
               <TagInput
                 label="Excluded buyers"
-                hint="Opportunities from these buyers will score very low."
+                hint="We leave out jobs from these buyers."
                 value={form.excluded_buyers}
                 onChange={(v) => update({ excluded_buyers: v })}
                 placeholder="e.g. Specific council, competitor authority"
-              />
-              <TagInput
-                label="Excluded keywords"
-                hint="Opportunities containing these keywords will score very low."
-                value={form.excluded_keywords}
-                onChange={(v) => update({ excluded_keywords: v })}
-                placeholder="e.g. software, catering"
               />
             </SectionCard>
 

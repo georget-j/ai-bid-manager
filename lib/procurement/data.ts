@@ -7,7 +7,9 @@ import type {
 } from "./types";
 import { cpvSearchPrefixes } from "./cpv";
 import { placeSearch } from "./places";
-import { titleSearchTerms, titleTermFilter } from "./terms";
+import { patternFilter, titleSearchTerms, titleTermFilter } from "./terms";
+import type { TenderFilter } from "@/lib/focus";
+import { tenderFilterFor } from "@/lib/firm-jobs";
 
 // ── Opportunities ─────────────────────────────────────────────────────────────
 
@@ -34,8 +36,7 @@ export interface ListOpportunitiesOptions {
   source?: string;
   /** CPV division prefix, e.g. "72" for IT services. */
   sector?: string;
-  /** Match any of these CPV prefixes (digits only), or terms in the title or a lot's name. */
-  anyOf?: { cpvPrefixes: string[]; titleTerms: string[] };
+  anyOf?: TenderFilter;
   /** Only frameworks whose description has this word. Slow without a status. */
   frameworkAbout?: string;
   valueMin?: number;
@@ -96,6 +97,17 @@ export async function listOpportunities(
           titleTermFilter(t, "lot_titles"),
         ]),
       ];
+      const h = opts.anyOf.heritage;
+      if (h) {
+        const isHeritage = [
+          ...h.cpvPrefixes.map((p) => `cpv_search.ilike."% ${p}%"`),
+          patternFilter("title", h.title),
+          patternFilter("description", h.description),
+        ].join(",");
+        filters.push(
+          `and(or(${isHeritage}),${patternFilter("description", h.roofWork)})`,
+        );
+      }
       if (filters.length > 0) query = query.or(filters.join(","));
     }
     if (opts.frameworkAbout) {
@@ -216,7 +228,14 @@ export async function listCandidatesForProfile(
   ]);
   const [matching, soonest] = await Promise.all([
     cpvPrefixes.length + titleTerms.length > 0
-      ? listOpportunities({ ...live, anyOf: { cpvPrefixes, titleTerms } })
+      ? listOpportunities({
+          ...live,
+          anyOf: {
+            cpvPrefixes,
+            titleTerms,
+            heritage: tenderFilterFor(profile).heritage,
+          },
+        })
       : { opportunities: [] },
     listOpportunities(live),
   ]);

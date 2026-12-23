@@ -4,11 +4,13 @@
 import { TRADES, tradeSearchPrefix } from "@/lib/trades";
 import Link from "next/link";
 import { FIND_WORK_TABS, PageTabs } from "@/components/PageTabs";
-import { listOpportunities } from "@/lib/procurement/data";
+import { getOrgProfile, listOpportunities } from "@/lib/procurement/data";
 import { getIsOperator } from "@/lib/admin-auth";
 import type { OpportunityRow } from "@/lib/procurement/types";
 import { EmailAlerts } from "@/components/EmailAlerts";
-import { FOCUS_TENDER_FILTER, focusNote } from "@/lib/focus";
+import { focusNote } from "@/lib/focus";
+import { tenderFilterFor, whyNot } from "@/lib/firm-jobs";
+import { getRequestOrgId } from "@/lib/org";
 import { daysUntil, formatDaysLeft } from "@/lib/dates";
 import { placeLabel } from "@/lib/procurement/places";
 
@@ -112,7 +114,14 @@ export async function TenderBrowser({
   let opportunities: OpportunityRow[] = [];
   let total = 0;
   let fetchError: string | null = null;
-  const isOperator = await getIsOperator();
+  const [isOperator, firm] = await Promise.all([
+    getIsOperator(),
+    roofingOnly
+      ? getRequestOrgId()
+          .then((orgId) => (orgId ? getOrgProfile(orgId) : null))
+          .catch(() => null)
+      : null,
+  ]);
 
   try {
     const result = await listOpportunities({
@@ -126,7 +135,7 @@ export async function TenderBrowser({
       valueMin: valueMin ? Number(valueMin) : undefined,
       valueMax: valueMax ? Number(valueMax) : undefined,
       deadline: deadline === "all" ? undefined : deadline,
-      anyOf: roofingOnly ? FOCUS_TENDER_FILTER : undefined,
+      anyOf: roofingOnly ? tenderFilterFor(firm) : undefined,
       limit: PAGE_SIZE,
       offset: (page - 1) * PAGE_SIZE,
     });
@@ -515,7 +524,10 @@ export async function TenderBrowser({
               Number(opp.value_amount) || null,
               opp.value_currency ?? "GBP",
             );
-            const note = roofingOnly ? focusNote(opp) : null;
+            // Every open job is listed here. Those that plainly don't suit the firm
+            // say why, in place of the note.
+            const no = firm && whyNot(opp, firm);
+            const note = no?.label ?? (roofingOnly ? focusNote(opp) : null);
             return (
               <Link
                 key={opp.id}
@@ -573,8 +585,10 @@ export async function TenderBrowser({
                             fontSize: 13,
                             padding: "1px 6px",
                             borderRadius: 999,
-                            background: "var(--warn-tint)",
-                            color: "var(--warn)",
+                            background: no
+                              ? "var(--border)"
+                              : "var(--warn-tint)",
+                            color: no ? "var(--ink-2)" : "var(--warn)",
                             fontWeight: 600,
                             flexShrink: 0,
                           }}
