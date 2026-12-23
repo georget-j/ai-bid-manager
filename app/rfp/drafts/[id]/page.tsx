@@ -96,7 +96,7 @@ export default async function DraftResumePage({ params }: PageProps) {
   return (
     <div style={{ maxWidth: 900 }}>
       <Link
-        href="/responses"
+        href="/pipeline"
         style={{
           display: "inline-flex",
           alignItems: "center",
@@ -107,14 +107,13 @@ export default async function DraftResumePage({ params }: PageProps) {
           marginBottom: 16,
         }}
       >
-        ← All responses
+        ← My bids
       </Link>
 
       <div
         className="page-head"
         style={{ flexDirection: "column", alignItems: "flex-start", gap: 6 }}
       >
-        <div className="eyebrow">Respond</div>
         <h1>{draft.rfp_title}</h1>
       </div>
 

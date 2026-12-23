@@ -116,8 +116,8 @@ export default function CompliancePage() {
               margin: "0 auto 20px",
             }}
           >
-            Generate a compliance matrix from any opportunity detail page to
-            track tender requirements and draft responses.
+            Open a tender, then Full notice details, to make a compliance matrix
+            and track tender requirements and draft responses.
           </p>
           <Link href="/all-tenders" className="btn primary">
             Browse opportunities

@@ -285,7 +285,7 @@ export default function EvidenceGapsPage({
             Evidence gap analysis
           </div>
           {clients.length === 0 ? (
-            <p style={{ fontSize: 13, color: "var(--muted)" }}>
+            <p style={{ fontSize: 15, color: "var(--muted)" }}>
               No clients yet.{" "}
               <Link href="/clients" style={{ color: "var(--accent)" }}>
                 Create a client →
@@ -301,14 +301,14 @@ export default function EvidenceGapsPage({
                 flexWrap: "wrap",
               }}
             >
-              <span style={{ fontSize: 13, color: "var(--muted)" }}>
+              <span style={{ fontSize: 15, color: "var(--muted)" }}>
                 Analyse for:
               </span>
               <select
                 value={selectedClientId}
                 onChange={(e) => setSelectedClientId(e.target.value)}
                 style={{
-                  fontSize: 13,
+                  fontSize: 15,
                   padding: "5px 10px",
                   border: "1px solid var(--border)",
                   borderRadius: "var(--r-sm)",
@@ -326,7 +326,7 @@ export default function EvidenceGapsPage({
               {selectedClientId && (
                 <Link
                   href={`/clients/${selectedClientId}/evidence`}
-                  style={{ fontSize: 12.5, color: "var(--muted)" }}
+                  style={{ fontSize: 14, color: "var(--muted)" }}
                 >
                   Manage evidence →
                 </Link>
@@ -335,14 +335,10 @@ export default function EvidenceGapsPage({
                 <>
                   {aiResults ? (
                     <>
-                      <span style={{ fontSize: 11.5, color: "#059669" }}>
+                      <span style={{ fontSize: 14, color: "#059669" }}>
                         ✓ AI analysis{aiCached ? " (cached)" : ""}
                       </span>
-                      <button
-                        className="btn ghost"
-                        onClick={clearAiAnalysis}
-                        style={{ fontSize: 11, padding: "3px 9px" }}
-                      >
+                      <button className="btn ghost" onClick={clearAiAnalysis}>
                         Clear
                       </button>
                     </>
@@ -351,7 +347,6 @@ export default function EvidenceGapsPage({
                       className="btn"
                       onClick={runAiAnalysis}
                       disabled={aiLoading}
-                      style={{ fontSize: 12, padding: "4px 12px" }}
                     >
                       {aiLoading ? "Analysing with AI…" : "Analyse with AI"}
                     </button>
@@ -363,7 +358,7 @@ export default function EvidenceGapsPage({
         </div>
 
         {loading && (
-          <p style={{ fontSize: 13, color: "var(--muted)", padding: "0 4px" }}>
+          <p style={{ fontSize: 15, color: "var(--muted)", padding: "0 4px" }}>
             Analysing…
           </p>
         )}
@@ -448,7 +443,7 @@ export default function EvidenceGapsPage({
                         ? "Partial evidence — gaps to resolve"
                         : "Significant evidence gaps"}
                   </div>
-                  <div style={{ fontSize: 12.5, color: "var(--muted)" }}>
+                  <div style={{ fontSize: 14, color: "var(--muted)" }}>
                     {report.total_requirements} requirements analysed for{" "}
                     {report.client?.name}
                   </div>
@@ -482,7 +477,7 @@ export default function EvidenceGapsPage({
                           </div>
                           <div
                             style={{
-                              fontSize: 10.5,
+                              fontSize: 13,
                               color: "var(--muted)",
                               textTransform: "uppercase",
                               letterSpacing: "0.06em",
@@ -527,7 +522,7 @@ export default function EvidenceGapsPage({
                   justifyContent: "space-between",
                   gap: 12,
                   flexWrap: "wrap",
-                  fontSize: 13,
+                  fontSize: 15,
                   color:
                     report.state === "no-evidence" ? "#92400e" : "var(--muted)",
                   marginBottom: 16,
@@ -548,7 +543,7 @@ export default function EvidenceGapsPage({
                   <Link
                     href={`/clients/${selectedClientId}/evidence`}
                     className="btn primary"
-                    style={{ fontSize: 12, padding: "5px 12px", flexShrink: 0 }}
+                    style={{ flexShrink: 0 }}
                   >
                     Add evidence
                   </Link>
@@ -558,7 +553,7 @@ export default function EvidenceGapsPage({
                   <Link
                     href={`/opportunities/${opportunityId}/rfp`}
                     className="btn ghost"
-                    style={{ fontSize: 12, padding: "5px 12px", flexShrink: 0 }}
+                    style={{ flexShrink: 0 }}
                   >
                     Go to RFP workflow
                   </Link>
@@ -575,7 +570,7 @@ export default function EvidenceGapsPage({
                   border: "1px solid #fcd34d",
                   borderRadius: "var(--r-sm)",
                   marginBottom: 14,
-                  fontSize: 12,
+                  fontSize: 14,
                   color: "#92400e",
                 }}
               >
@@ -624,7 +619,7 @@ export default function EvidenceGapsPage({
                       key={f}
                       onClick={() => setCoverageFilter(f)}
                       style={{
-                        fontSize: 12,
+                        fontSize: 14,
                         padding: "4px 12px",
                         borderRadius: 99,
                         border: "1px solid",
@@ -647,7 +642,7 @@ export default function EvidenceGapsPage({
                 })}
                 <span
                   style={{
-                    fontSize: 11,
+                    fontSize: 14,
                     color: "var(--muted)",
                     alignSelf: "center",
                     marginLeft: 4,
@@ -690,7 +685,7 @@ export default function EvidenceGapsPage({
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          fontSize: 12,
+                          fontSize: 14,
                           fontWeight: 700,
                           flexShrink: 0,
                           marginTop: 1,
@@ -713,7 +708,7 @@ export default function EvidenceGapsPage({
                           {r.section_ref && (
                             <span
                               style={{
-                                fontSize: 10.5,
+                                fontSize: 13,
                                 color: "var(--muted)",
                                 fontFamily: "var(--font-mono)",
                                 letterSpacing: "0.04em",
@@ -725,7 +720,7 @@ export default function EvidenceGapsPage({
                           {r.is_mandatory && (
                             <span
                               style={{
-                                fontSize: 10,
+                                fontSize: 13,
                                 fontWeight: 700,
                                 color: "#dc2626",
                                 background: "#fee2e2",
@@ -740,7 +735,7 @@ export default function EvidenceGapsPage({
 
                         <p
                           style={{
-                            fontSize: 13,
+                            fontSize: 15,
                             color: "var(--ink)",
                             margin: "0 0 6px",
                             lineHeight: 1.5,
@@ -752,7 +747,7 @@ export default function EvidenceGapsPage({
                         {/* Gap note */}
                         <p
                           style={{
-                            fontSize: 12,
+                            fontSize: 14,
                             color:
                               r.coverage === "covered"
                                 ? "#059669"
@@ -784,7 +779,7 @@ export default function EvidenceGapsPage({
                                 <span
                                   key={ev.id}
                                   style={{
-                                    fontSize: 11,
+                                    fontSize: 14,
                                     padding: "2px 8px",
                                     borderRadius: 999,
                                     background: isExpired
@@ -817,7 +812,7 @@ export default function EvidenceGapsPage({
                           r.signals_detected.length > 0 && (
                             <p
                               style={{
-                                fontSize: 11,
+                                fontSize: 14,
                                 color: "var(--muted)",
                                 marginTop: 4,
                                 marginBottom: 0,
@@ -832,7 +827,7 @@ export default function EvidenceGapsPage({
                           r.signals_detected.length === 0 && (
                             <p
                               style={{
-                                fontSize: 11,
+                                fontSize: 14,
                                 color: "var(--muted)",
                                 marginTop: 4,
                                 marginBottom: 0,
@@ -859,7 +854,7 @@ export default function EvidenceGapsPage({
                                   background: "var(--bg)",
                                   border: "1px solid var(--border)",
                                   borderRadius: "var(--r-sm)",
-                                  fontSize: 11.5,
+                                  fontSize: 14,
                                 }}
                               >
                                 <span
@@ -877,7 +872,7 @@ export default function EvidenceGapsPage({
                                 <span
                                   style={{
                                     marginLeft: 8,
-                                    fontSize: 10.5,
+                                    fontSize: 13,
                                     color: conf.color,
                                   }}
                                 >
@@ -899,7 +894,7 @@ export default function EvidenceGapsPage({
                         {r.coverage !== "covered" && r.risk_level !== "low" && (
                           <span
                             style={{
-                              fontSize: 10.5,
+                              fontSize: 13,
                               padding: "2px 8px",
                               borderRadius: 99,
                               background: risk.bg,
@@ -924,7 +919,6 @@ export default function EvidenceGapsPage({
                                 notes: "",
                               });
                             }}
-                            style={{ fontSize: 11, padding: "2px 9px" }}
                           >
                             + Add evidence
                           </button>
@@ -949,7 +943,7 @@ export default function EvidenceGapsPage({
                       >
                         <p
                           style={{
-                            fontSize: 11,
+                            fontSize: 14,
                             fontWeight: 600,
                             color: "var(--muted)",
                             margin: 0,
@@ -975,7 +969,7 @@ export default function EvidenceGapsPage({
                             required
                             style={{
                               flex: "1 1 180px",
-                              fontSize: 12,
+                              fontSize: 14,
                               padding: "5px 9px",
                               border: "1px solid var(--border)",
                               borderRadius: "var(--r-sm)",
@@ -993,7 +987,7 @@ export default function EvidenceGapsPage({
                             }
                             style={{
                               flex: "0 0 auto",
-                              fontSize: 12,
+                              fontSize: 14,
                               padding: "5px 9px",
                               border: "1px solid var(--border)",
                               borderRadius: "var(--r-sm)",
@@ -1021,7 +1015,7 @@ export default function EvidenceGapsPage({
                             title="Expiry date (optional)"
                             style={{
                               flex: "0 0 auto",
-                              fontSize: 12,
+                              fontSize: 14,
                               padding: "5px 9px",
                               border: "1px solid var(--border)",
                               borderRadius: "var(--r-sm)",
@@ -1038,7 +1032,7 @@ export default function EvidenceGapsPage({
                             setAddForm((f) => ({ ...f, notes: e.target.value }))
                           }
                           style={{
-                            fontSize: 12,
+                            fontSize: 14,
                             padding: "5px 9px",
                             border: "1px solid var(--border)",
                             borderRadius: "var(--r-sm)",
@@ -1051,7 +1045,6 @@ export default function EvidenceGapsPage({
                             type="submit"
                             className="btn primary"
                             disabled={addSubmitting || !addForm.title}
-                            style={{ fontSize: 12, padding: "4px 12px" }}
                           >
                             {addSubmitting ? "Adding…" : "Add & re-analyse"}
                           </button>
@@ -1059,7 +1052,6 @@ export default function EvidenceGapsPage({
                             type="button"
                             className="btn ghost"
                             onClick={() => setAddingFor(null)}
-                            style={{ fontSize: 12, padding: "4px 10px" }}
                           >
                             Cancel
                           </button>
@@ -1071,7 +1063,7 @@ export default function EvidenceGapsPage({
               })}
 
               {filtered.length === 0 && report.results.length > 0 && (
-                <p style={{ fontSize: 13, color: "var(--muted)" }}>
+                <p style={{ fontSize: 15, color: "var(--muted)" }}>
                   No items match this filter.
                 </p>
               )}

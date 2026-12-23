@@ -2,7 +2,7 @@ export const maxDuration = 60;
 
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
-import { getOpportunity } from "@/lib/procurement/data";
+import { getOpportunity, markBidStarted } from "@/lib/procurement/data";
 import { getServiceSupabase } from "@/lib/supabase";
 import { extractRFPQuestions, MAX_DOCUMENT_CHARS } from "@/lib/rfp-extract";
 import {
@@ -199,6 +199,7 @@ export async function POST(_request: NextRequest, { params }: Params) {
       extracted,
       { unreadSources: new Set(unread.map((r) => r.src.label)) },
     );
+    await markBidStarted(opportunityId, orgId);
     return NextResponse.json({
       counts,
       sources: sources.map((s) => s.label),

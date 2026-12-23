@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@/lib/product";
 import {
   TenderBrowser,
   type TenderSearchParams,
@@ -5,7 +6,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "All tenders | AI Bid Manager" };
+export const metadata = { title: `All tenders | ${PRODUCT_NAME}` };
 
 export default async function AllTendersPage({
   searchParams,

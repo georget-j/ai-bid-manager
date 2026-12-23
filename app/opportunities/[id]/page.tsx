@@ -1,14 +1,14 @@
+import { daysUntil, formatDaysLeft } from "@/lib/dates";
 import { placeLabel } from "@/lib/procurement/places";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOpportunity } from "@/lib/procurement/data";
-import { countTenderDocuments } from "@/lib/procurement/documents";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { OpportunityActions } from "./OpportunityActions";
 import { OpportunityTabs } from "./OpportunityTabs";
 import { OpportunityInsights } from "./OpportunityInsights";
-import { OpportunityKnowledgeBase } from "./OpportunityKnowledgeBase";
+import { BidTeamTools } from "./BidTeamTools";
 import { OpportunityLifecycle } from "./OpportunityLifecycle";
 import type { NormalizedLot } from "@/lib/procurement/types";
 
@@ -36,12 +36,15 @@ function formatDate(iso: string | null | undefined) {
   });
 }
 
-function daysUntil(iso: string | null | undefined) {
-  if (!iso) return null;
-  const diff = Math.ceil(
-    (new Date(iso).getTime() - Date.now()) / (1000 * 60 * 60 * 24),
-  );
-  return diff;
+/** Long notices open with their first sentences; the rest is one tap away. */
+const LEAD_LENGTH = 450;
+
+function splitLead(text: string): [string, string] {
+  if (text.length < LEAD_LENGTH * 1.5) return [text, ""];
+  const end = text.slice(LEAD_LENGTH).search(/[.!?]\s|\n/);
+  if (end < 0) return [text, ""];
+  const cut = LEAD_LENGTH + end + 1;
+  return [text.slice(0, cut).trim(), text.slice(cut).trim()];
 }
 
 const REPLACED_TEXT = {
@@ -81,7 +84,7 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
         gap: 16,
         padding: "10px 0",
         borderBottom: "1px solid var(--border)",
-        fontSize: 13.5,
+        fontSize: 15,
       }}
     >
       <span style={{ width: 180, flexShrink: 0, color: "var(--muted)" }}>
@@ -106,29 +109,20 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
     source_name: opp.source_name,
   });
 
-  // Fetch question counts for the response status card
-  let qCounts = { requirements: 0, questions: 0, total: 0 };
+  let started = false;
   if (orgId) {
-    const supabase = getServiceSupabase();
-    const { data: qs } = await supabase
+    const { count } = await getServiceSupabase()
       .from("opportunity_questions")
-      .select("question_class")
+      .select("id", { count: "exact", head: true })
       .eq("opportunity_id", id)
       .eq("org_id", orgId);
-    if (qs) {
-      qCounts = {
-        requirements: qs.filter((q) => q.question_class === "requirement")
-          .length,
-        questions: qs.filter((q) => q.question_class === "question").length,
-        total: qs.length,
-      };
-    }
+    started = (count ?? 0) > 0;
   }
 
   const status = STATUS_STYLES[opp.status] ?? STATUS_STYLES.unknown;
-  const days = daysUntil(opp.deadline_at);
+  const days = opp.deadline_at ? daysUntil(opp.deadline_at) : null;
+  const [lead, rest] = splitLead(opp.description ?? "");
   const lots = (opp.lots ?? []) as NormalizedLot[];
-  const docCount = countTenderDocuments(opp);
 
   return (
     <div style={{ maxWidth: 840 }}>
@@ -139,20 +133,20 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
           display: "inline-flex",
           alignItems: "center",
           gap: 6,
-          fontSize: 13,
+          fontSize: 15,
           color: "var(--muted)",
           textDecoration: "none",
           marginBottom: 20,
         }}
       >
-        ← Back to opportunities
+        ← Find work
       </Link>
 
       {opp.replaced_by && opp.replaced_reason && (
         <p
           role="status"
           className="card card-pad"
-          style={{ fontSize: 14, marginBottom: 20 }}
+          style={{ fontSize: 16, marginBottom: 20 }}
         >
           {REPLACED_TEXT[opp.replaced_reason]}{" "}
           <Link
@@ -182,10 +176,6 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
           }}
         >
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="eyebrow" style={{ marginBottom: 6 }}>
-              {STAGE_LABELS[opp.procurement_stage] ?? opp.procurement_stage}
-              {opp.notice_type ? ` · ${opp.notice_type}` : ""}
-            </div>
             <h1
               style={{
                 fontSize: 24,
@@ -197,9 +187,15 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
               {opp.title}
             </h1>
             {opp.buyer_name && (
-              <p style={{ fontSize: 14, color: "var(--ink-2)" }}>
+              <p style={{ fontSize: 16, color: "var(--ink-2)" }}>
                 {opp.buyer_name}
-                {buyerPlace ? ` · ${buyerPlace}` : ""}
+                {buyerPlace ? ` · ${buyerPlace}` : ""}{" "}
+                <Link
+                  href={`/opportunities/${opp.id}/buyer`}
+                  style={{ fontSize: 15, color: "var(--accent)" }}
+                >
+                  About this buyer
+                </Link>
               </p>
             )}
           </div>
@@ -212,37 +208,24 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
               flexShrink: 0,
             }}
           >
-            <span
-              style={{
-                fontSize: 12,
-                fontWeight: 600,
-                padding: "4px 12px",
-                borderRadius: 999,
-                background: status.bg,
-                color: status.color,
-              }}
-            >
-              {status.label}
-            </span>
-            {opp.value_amount && (
+            {opp.status !== "active" && (
               <span
                 style={{
-                  fontSize: 20,
+                  fontSize: 14,
                   fontWeight: 600,
-                  fontFamily: "var(--font-mono)",
-                  color: "var(--ink)",
+                  padding: "4px 12px",
+                  borderRadius: 999,
+                  background: status.bg,
+                  color: status.color,
                 }}
               >
-                {formatValue(
-                  Number(opp.value_amount),
-                  opp.value_currency ?? "GBP",
-                )}
+                {status.label}
               </span>
             )}
             {opp.framework_flag && (
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 14,
                   padding: "2px 8px",
                   borderRadius: 999,
                   background: "#dbeafe",
@@ -250,64 +233,45 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
                   fontWeight: 600,
                 }}
               >
-                Framework agreement
+                Framework
               </span>
             )}
           </div>
         </div>
 
-        {/* Deadline banner */}
-        {days !== null && (
-          <div
-            style={{
-              padding: "10px 14px",
-              borderRadius: "var(--r-sm)",
-              background:
-                days <= 7
-                  ? "#fee2e2"
-                  : days <= 21
-                    ? "#fef3c7"
-                    : "var(--bg-tint)",
-              color:
-                days <= 7 ? "#dc2626" : days <= 21 ? "#b45309" : "var(--ink-2)",
-              fontSize: 13,
-              fontWeight: days <= 7 ? 600 : 400,
-              marginBottom: 16,
-            }}
-          >
-            {days < 0
-              ? `Deadline passed · ${formatDate(opp.deadline_at)}`
-              : days === 0
-                ? `Deadline today · ${formatDate(opp.deadline_at)}`
-                : `${days} day${days === 1 ? "" : "s"} until deadline · ${formatDate(opp.deadline_at)}`}
+        {/* The facts that decide whether it's worth reading on */}
+        <dl className="facts">
+          <div>
+            <dt>Deadline</dt>
+            <dd
+              style={{
+                color: days !== null && days <= 7 ? "var(--danger)" : undefined,
+              }}
+            >
+              {days === null
+                ? "Not given"
+                : `${formatDate(opp.deadline_at)} (${formatDaysLeft(days).toLowerCase()})`}
+            </dd>
           </div>
-        )}
-
-        {/* Tender document count */}
-        <div
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 7,
-            padding: "5px 11px",
-            borderRadius: 999,
-            background: "var(--bg-tint)",
-            border: "1px solid var(--border)",
-            fontSize: 12.5,
-            color: docCount > 0 ? "var(--ink-2)" : "var(--muted)",
-            marginBottom: 16,
-          }}
-        >
-          <span aria-hidden>📄</span>
-          {docCount > 0
-            ? `${docCount} tender document${docCount === 1 ? "" : "s"} listed`
-            : "No tender documents listed"}
-        </div>
+          <div>
+            <dt>Value</dt>
+            <dd>
+              {formatValue(
+                Number(opp.value_amount) || null,
+                opp.value_currency ?? "GBP",
+              ) ?? "Not given"}
+            </dd>
+          </div>
+          <div>
+            <dt>Where</dt>
+            <dd>{placeLabel(opp) || "Not given"}</dd>
+          </div>
+        </dl>
 
         {/* Actions */}
         <OpportunityActions
           opportunityId={opp.id}
-          opportunityTitle={opp.title}
+          started={started}
           sourceUrl={opp.source_url}
         />
       </div>
@@ -316,36 +280,88 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
       {opp.description && (
         <div className="card card-pad" style={{ marginBottom: 16 }}>
           <div className="eyebrow" style={{ marginBottom: 10 }}>
-            Description
+            What the job is
           </div>
           <p
             style={{
-              fontSize: 14,
+              fontSize: 16,
               lineHeight: 1.7,
               color: "var(--ink-2)",
               whiteSpace: "pre-wrap",
             }}
           >
-            {opp.description}
+            {lead}
           </p>
+          {rest && (
+            <details style={{ marginTop: 10 }}>
+              <summary style={{ cursor: "pointer", color: "var(--accent)" }}>
+                Read the rest
+              </summary>
+              <p
+                style={{
+                  fontSize: 16,
+                  lineHeight: 1.7,
+                  color: "var(--ink-2)",
+                  whiteSpace: "pre-wrap",
+                  marginTop: 10,
+                }}
+              >
+                {rest}
+              </p>
+            </details>
+          )}
         </div>
       )}
-
-      {/* Tender lifecycle (Find a Tender record package — compiled timeline) */}
-      <OpportunityLifecycle opportunityId={opp.id} />
 
       {/* AI tender brief (derived, org-scoped — never written to the catalog) */}
       <OpportunityInsights opportunityId={opp.id} />
 
-      {/* Knowledge-base cross-reference (tender docs ↔ org KB) */}
-      <OpportunityKnowledgeBase opportunityId={opp.id} />
+      {/* Lots */}
+      {lots.length > 0 && (
+        <div className="card card-pad" style={{ marginBottom: 16 }}>
+          <div className="eyebrow" style={{ marginBottom: 12 }}>
+            Parts you can bid for ({lots.length})
+          </div>
+          {lots.map((lot, i) => (
+            <div
+              key={lot.id ?? i}
+              style={{
+                padding: "12px 0",
+                borderBottom:
+                  i < lots.length - 1 ? "1px solid var(--border)" : "none",
+              }}
+            >
+              <p style={{ fontWeight: 500, fontSize: 15, marginBottom: 4 }}>
+                {lot.title ?? `Part ${i + 1}`}
+              </p>
+              {lot.description && lot.description !== opp.description && (
+                <p
+                  style={{
+                    fontSize: 15,
+                    color: "var(--muted)",
+                    marginBottom: 4,
+                  }}
+                >
+                  {lot.description}
+                </p>
+              )}
+              {lot.valueAmount && (
+                <p style={{ fontSize: 14, color: "var(--muted)" }}>
+                  {formatValue(lot.valueAmount, lot.valueCurrency ?? "GBP")}
+                  {lot.deadlineAt
+                    ? ` · Deadline ${formatDate(lot.deadlineAt)}`
+                    : ""}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Procurement details */}
-      <div className="card card-pad" style={{ marginBottom: 16 }}>
-        <div className="eyebrow" style={{ marginBottom: 12 }}>
-          Procurement details
-        </div>
-        <div>
+      <details className="card fold">
+        <summary>Full notice details</summary>
+        <div className="fold-body">
           <Row label="Buyer" value={opp.buyer_name} />
           <Row label="Buyer identifier" value={opp.buyer_identifier} />
           <Row label="Where" value={placeLabel(opp)} />
@@ -390,114 +406,12 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
               }
             />
           )}
+          <div style={{ height: 20 }} />
+          {/* Find a Tender's record of each notice about this contract */}
+          <OpportunityLifecycle opportunityId={opp.id} />
+          <BidTeamTools opportunityId={opp.id} opportunityTitle={opp.title} />
         </div>
-      </div>
-
-      {/* Lots */}
-      {lots.length > 0 && (
-        <div className="card card-pad" style={{ marginBottom: 16 }}>
-          <div className="eyebrow" style={{ marginBottom: 12 }}>
-            Lots ({lots.length})
-          </div>
-          {lots.map((lot, i) => (
-            <div
-              key={lot.id ?? i}
-              style={{
-                padding: "12px 0",
-                borderBottom:
-                  i < lots.length - 1 ? "1px solid var(--border)" : "none",
-              }}
-            >
-              <p style={{ fontWeight: 500, fontSize: 13.5, marginBottom: 4 }}>
-                {lot.title ?? `Lot ${i + 1}`}
-              </p>
-              {lot.description && (
-                <p
-                  style={{
-                    fontSize: 13,
-                    color: "var(--muted)",
-                    marginBottom: 4,
-                  }}
-                >
-                  {lot.description}
-                </p>
-              )}
-              {lot.valueAmount && (
-                <p style={{ fontSize: 12.5, color: "var(--muted)" }}>
-                  {formatValue(lot.valueAmount, lot.valueCurrency ?? "GBP")}
-                  {lot.deadlineAt
-                    ? ` · Deadline ${formatDate(lot.deadlineAt)}`
-                    : ""}
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Response status card — links to the "Your response" tab */}
-      <div className="card card-pad" style={{ marginBottom: 16 }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 16,
-            flexWrap: "wrap",
-          }}
-        >
-          <div>
-            <div className="eyebrow" style={{ marginBottom: 6 }}>
-              Your response
-            </div>
-            {qCounts.total > 0 ? (
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {qCounts.requirements > 0 && (
-                  <span
-                    style={{
-                      fontSize: 12,
-                      padding: "3px 10px",
-                      borderRadius: 999,
-                      background: "#dbeafe",
-                      color: "#1d4ed8",
-                      fontWeight: 600,
-                    }}
-                  >
-                    {qCounts.requirements} requirement
-                    {qCounts.requirements !== 1 ? "s" : ""}
-                  </span>
-                )}
-                {qCounts.questions > 0 && (
-                  <span
-                    style={{
-                      fontSize: 12,
-                      padding: "3px 10px",
-                      borderRadius: 999,
-                      background: "#d1fae5",
-                      color: "#065f46",
-                      fontWeight: 600,
-                    }}
-                  >
-                    {qCounts.questions} question
-                    {qCounts.questions !== 1 ? "s" : ""}
-                  </span>
-                )}
-              </div>
-            ) : (
-              <p style={{ fontSize: 13, color: "var(--muted)", margin: 0 }}>
-                No questions extracted yet.
-              </p>
-            )}
-          </div>
-          <Link
-            href={`/opportunities/${opp.id}/rfp`}
-            className="btn primary"
-            style={{ fontSize: 13, padding: "7px 18px", flexShrink: 0 }}
-          >
-            {qCounts.total > 0 ? "Work on response →" : "Start response →"}
-          </Link>
-        </div>
-      </div>
+      </details>
     </div>
   );
 }

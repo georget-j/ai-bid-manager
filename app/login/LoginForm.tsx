@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_NAME } from "@/lib/product";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -111,7 +112,7 @@ export function LoginForm({ next, isNew }: { next: string; isNew: boolean }) {
             />
           </svg>
         </div>
-        <h1 className="login-title">AI Bid Manager</h1>
+        <h1 className="login-title">{PRODUCT_NAME}</h1>
         <p className="login-subtitle">
           Council roofing tenders, found and answered
         </p>

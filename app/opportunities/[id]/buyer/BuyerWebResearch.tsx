@@ -26,7 +26,7 @@ function Sources({ citations }: { citations: Citation[] }) {
     <div style={{ marginTop: 10 }}>
       <p
         style={{
-          fontSize: 10.5,
+          fontSize: 13,
           fontWeight: 600,
           textTransform: "uppercase",
           letterSpacing: "0.04em",
@@ -52,7 +52,7 @@ function Sources({ citations }: { citations: Citation[] }) {
               rel="noopener noreferrer"
               title={c.title}
               style={{
-                fontSize: 11,
+                fontSize: 14,
                 color: "var(--accent)",
                 textDecoration: "none",
                 border: "1px solid var(--border)",
@@ -120,7 +120,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
       >
         <div>
           <div className="eyebrow">Online research</div>
-          <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
+          <p style={{ fontSize: 14, color: "var(--muted)", marginTop: 2 }}>
             Searches public web sources for the buyer and any people named in
             the tender, with citations
           </p>
@@ -129,7 +129,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
           <button
             className="btn primary"
             onClick={() => research()}
-            style={{ fontSize: 12, padding: "5px 14px", flexShrink: 0 }}
+            style={{ flexShrink: 0 }}
           >
             Research buyer online
           </button>
@@ -138,7 +138,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
           <button
             className="btn ghost"
             onClick={() => research(true)}
-            style={{ fontSize: 12, padding: "5px 14px", flexShrink: 0 }}
+            style={{ flexShrink: 0 }}
           >
             Refresh
           </button>
@@ -146,15 +146,15 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
       </div>
 
       {loading && (
-        <p style={{ fontSize: 13, color: "var(--muted)" }}>
+        <p style={{ fontSize: 15, color: "var(--muted)" }}>
           Searching public sources…
         </p>
       )}
 
-      {error && <p style={{ fontSize: 13, color: "#dc2626" }}>{error}</p>}
+      {error && <p style={{ fontSize: 15, color: "#dc2626" }}>{error}</p>}
 
       {!loading && started && data && !hasResults && (
-        <p style={{ fontSize: 13, color: "var(--muted)" }}>
+        <p style={{ fontSize: 15, color: "var(--muted)" }}>
           No reliable public information found for this buyer.
         </p>
       )}
@@ -163,7 +163,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
         <>
           <div
             style={{
-              fontSize: 11.5,
+              fontSize: 14,
               color: "var(--muted)",
               background: "#fef3c7",
               border: "1px solid #fde68a",
@@ -180,7 +180,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
             <div style={{ marginBottom: data!.people.length ? 18 : 0 }}>
               <p
                 style={{
-                  fontSize: 13,
+                  fontSize: 15,
                   fontWeight: 700,
                   color: "var(--ink)",
                   marginBottom: 6,
@@ -191,7 +191,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
               <div
                 style={{
                   whiteSpace: "pre-wrap",
-                  fontSize: 13.5,
+                  fontSize: 15,
                   lineHeight: 1.7,
                   color: "var(--ink)",
                 }}
@@ -213,7 +213,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
             >
               <p
                 style={{
-                  fontSize: 13,
+                  fontSize: 15,
                   fontWeight: 700,
                   color: "var(--ink)",
                   marginBottom: 2,
@@ -224,7 +224,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
               {p.role && (
                 <p
                   style={{
-                    fontSize: 12,
+                    fontSize: 14,
                     color: "var(--muted)",
                     marginBottom: 6,
                   }}
@@ -235,7 +235,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
               <div
                 style={{
                   whiteSpace: "pre-wrap",
-                  fontSize: 13.5,
+                  fontSize: 15,
                   lineHeight: 1.7,
                   color: "var(--ink)",
                 }}
@@ -249,7 +249,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
       )}
 
       {!started && (
-        <p style={{ fontSize: 12, color: "var(--muted)" }}>
+        <p style={{ fontSize: 14, color: "var(--muted)" }}>
           Uses live web search. Cached after the first run; use Refresh to
           re-research.
         </p>

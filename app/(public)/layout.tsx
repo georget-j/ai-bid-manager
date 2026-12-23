@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@/lib/product";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -64,7 +65,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
               color: "var(--ink)",
             }}
           >
-            AI Bid Manager
+            {PRODUCT_NAME}
           </span>
         </Link>
 

@@ -61,35 +61,29 @@ export function OpportunityInsights({
         }}
       >
         <div className="eyebrow" style={{ margin: 0 }}>
-          AI tender brief
+          In plain English
         </div>
         {!loading && (
-          <button
-            className="btn ghost"
-            onClick={generate}
-            disabled={running}
-            style={{ fontSize: 11.5, padding: "4px 12px" }}
-          >
+          <button className="btn ghost" onClick={generate} disabled={running}>
             {running
-              ? "Generating…"
+              ? "Reading…"
               : insight
-                ? "Regenerate"
-                : "Generate brief"}
+                ? "Do it again"
+                : "Explain this tender"}
           </button>
         )}
       </div>
 
       {error && (
-        <p style={{ fontSize: 12.5, color: "#dc2626", margin: "4px 0" }}>
+        <p style={{ fontSize: 14, color: "#dc2626", margin: "4px 0" }}>
           {error}
         </p>
       )}
 
       {!loading && !insight && !error && (
-        <p style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.6 }}>
-          Generate a plain-English executive summary, feasibility read, and the
-          key things a bidder must address — drawn from the description and any
-          tender documents.
+        <p style={{ fontSize: 15, color: "var(--muted)", lineHeight: 1.6 }}>
+          Get a short summary of what the buyer wants and what you&apos;ll need
+          to show them.
         </p>
       )}
 
@@ -97,7 +91,7 @@ export function OpportunityInsights({
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <p
             style={{
-              fontSize: 14,
+              fontSize: 16,
               lineHeight: 1.65,
               color: "var(--ink)",
               margin: 0,
@@ -110,7 +104,7 @@ export function OpportunityInsights({
             <div>
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 14,
                   fontWeight: 600,
                   textTransform: "uppercase",
                   letterSpacing: "0.06em",
@@ -133,7 +127,7 @@ export function OpportunityInsights({
                   <li
                     key={i}
                     style={{
-                      fontSize: 13,
+                      fontSize: 15,
                       color: "var(--ink-2)",
                       lineHeight: 1.5,
                     }}
@@ -156,7 +150,7 @@ export function OpportunityInsights({
             >
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 14,
                   fontWeight: 600,
                   textTransform: "uppercase",
                   letterSpacing: "0.06em",
@@ -168,7 +162,7 @@ export function OpportunityInsights({
               </div>
               <p
                 style={{
-                  fontSize: 13,
+                  fontSize: 15,
                   color: "var(--ink-2)",
                   lineHeight: 1.55,
                   margin: 0,
@@ -183,7 +177,7 @@ export function OpportunityInsights({
             <div>
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 14,
                   fontWeight: 600,
                   textTransform: "uppercase",
                   letterSpacing: "0.06em",
@@ -206,7 +200,7 @@ export function OpportunityInsights({
                   <li
                     key={i}
                     style={{
-                      fontSize: 13,
+                      fontSize: 15,
                       color: "#92400e",
                       lineHeight: 1.5,
                     }}

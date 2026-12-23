@@ -6,42 +6,10 @@ import Link from "next/link";
 import { getHomeData, type SourceStatus } from "./home-data";
 import { HomeSetupChecklist } from "./HomeSetupChecklist";
 import { HomeRecommendations } from "./HomeRecommendations";
+import { HomeCurrentBids } from "./HomeCurrentBids";
 import { HomeClosing } from "./HomeClosing";
 
 export const dynamic = "force-dynamic";
-
-function KpiTile({
-  label,
-  value,
-  linkHref,
-  linkLabel,
-}: {
-  label: string;
-  value: number | null;
-  linkHref: string;
-  linkLabel: string;
-}) {
-  return (
-    <div className="kpi">
-      <div className="eyebrow">{label}</div>
-      <div className="kpi-value">
-        {value !== null ? value.toLocaleString() : "—"}
-      </div>
-      <div className="kpi-sub">
-        <Link
-          href={linkHref}
-          style={{
-            color: "var(--accent)",
-            textDecoration: "none",
-            fontSize: 12,
-          }}
-        >
-          {linkLabel} →
-        </Link>
-      </div>
-    </div>
-  );
-}
 
 function SourceCards({ sources }: { sources: SourceStatus[] }) {
   return (
@@ -58,7 +26,7 @@ function SourceCards({ sources }: { sources: SourceStatus[] }) {
         <Link
           href="/sources"
           style={{
-            fontSize: 12,
+            fontSize: 14,
             color: "var(--accent)",
             textDecoration: "none",
             fontWeight: 400,
@@ -99,7 +67,7 @@ function SourceCards({ sources }: { sources: SourceStatus[] }) {
             >
               <div
                 style={{
-                  fontSize: 12,
+                  fontSize: 14,
                   fontWeight: 600,
                   color: "var(--ink)",
                   marginBottom: 4,
@@ -115,7 +83,7 @@ function SourceCards({ sources }: { sources: SourceStatus[] }) {
                   display: "flex",
                   alignItems: "center",
                   gap: 5,
-                  fontSize: 11,
+                  fontSize: 14,
                   color: statusColor,
                 }}
               >
@@ -134,7 +102,7 @@ function SourceCards({ sources }: { sources: SourceStatus[] }) {
               {src.last_successful_sync_at && (
                 <div
                   style={{
-                    fontSize: 10.5,
+                    fontSize: 13,
                     color: "var(--muted)",
                     marginTop: 2,
                   }}
@@ -172,52 +140,24 @@ export default async function HomePage() {
           className="btn primary"
           style={{ marginTop: 8 }}
         >
-          See open roofing tenders
+          {data.openTenders
+            ? `See ${data.openTenders} open roofing jobs`
+            : "See open roofing jobs"}
         </Link>
       </div>
 
-      <div
-        className="kpi-grid"
-        style={{
-          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-          marginBottom: 36,
-        }}
-      >
-        <KpiTile
-          label="Open roofing tenders"
-          value={data.counts.openTenders}
-          linkHref="/opportunities"
-          linkLabel="Browse"
-        />
-        <KpiTile
-          label="New alerts this week"
-          value={data.counts.matchesThisWeek}
-          linkHref="/alerts"
-          linkLabel="See alerts"
-        />
-        <KpiTile
-          label="My documents"
-          value={data.counts.evidenceDocs}
-          linkHref="/documents"
-          linkLabel="Add more"
-        />
-      </div>
+      <HomeCurrentBids bids={data.currentBids} />
 
-      {/* Derived checklist, hides itself once everything is done */}
+      {/* Hides itself once everything is done */}
       <HomeSetupChecklist setup={data.setup} />
 
-      <HomeClosing items={data.closing} />
+      {data.hasProfile && (
+        <section style={{ marginBottom: 36 }}>
+          <HomeRecommendations items={data.recommendations} />
+        </section>
+      )}
 
-      <section style={{ marginBottom: 36 }}>
-        <HomeRecommendations
-          heading="Matched to you"
-          items={data.recommendations}
-          hasProfile={data.hasProfile}
-          seeAllHref="/my-opportunities"
-          browseHref="/opportunities"
-          browseLabel="Browse roofing tenders"
-        />
-      </section>
+      <HomeClosing items={data.closing} />
 
       {/* Operator-only: source sync status */}
       {data.isOperator && data.sources && data.sources.length > 0 && (

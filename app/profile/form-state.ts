@@ -11,7 +11,7 @@
 //                      lookup into the form
 //   computeSectionTicks — per-page-section completeness, derived from the
 //                      unified computeProfileSections so the numbers never
-//                      disagree with the home checklist
+//                      disagree with the AI fill
 
 import {
   INSURANCE_LINES,

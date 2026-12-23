@@ -25,12 +25,6 @@ interface OppQuestion {
   }> | null;
 }
 
-const FIT_CONFIG = {
-  high: { label: "High fit", color: "#059669", bg: "#d1fae5" },
-  medium: { label: "Review needed", color: "#d97706", bg: "#fef3c7" },
-  low: { label: "Gap", color: "#dc2626", bg: "#fee2e2" },
-} as const;
-
 // Importance ordering: mandatory first, then AI priority high→low, stable within.
 const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
 
@@ -39,20 +33,6 @@ function byImportance(a: OppQuestion, b: OppQuestion): number {
   const pa = PRIORITY_RANK[a.priority ?? "medium"] ?? 1;
   const pb = PRIORITY_RANK[b.priority ?? "medium"] ?? 1;
   return pa - pb;
-}
-
-// Priority pill shown only when it adds signal beyond the Mandatory badge.
-function priorityPill(q: OppQuestion) {
-  if (q.is_mandatory) return null;
-  if (q.priority === "high")
-    return { label: "High priority", color: "#d97706", bg: "#fef3c7" };
-  if (q.priority === "low")
-    return {
-      label: "Low priority",
-      color: "var(--muted)",
-      bg: "var(--surface-2)",
-    };
-  return null;
 }
 
 function wordCount(text: string) {
@@ -170,12 +150,6 @@ function RequirementCard({
     }
   }
 
-  const fitConfig =
-    req.confidence_level && req.confidence_level in FIT_CONFIG
-      ? FIT_CONFIG[req.confidence_level as keyof typeof FIT_CONFIG]
-      : null;
-  const prioPill = priorityPill(req);
-
   const statusColor =
     req.answer_status === "approved"
       ? "#059669"
@@ -185,12 +159,12 @@ function RequirementCard({
 
   const statusLabel =
     req.answer_status === "approved"
-      ? "✓ Approved"
+      ? "✓ Done"
       : req.answer_status === "drafted"
-        ? "Draft"
+        ? "Check the draft"
         : req.answer_status === "needs-review"
-          ? "Needs review"
-          : "Not assessed";
+          ? "Needs you"
+          : "Not started";
 
   const wc = wordCount(draft);
 
@@ -220,7 +194,7 @@ function RequirementCard({
           flexWrap: "wrap",
         }}
       >
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ flexBasis: "100%", minWidth: 0 }}>
           <div
             style={{
               display: "flex",
@@ -234,7 +208,7 @@ function RequirementCard({
               <span
                 title="Where this came from"
                 style={{
-                  fontSize: 10,
+                  fontSize: 13,
                   color: "var(--muted)",
                   background: "var(--surface-2)",
                   border: "1px solid var(--border)",
@@ -252,7 +226,7 @@ function RequirementCard({
             {req.section_ref && (
               <span
                 style={{
-                  fontSize: 10.5,
+                  fontSize: 13,
                   color: "var(--muted)",
                   fontFamily: "var(--font-mono)",
                   letterSpacing: "0.04em",
@@ -264,7 +238,7 @@ function RequirementCard({
             {req.is_mandatory && (
               <span
                 style={{
-                  fontSize: 10,
+                  fontSize: 13,
                   fontWeight: 700,
                   color: "#dc2626",
                   background: "#fee2e2",
@@ -272,45 +246,13 @@ function RequirementCard({
                   padding: "1px 6px",
                 }}
               >
-                Mandatory
-              </span>
-            )}
-            {prioPill && (
-              <span
-                style={{
-                  fontSize: 10,
-                  fontWeight: 600,
-                  color: prioPill.color,
-                  background: prioPill.bg,
-                  border: "1px solid var(--border)",
-                  borderRadius: 999,
-                  padding: "1px 6px",
-                }}
-              >
-                {prioPill.label}
-              </span>
-            )}
-            {fitConfig && (
-              <span
-                style={{
-                  fontSize: 10.5,
-                  fontWeight: 600,
-                  color: fitConfig.color,
-                  background: fitConfig.bg,
-                  borderRadius: 999,
-                  padding: "1px 7px",
-                }}
-              >
-                {fitConfig.label}
-                {req.confidence_score != null
-                  ? ` · ${req.confidence_score}%`
-                  : ""}
+                Must have
               </span>
             )}
           </div>
           <p
             style={{
-              fontSize: 13.5,
+              fontSize: 15,
               color: "var(--ink)",
               lineHeight: 1.55,
               margin: 0,
@@ -325,11 +267,12 @@ function RequirementCard({
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 6,
-            flexShrink: 0,
+            flexWrap: "wrap",
+            gap: 10,
+            flexBasis: "100%",
           }}
         >
-          <span style={{ fontSize: 11, color: statusColor, fontWeight: 600 }}>
+          <span style={{ fontSize: 14, color: statusColor, fontWeight: 600 }}>
             {statusLabel}
           </span>
           {req.answer_status === "unanswered" && (
@@ -337,9 +280,8 @@ function RequirementCard({
               className="btn primary"
               onClick={startAnswering}
               disabled={answering}
-              style={{ fontSize: 11.5, padding: "3px 10px" }}
             >
-              {answering ? "Drafting…" : "Draft statement"}
+              {answering ? "Writing…" : "Write a first draft for me"}
             </button>
           )}
           {(req.answer_status === "drafted" ||
@@ -351,19 +293,13 @@ function RequirementCard({
                 className="btn"
                 onClick={() => approve()}
                 disabled={saving}
-                style={{ fontSize: 11.5, padding: "3px 10px" }}
               >
-                ✓ Approve
+                Mark as done
               </button>
             )}
           {req.answer_status === "approved" && !editing && (
-            <button
-              className="btn ghost"
-              onClick={unapprove}
-              disabled={saving}
-              style={{ fontSize: 11.5, padding: "3px 10px" }}
-            >
-              Unapprove
+            <button className="btn ghost" onClick={unapprove} disabled={saving}>
+              Not done yet
             </button>
           )}
         </div>
@@ -377,7 +313,7 @@ function RequirementCard({
             background: "#fef3c7",
             border: "1px solid #fcd34d",
             borderRadius: "var(--r-sm)",
-            fontSize: 12,
+            fontSize: 14,
             color: "#92400e",
             marginBottom: 8,
             whiteSpace: "pre-line",
@@ -392,7 +328,7 @@ function RequirementCard({
         <div style={{ marginTop: 6 }}>
           <p
             style={{
-              fontSize: 13,
+              fontSize: 15,
               lineHeight: 1.65,
               color: "var(--ink-2)",
               margin: "0 0 8px",
@@ -412,7 +348,6 @@ function RequirementCard({
                 setDraft(req.ai_draft ?? "");
                 setEditing(true);
               }}
-              style={{ fontSize: 11.5, padding: "3px 10px" }}
             >
               Edit
             </button>
@@ -420,7 +355,6 @@ function RequirementCard({
               className="btn ghost"
               onClick={startAnswering}
               disabled={answering}
-              style={{ fontSize: 11.5, padding: "3px 10px" }}
             >
               {answering ? "Regenerating…" : "Regenerate"}
             </button>
@@ -428,7 +362,6 @@ function RequirementCard({
               <button
                 className="btn ghost"
                 onClick={() => setShowCitations((v) => !v)}
-                style={{ fontSize: 11.5, padding: "3px 10px" }}
               >
                 {showCitations
                   ? "Hide sources"
@@ -442,11 +375,7 @@ function RequirementCard({
       {/* No draft: the firm writes this one */}
       {!req.ai_draft && !editing && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          <button
-            className="btn"
-            onClick={() => setEditing(true)}
-            style={{ fontSize: 12, padding: "4px 12px" }}
-          >
+          <button className="btn" onClick={() => setEditing(true)}>
             Write it myself
           </button>
           {req.answer_status === "needs-review" && (
@@ -454,7 +383,6 @@ function RequirementCard({
               className="btn ghost"
               onClick={startAnswering}
               disabled={answering}
-              style={{ fontSize: 12, padding: "4px 12px" }}
             >
               {answering ? "Drafting…" : "Try again"}
             </button>
@@ -471,7 +399,7 @@ function RequirementCard({
             rows={6}
             style={{
               width: "100%",
-              fontSize: 13,
+              fontSize: 15,
               lineHeight: 1.6,
               padding: "8px 12px",
               border: "1.5px solid var(--accent)",
@@ -495,7 +423,6 @@ function RequirementCard({
               className="btn"
               onClick={() => saveDraft(false)}
               disabled={saving}
-              style={{ fontSize: 12, padding: "4px 12px" }}
             >
               {saving ? "Saving…" : "Save draft"}
             </button>
@@ -503,25 +430,20 @@ function RequirementCard({
               className="btn primary"
               onClick={() => saveDraft(true)}
               disabled={saving}
-              style={{ fontSize: 12, padding: "4px 12px" }}
             >
-              Save & approve
+              Save and mark done
             </button>
             {error && (
-              <span role="alert" style={{ fontSize: 12, color: "#dc2626" }}>
+              <span role="alert" style={{ fontSize: 14, color: "#dc2626" }}>
                 {error}
               </span>
             )}
-            <button
-              className="btn ghost"
-              onClick={() => setEditing(false)}
-              style={{ fontSize: 12, padding: "4px 10px" }}
-            >
+            <button className="btn ghost" onClick={() => setEditing(false)}>
               Cancel
             </button>
             <span
               style={{
-                fontSize: 11.5,
+                fontSize: 14,
                 color: "var(--muted)",
                 marginLeft: "auto",
               }}
@@ -554,7 +476,7 @@ function RequirementCard({
             >
               <p
                 style={{
-                  fontSize: 11.5,
+                  fontSize: 14,
                   fontWeight: 600,
                   color: "var(--ink)",
                   margin: "0 0 2px",
@@ -564,7 +486,7 @@ function RequirementCard({
               </p>
               <p
                 style={{
-                  fontSize: 11.5,
+                  fontSize: 14,
                   color: "var(--muted)",
                   margin: 0,
                   lineHeight: 1.5,
@@ -666,32 +588,16 @@ export function RequirementsSection({
           flexWrap: "wrap",
         }}
       >
-        <div>
-          <h2
-            style={{
-              fontSize: 16,
-              fontWeight: 700,
-              color: "var(--ink)",
-              margin: "0 0 4px",
-            }}
-          >
-            Compliance requirements
-          </h2>
-          <p style={{ fontSize: 12.5, color: "var(--muted)", margin: 0 }}>
-            For each requirement, draft a compliance statement that evidences
-            how you meet it. These go directly into the export.
-          </p>
-        </div>
-        {unanswered > 0 && (
+        {unanswered > 1 && (
           <button
             className="btn primary"
             onClick={draftAll}
             disabled={answeringAll}
-            style={{ fontSize: 12.5, padding: "6px 14px", flexShrink: 0 }}
+            style={{ flexShrink: 0 }}
           >
             {answeringAll
               ? `Drafting… (${answerProgress?.answered ?? 0}/${answerProgress?.total ?? unanswered})`
-              : `Draft all (${unanswered})`}
+              : `Write first drafts for all ${unanswered}`}
           </button>
         )}
       </div>
@@ -733,28 +639,27 @@ export function RequirementsSection({
             style={{
               display: "flex",
               gap: 14,
-              fontSize: 11.5,
+              fontSize: 14,
               color: "var(--muted)",
             }}
           >
-            <span style={{ color: "#059669" }}>✓ {approved} approved</span>
+            <span style={{ color: "#059669" }}>✓ {approved} done</span>
             {drafted > 0 && (
               <span style={{ color: "#3b82f6" }}>{drafted} drafted</span>
             )}
-            {unanswered > 0 && <span>{unanswered} not yet assessed</span>}
+            {unanswered > 0 && <span>{unanswered} not started</span>}
           </div>
         </div>
       )}
 
       {/* Cards */}
       {loading ? (
-        <p style={{ fontSize: 13, color: "var(--muted)" }}>
+        <p style={{ fontSize: 15, color: "var(--muted)" }}>
           Loading requirements…
         </p>
       ) : requirements.length === 0 ? (
-        <p style={{ fontSize: 13, color: "var(--muted)" }}>
-          No requirements extracted. Use “Get all details” in Step 3 to extract
-          from the tender description and documents.
+        <p style={{ fontSize: 15, color: "var(--muted)" }}>
+          No requirements found.
         </p>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>

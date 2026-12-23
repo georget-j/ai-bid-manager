@@ -113,11 +113,11 @@ export default function BuyerPage({
 
       {loadingHistory ? (
         <div className="card card-pad">
-          <p style={{ fontSize: 13, color: "var(--muted)" }}>Loading…</p>
+          <p style={{ fontSize: 15, color: "var(--muted)" }}>Loading…</p>
         </div>
       ) : !history?.buyer ? (
         <div className="card card-pad">
-          <p style={{ fontSize: 13, color: "var(--muted)" }}>
+          <p style={{ fontSize: 15, color: "var(--muted)" }}>
             No buyer information available for this opportunity.
           </p>
         </div>
@@ -143,7 +143,7 @@ export default function BuyerPage({
                 display: "flex",
                 gap: 16,
                 flexWrap: "wrap",
-                fontSize: 13,
+                fontSize: 15,
                 color: "var(--muted)",
                 marginBottom: history.buyer.source_url ? 12 : 0,
               }}
@@ -158,7 +158,7 @@ export default function BuyerPage({
                 href={history.buyer.source_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ fontSize: 13, color: "var(--accent)" }}
+                style={{ fontSize: 15, color: "var(--accent)" }}
               >
                 View source notice →
               </a>
@@ -214,7 +214,7 @@ export default function BuyerPage({
                   >
                     <p
                       style={{
-                        fontSize: 11,
+                        fontSize: 14,
                         color: "var(--muted)",
                         marginBottom: 4,
                       }}
@@ -240,7 +240,7 @@ export default function BuyerPage({
                 <>
                   <p
                     style={{
-                      fontSize: 12,
+                      fontSize: 14,
                       fontWeight: 600,
                       color: "var(--ink)",
                       marginBottom: 8,
@@ -248,7 +248,7 @@ export default function BuyerPage({
                   >
                     Recent tenders
                   </p>
-                  <div style={{ fontSize: 12 }}>
+                  <div style={{ fontSize: 14 }}>
                     {history.opportunities.map((opp) => {
                       const s =
                         STATUS_STYLES[opp.status] ?? STATUS_STYLES.unknown;
@@ -265,7 +265,7 @@ export default function BuyerPage({
                         >
                           <span
                             style={{
-                              fontSize: 10,
+                              fontSize: 13,
                               fontWeight: 600,
                               color: s.color,
                               background: `${s.color}18`,
@@ -329,7 +329,7 @@ export default function BuyerPage({
 
           {history.stats && history.stats.total === 0 && (
             <div className="card card-pad" style={{ marginBottom: 16 }}>
-              <p style={{ fontSize: 13, color: "var(--muted)" }}>
+              <p style={{ fontSize: 15, color: "var(--muted)" }}>
                 No previous tenders from this buyer in our database yet. Sync
                 more sources from the{" "}
                 <a href="/sources" style={{ color: "var(--accent)" }}>
@@ -355,7 +355,7 @@ export default function BuyerPage({
                 <div className="eyebrow">Buyer briefing</div>
                 <p
                   style={{
-                    fontSize: 12,
+                    fontSize: 14,
                     color: "var(--muted)",
                     marginTop: 2,
                   }}
@@ -368,7 +368,7 @@ export default function BuyerPage({
                 <button
                   className="btn primary"
                   onClick={() => generateBriefing()}
-                  style={{ fontSize: 12, padding: "5px 14px", flexShrink: 0 }}
+                  style={{ flexShrink: 0 }}
                 >
                   Generate briefing
                 </button>
@@ -377,7 +377,7 @@ export default function BuyerPage({
                 <button
                   className="btn ghost"
                   onClick={() => generateBriefing(true)}
-                  style={{ fontSize: 12, padding: "5px 14px", flexShrink: 0 }}
+                  style={{ flexShrink: 0 }}
                 >
                   Regenerate
                 </button>
@@ -385,7 +385,7 @@ export default function BuyerPage({
             </div>
 
             {generatingBriefing && !briefing && (
-              <p style={{ fontSize: 13, color: "var(--muted)" }}>
+              <p style={{ fontSize: 15, color: "var(--muted)" }}>
                 Researching buyer…
               </p>
             )}
@@ -394,7 +394,7 @@ export default function BuyerPage({
               <div
                 style={{
                   whiteSpace: "pre-wrap",
-                  fontSize: 13.5,
+                  fontSize: 15,
                   lineHeight: 1.75,
                   color: "var(--ink)",
                   background: "var(--surface-2)",
@@ -421,7 +421,7 @@ export default function BuyerPage({
             )}
 
             {!briefingStarted && (
-              <p style={{ fontSize: 12, color: "var(--muted)" }}>
+              <p style={{ fontSize: 14, color: "var(--muted)" }}>
                 Uses buyer name, region, tender description, and their previous
                 tenders to generate an actionable briefing. Cached after first
                 generation.

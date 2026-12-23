@@ -1,5 +1,6 @@
+import { PRODUCT_NAME } from "@/lib/product";
 export const metadata = {
-  title: "Contact | AI Bid Manager",
+  title: `Contact | ${PRODUCT_NAME}`,
   description:
     "Get in touch about roofing tenders or anything else on the site.",
 };
