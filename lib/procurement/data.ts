@@ -36,6 +36,8 @@ export interface ListOpportunitiesOptions {
   sector?: string;
   /** Match any of these CPV prefixes (digits only), or terms in the title or a lot's name. */
   anyOf?: { cpvPrefixes: string[]; titleTerms: string[] };
+  /** Only frameworks whose description has this word. Slow without a status. */
+  frameworkAbout?: string;
   valueMin?: number;
   valueMax?: number;
   limit?: number;
@@ -93,6 +95,11 @@ export async function listOpportunities(
         ]),
       ];
       if (filters.length > 0) query = query.or(filters.join(","));
+    }
+    if (opts.frameworkAbout) {
+      query = query
+        .eq("framework_flag", true)
+        .filter("description", "imatch", `\\m${opts.frameworkAbout}\\M`);
     }
     if (valueMin != null) query = query.gte("value_amount", valueMin);
     if (valueMax != null) query = query.lte("value_amount", valueMax);

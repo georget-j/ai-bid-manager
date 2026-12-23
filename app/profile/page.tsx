@@ -567,7 +567,7 @@ export default function ProfilePage() {
       {!inSetup && (
         <p style={{ fontSize: 15, color: "var(--muted)", marginTop: 20 }}>
           <Link
-            href="/supplier-lists#branding"
+            href="/supplier-lists?tab=paperwork#branding"
             style={{ color: "var(--accent)" }}
           >
             Add your logo and colour

@@ -13,28 +13,43 @@ export interface Portal {
   area: string;
   what: string;
   how: string;
-  /** Entry rules a firm must meet. Null until someone has read them. */
+  /** Entry rules we can check against the firm (lib/supplier-pack/match.ts).
+   * Empty when we couldn't read them. */
+  asks: string[];
+  /** Anything else it asks for, in words. */
   needs: string | null;
+  /** Null when we found none stated, which isn't the same as free. */
   fee: string | null;
+  /** Region codes, such as "UKG, UKL". Null when not known. */
+  places: string | null;
+  closes_on: string | null;
+  is_open: boolean;
+  /** For a closed list: what is known about when it opens again. */
+  opens_next: string | null;
+  /** Where the facts above were read, and when. */
+  source_url: string | null;
+  checked_on: string;
 }
 
 export async function listPortals(): Promise<{
   supplierLists: Portal[];
   portals: Portal[];
-  /** The oldest check, so the page never claims to be fresher than it is. */
+  /** The portals' oldest check, so the page never claims to be fresher than it is. */
   checkedOn: string;
 }> {
   const { data, error } = await getServiceSupabase()
     .from("manual_sources")
-    .select("kind, name, url, area, what, how, needs, fee, checked_on")
+    .select(
+      "kind, name, url, area, what, how, asks, needs, fee, places, closes_on, " +
+        "is_open, opens_next, source_url, checked_on",
+    )
     .order("position");
   if (error) throw new Error(`Failed to list portals: ${error.message}`);
-  const rows = (data ?? []) as Array<
-    Portal & { kind: string; checked_on: string }
-  >;
+  const rows = (data ?? []) as unknown as Array<Portal & { kind: string }>;
+  const portals = rows.filter((r) => r.kind === "portal");
   return {
     supplierLists: rows.filter((r) => r.kind === "supplier-list"),
-    portals: rows.filter((r) => r.kind === "portal"),
-    checkedOn: rows.map((r) => r.checked_on).sort()[0] ?? "",
+    portals,
+    checkedOn: portals.map((r) => r.checked_on).sort()[0] ?? "",
   };
 }
