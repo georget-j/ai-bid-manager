@@ -19,8 +19,10 @@ The page has two tabs: the lists to join, and the firm's paperwork
 **Standing lists** are rows in `manual_sources` with the kind `supplier-list`.
 Each has the page or notice we read (`source_url`) and the day we read it
 (`checked_on`), and both show on the page. An empty field means we don't know,
-and the page says so. Nothing updates these rows by itself, so read the sources
-again now and then, and change them in a new migration.
+and the page says so. The site adds lists it finds, closes ones that end and notices
+changes by itself: see "How supplier lists stay current" in
+[SOURCE_CATALOG.md](SOURCE_CATALOG.md). Entry rules and costs still need a person to
+read them. Change them in a new migration.
 
 | Column                 | Holds                                                                                             |
 | ---------------------- | ------------------------------------------------------------------------------------------------- |
@@ -36,14 +38,16 @@ appear by themselves.
 
 What to know about the lists, checked on 2026-12-23:
 
-- There are 46: 40 taking applications and 6 closed.
+- There are 51: 45 taking applications and 6 closed. Five were added in a second
+  search the same day: Nottinghamshire councils, Orbit, Coventry University, Plymouth
+  Council's energy efficiency list and Fife Housing Group.
 - Entry rules are filled in for six open lists: Procurement for Housing's roofing
   market, Places for People, Powys, Telford, Plymouth Community Homes and
-  Southwark. For the other 34 we didn't find a full set, usually because they sit
+  Southwark. For the other 39 we didn't find a full set, usually because they sit
   behind registration.
-- For eight we found only the first notice, from 2019 to 2024 (Westworks, Ministry
-  of Justice, Midland Heart, Acivico, Aspire, Accent, Westmorland and Furness, and
-  Aberystwyth). Their entries tell the firm to check first. Confirm these with the
+- For nine we found only the first notice, from 2019 to 2024 (Westworks, Ministry
+  of Justice, Midland Heart, Acivico, Aspire, Accent, Westmorland and Furness,
+  Aberystwyth and Fife Housing Group). Their entries tell the firm to check first. Confirm these with the
   buyer when you can.
 - The details for Advantage South West come from a copy of its notice on
   govmarket.uk, Aberdeenshire's from our copy of the Public Contracts Scotland
@@ -64,6 +68,9 @@ can miss:
 
 Left out on purpose:
 
+- No roofing named: Newport's approved list for home adaptations, New Forest's
+  accredited builders, East Suffolk's and Babergh's adaptation lists, Flagship's
+  building works, and the Bishop Wilkinson schools list.
 - Ended or closing: North Tyneside's DPS 85, the EEM property maintenance DPS, the
   Airedale NHS list, and Kirklees' standing list, which stops on 15 January 2027.
 - No sign that they still run: Gateshead, Shropshire, Brighton, Islington and

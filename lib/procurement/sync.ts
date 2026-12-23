@@ -5,6 +5,7 @@ import { matchAlertsForOpportunities } from "./alerts";
 import { dropAlreadyListed } from "./duplicates";
 import { archiveNotices } from "@/lib/catalog/archive";
 import { RateLimitedError } from "@/lib/catalog/feed";
+import { recordListNotices } from "@/lib/catalog/list-notices";
 import { nextDueAt } from "@/lib/catalog/schedule";
 import type {
   ProcurementSourceConnector,
@@ -290,6 +291,17 @@ export async function syncSource(
         incomplete = true;
       } else {
         await linkVersions(supabase, oppRows, errors);
+        errors.push(
+          ...(await recordListNotices(
+            supabase,
+            freshItems.flatMap((item, i) => {
+              const res = normResults[i];
+              return res.status === "fulfilled"
+                ? res.value.map((opp) => ({ raw: item.raw, opp }))
+                : [];
+            }),
+          )),
+        );
         // Receipts go last: a notice with a receipt is never read again.
         const { error: rawErr } = await supabase
           .from("raw_notices")

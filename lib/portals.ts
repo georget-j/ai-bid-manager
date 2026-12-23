@@ -1,11 +1,12 @@
 import { getServiceSupabase } from "@/lib/supabase-service";
 
-// Places to find work that the app doesn't search itself, checked by hand.
+// Places to find work that the app doesn't search itself.
 // These are links, not connectors: some need a login, some block automated
 // reading, and some haven't given permission for it.
 //
 // They live in the manual_sources table. When you add or re-check one, open the
-// page and set checked_on. The sources page lists those due a check.
+// page and set checked_on. The sources page lists those due a check. Supplier lists
+// also keep themselves current: see lib/catalog/list-notices.ts and list-pages.ts.
 
 export interface Portal {
   name: string;
@@ -29,6 +30,10 @@ export interface Portal {
   /** Where the facts above were read, and when. */
   source_url: string | null;
   checked_on: string;
+  /** Added by the site from an official notice. Nobody has read it. */
+  found_automatically: boolean;
+  /** When a check found a change that the facts above may not include. */
+  page_changed_on: string | null;
 }
 
 export async function listPortals(): Promise<{
@@ -41,7 +46,8 @@ export async function listPortals(): Promise<{
     .from("manual_sources")
     .select(
       "kind, name, url, area, what, how, asks, needs, fee, places, closes_on, " +
-        "is_open, opens_next, source_url, checked_on",
+        "is_open, opens_next, source_url, checked_on, found_automatically, " +
+        "page_changed_on",
     )
     .order("position");
   if (error) throw new Error(`Failed to list portals: ${error.message}`);
