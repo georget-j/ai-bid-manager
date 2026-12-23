@@ -39,12 +39,12 @@ interface BuyerHistoryResponse {
 }
 
 const STATUS_STYLES: Record<string, { label: string; color: string }> = {
-  active: { label: "Open", color: "#059669" },
-  awarded: { label: "Awarded", color: "#1d4ed8" },
-  closed: { label: "Closed", color: "#6b7280" },
-  cancelled: { label: "Cancelled", color: "#dc2626" },
-  planned: { label: "Planned", color: "#b45309" },
-  unknown: { label: "Unknown", color: "#6b7280" },
+  active: { label: "Open", color: "var(--success)" },
+  awarded: { label: "Awarded", color: "var(--accent)" },
+  closed: { label: "Closed", color: "var(--muted)" },
+  cancelled: { label: "Cancelled", color: "var(--danger)" },
+  planned: { label: "Planned", color: "var(--warn)" },
+  unknown: { label: "Unknown", color: "var(--muted)" },
 };
 
 function formatValue(amount: number | null, currency = "GBP") {
@@ -183,17 +183,17 @@ export default function BuyerPage({
                   {
                     label: "Open",
                     value: history.stats.open,
-                    color: "#059669",
+                    color: "var(--success)",
                   },
                   {
                     label: "Awarded",
                     value: history.stats.awarded,
-                    color: "#1d4ed8",
+                    color: "var(--accent)",
                   },
                   {
                     label: "Closed",
                     value: history.stats.closed,
-                    color: "#6b7280",
+                    color: "var(--muted)",
                   },
                   {
                     label: "Avg. value",
@@ -268,7 +268,7 @@ export default function BuyerPage({
                               fontSize: 13,
                               fontWeight: 600,
                               color: s.color,
-                              background: `${s.color}18`,
+                              background: `color-mix(in oklch, ${s.color} 12%, transparent)`,
                               borderRadius: 999,
                               padding: "2px 7px",
                               flexShrink: 0,

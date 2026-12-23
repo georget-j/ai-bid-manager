@@ -512,8 +512,8 @@ export default function ProfilePage() {
             style={{
               padding: "10px 14px",
               borderRadius: "var(--r-sm)",
-              background: "#fee2e2",
-              color: "#dc2626",
+              background: "var(--danger-tint)",
+              color: "var(--danger)",
               fontSize: 15,
               marginBottom: 12,
             }}
@@ -527,8 +527,8 @@ export default function ProfilePage() {
             style={{
               padding: "10px 14px",
               borderRadius: "var(--r-sm)",
-              background: "#d1fae5",
-              color: "#059669",
+              background: "var(--success-tint)",
+              color: "var(--success)",
               fontSize: 15,
               marginBottom: 12,
             }}

@@ -191,7 +191,7 @@ export default function BestForYouPage() {
       )}
 
       {failed && (
-        <p role="alert" style={{ fontSize: 15, color: "#dc2626" }}>
+        <p role="alert" style={{ fontSize: 15, color: "var(--danger)" }}>
           We couldn&apos;t load your matches. Refresh the page to try again.
         </p>
       )}
@@ -294,7 +294,9 @@ export default function BestForYouPage() {
                         <span>·</span>
                         <span
                           style={{
-                            color: deadline.urgent ? "#dc2626" : "var(--muted)",
+                            color: deadline.urgent
+                              ? "var(--danger)"
+                              : "var(--muted)",
                             fontWeight: deadline.urgent ? 600 : 400,
                           }}
                         >
@@ -322,14 +324,14 @@ export default function BestForYouPage() {
                     <div
                       style={{
                         fontSize: 14,
-                        color: "#92400e",
+                        color: "var(--warn)",
                         marginTop: 4,
                       }}
                     >
                       💡{" "}
                       <Link
                         href="/documents"
-                        style={{ color: "#92400e", fontWeight: 600 }}
+                        style={{ color: "var(--warn)", fontWeight: 600 }}
                       >
                         Add documents
                       </Link>{" "}

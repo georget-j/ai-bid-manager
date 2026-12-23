@@ -152,9 +152,9 @@ function RequirementCard({
 
   const statusColor =
     req.answer_status === "approved"
-      ? "#059669"
+      ? "var(--success)"
       : req.answer_status === "drafted" || req.answer_status === "needs-review"
-        ? "#d97706"
+        ? "var(--warn)"
         : "var(--muted)";
 
   const statusLabel =
@@ -175,11 +175,11 @@ function RequirementCard({
         padding: "14px 18px",
         borderLeft: `3px solid ${
           req.answer_status === "approved"
-            ? "#059669"
+            ? "var(--success)"
             : req.answer_status === "needs-review"
-              ? "#d97706"
+              ? "var(--warn)"
               : req.answer_status === "drafted"
-                ? "#3b82f6"
+                ? "var(--accent)"
                 : "var(--border)"
         }`,
       }}
@@ -240,8 +240,8 @@ function RequirementCard({
                 style={{
                   fontSize: 13,
                   fontWeight: 700,
-                  color: "#dc2626",
-                  background: "#fee2e2",
+                  color: "var(--danger)",
+                  background: "var(--danger-tint)",
                   borderRadius: 999,
                   padding: "1px 6px",
                 }}
@@ -310,11 +310,11 @@ function RequirementCard({
         <div
           style={{
             padding: "6px 10px",
-            background: "#fef3c7",
+            background: "var(--warn-tint)",
             border: "1px solid #fcd34d",
             borderRadius: "var(--r-sm)",
             fontSize: 14,
-            color: "#92400e",
+            color: "var(--warn)",
             marginBottom: 8,
             whiteSpace: "pre-line",
           }}
@@ -434,7 +434,10 @@ function RequirementCard({
               Save and mark done
             </button>
             {error && (
-              <span role="alert" style={{ fontSize: 14, color: "#dc2626" }}>
+              <span
+                role="alert"
+                style={{ fontSize: 14, color: "var(--danger)" }}
+              >
                 {error}
               </span>
             )}
@@ -620,7 +623,7 @@ export function RequirementsSection({
               <div
                 style={{
                   width: `${(approved / requirements.length) * 100}%`,
-                  background: "#059669",
+                  background: "var(--success)",
                   transition: "width 300ms",
                 }}
               />
@@ -629,7 +632,7 @@ export function RequirementsSection({
               <div
                 style={{
                   width: `${(drafted / requirements.length) * 100}%`,
-                  background: "#3b82f6",
+                  background: "var(--accent)",
                   transition: "width 300ms",
                 }}
               />
@@ -643,9 +646,9 @@ export function RequirementsSection({
               color: "var(--muted)",
             }}
           >
-            <span style={{ color: "#059669" }}>✓ {approved} done</span>
+            <span style={{ color: "var(--success)" }}>✓ {approved} done</span>
             {drafted > 0 && (
-              <span style={{ color: "#3b82f6" }}>{drafted} drafted</span>
+              <span style={{ color: "var(--accent)" }}>{drafted} drafted</span>
             )}
             {unanswered > 0 && <span>{unanswered} not started</span>}
           </div>

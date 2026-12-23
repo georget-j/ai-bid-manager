@@ -31,6 +31,7 @@ costs £20 a month for each company.
 | Search more portals than the original four tender feeds        | 2026-12-22 |
 | The site is for roofers. Everything else has its own section   | 2026-12-22 |
 | It must be clear and easy to use, with as little as possible   | 2026-12-23 |
+| It is called RoofTenders. Look and voice: `docs/BRAND.md`      | 2026-12-23 |
 
 ## Built on an assumption, easy to change
 

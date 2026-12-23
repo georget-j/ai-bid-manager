@@ -12,14 +12,18 @@ const BADGE: Record<
   EnrichedDocument["accessibility"],
   { label: string; color: string; bg: string }
 > = {
-  accessible: { label: "Accessible", color: "#059669", bg: "#d1fae5" },
+  accessible: {
+    label: "Accessible",
+    color: "var(--success)",
+    bg: "var(--success-tint)",
+  },
   "portal-required": {
     label: "Portal required",
-    color: "#b45309",
-    bg: "#fef3c7",
+    color: "var(--warn)",
+    bg: "var(--warn-tint)",
   },
-  unknown: { label: "Unknown", color: "#6b7280", bg: "#f3f4f6" },
-  error: { label: "Error", color: "#dc2626", bg: "#fee2e2" },
+  unknown: { label: "Unknown", color: "var(--muted)", bg: "var(--bg-tint)" },
+  error: { label: "Error", color: "var(--danger)", bg: "var(--danger-tint)" },
 };
 
 function PortalAccordion({ portal }: { portal: PortalInfo }) {
@@ -214,20 +218,20 @@ function DocRow({
           </p>
         )}
         {extractError === "portal-blocked" && (
-          <p style={{ fontSize: 14, color: "#b45309", marginTop: 4 }}>
+          <p style={{ fontSize: 14, color: "var(--warn)", marginTop: 4 }}>
             This document requires authentication to download.{" "}
             <a
               href={doc.url ?? "#"}
               target="_blank"
               rel="noopener noreferrer"
-              style={{ color: "#b45309", textDecoration: "underline" }}
+              style={{ color: "var(--warn)", textDecoration: "underline" }}
             >
               Download it directly
             </a>
             , then upload on the{" "}
             <a
               href={`/opportunities/${opportunityId}/rfp`}
-              style={{ color: "#b45309", textDecoration: "underline" }}
+              style={{ color: "var(--warn)", textDecoration: "underline" }}
             >
               &ldquo;Your response&rdquo; tab
             </a>
@@ -241,7 +245,7 @@ function DocRow({
             </p>
           )}
         {addError && (
-          <p style={{ fontSize: 14, color: "#dc2626", marginTop: 4 }}>
+          <p style={{ fontSize: 14, color: "var(--danger)", marginTop: 4 }}>
             {addError}
           </p>
         )}
@@ -284,7 +288,7 @@ function DocRow({
             style={{
               fontSize: 14,
               padding: "4px 10px",
-              color: "#059669",
+              color: "var(--success)",
               fontWeight: 500,
             }}
           >
@@ -292,7 +296,7 @@ function DocRow({
           </span>
         )}
         {extractError && extractError !== "portal-blocked" && (
-          <span style={{ fontSize: 14, color: "#dc2626", maxWidth: 140 }}>
+          <span style={{ fontSize: 14, color: "var(--danger)", maxWidth: 140 }}>
             {extractError}
           </span>
         )}
@@ -381,7 +385,7 @@ export function DocumentsPanel({
           </p>
         )}
         {error && (
-          <p style={{ marginTop: 10, fontSize: 15, color: "#dc2626" }}>
+          <p style={{ marginTop: 10, fontSize: 15, color: "var(--danger)" }}>
             {error}
           </p>
         )}
@@ -413,13 +417,13 @@ export function DocumentsPanel({
           {enriched && (
             <span style={{ fontSize: 14, color: "var(--muted)" }}>
               {accessibleCount > 0 && (
-                <span style={{ color: "#059669" }}>
+                <span style={{ color: "var(--success)" }}>
                   {accessibleCount} accessible
                 </span>
               )}
               {accessibleCount > 0 && portalCount > 0 && " · "}
               {portalCount > 0 && (
-                <span style={{ color: "#b45309" }}>
+                <span style={{ color: "var(--warn)" }}>
                   {portalCount} portal-required
                 </span>
               )}
@@ -442,7 +446,7 @@ export function DocumentsPanel({
       </div>
 
       {error && (
-        <p style={{ fontSize: 15, color: "#dc2626", marginBottom: 12 }}>
+        <p style={{ fontSize: 15, color: "var(--danger)", marginBottom: 12 }}>
           {error}
         </p>
       )}
