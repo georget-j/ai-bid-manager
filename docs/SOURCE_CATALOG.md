@@ -36,8 +36,8 @@ Every run is a row in `source_runs`. The sources page shows the current state.
 
 ## Turning it on
 
-1. Run migrations 073 and 080, in that order, before deploying.
-2. Deploy. The daily timer in `vercel.json` now works.
+1. Merge. The migrations run by themselves (`docs/DATABASE_CHANGES.md`).
+2. Vercel deploys. The daily timer in `vercel.json` now works.
 3. For hourly checks, run `docs/source-schedule.sql` in Supabase with your values.
    Vercel's free plan refuses timers that run more than once a day.
 
