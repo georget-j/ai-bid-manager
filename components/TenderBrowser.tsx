@@ -7,6 +7,7 @@ import { FIND_WORK_TABS, PageTabs } from "@/components/PageTabs";
 import { listOpportunities } from "@/lib/procurement/data";
 import { getIsOperator } from "@/lib/admin-auth";
 import type { OpportunityRow } from "@/lib/procurement/types";
+import { EmailAlerts } from "@/components/EmailAlerts";
 import { FOCUS_TENDER_FILTER, focusNote } from "@/lib/focus";
 import { daysUntil, formatDaysLeft } from "@/lib/dates";
 import { placeLabel } from "@/lib/procurement/places";
@@ -414,6 +415,8 @@ export async function TenderBrowser({
           ))}
         </div>
       )}
+
+      {roofingOnly && <EmailAlerts />}
 
       {/* Results header */}
       <div

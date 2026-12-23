@@ -70,7 +70,8 @@ export async function orgNotifyEmails(orgId: string): Promise<string[]> {
     ...new Set(
       (data ?? [])
         .map((m) => (m.email as string)?.trim())
-        .filter((e): e is string => !!e),
+        // Guests have a made-up address (lib/org.ts) that would bounce.
+        .filter((e): e is string => !!e && !e.endsWith("@anonymous.local")),
     ),
   ];
 }

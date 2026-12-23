@@ -12,6 +12,7 @@ const LIMITS: Record<string, Config> = {
   review_read: { windowSeconds: 3600, maxRequests: 120 },
   admin_write: { windowSeconds: 3600, maxRequests: 20 },
   admin_read: { windowSeconds: 3600, maxRequests: 60 },
+  email_alerts: { windowSeconds: 3600, maxRequests: 10 },
   export: { windowSeconds: 3600, maxRequests: 10 },
 };
 

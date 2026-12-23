@@ -40,6 +40,8 @@ export interface ListOpportunitiesOptions {
   frameworkAbout?: string;
   valueMin?: number;
   valueMax?: number;
+  /** Only notices published at or after this time. */
+  publishedSince?: Date;
   limit?: number;
   offset?: number;
   /** Select the full row incl. raw_json/documents/lots (default: narrowed columns). */
@@ -103,6 +105,9 @@ export async function listOpportunities(
     }
     if (valueMin != null) query = query.gte("value_amount", valueMin);
     if (valueMax != null) query = query.lte("value_amount", valueMax);
+    if (opts.publishedSince) {
+      query = query.gte("published_at", opts.publishedSince.toISOString());
+    }
     return query;
   }
 
