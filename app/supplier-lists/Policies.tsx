@@ -11,6 +11,7 @@ import {
   type PolicyTemplate,
 } from "@/lib/supplier-pack/policies";
 import type { SupplierPack } from "@/lib/supplier-pack/types";
+import { PAPERWORK_PATH } from "./paths";
 import { Section, Tick } from "./ui";
 
 export function Policies({
@@ -197,7 +198,7 @@ function Policy({
             {ticked > 0 && (
               <div style={{ marginTop: 14 }}>
                 {canDownload && locked ? (
-                  <Link className="btn" href={billingPath("/supplier-lists")}>
+                  <Link className="btn" href={billingPath(PAPERWORK_PATH)}>
                     Start your plan to download this policy
                   </Link>
                 ) : canDownload ? (

@@ -6,13 +6,13 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ErrorAlert } from "@/components/ErrorAlert";
-import type { Portal } from "@/lib/portals";
 import type { OrganisationProfileRow } from "@/lib/procurement/types";
 import { buildChecklist, DOCUMENTS } from "@/lib/supplier-pack/checklist";
-import type { ListStatus, SupplierPack } from "@/lib/supplier-pack/types";
+import type { SupplierPack } from "@/lib/supplier-pack/types";
 import { Branding } from "./Branding";
 import { Jobs } from "./Jobs";
 import { PlanPrompt } from "@/components/PlanPrompt";
+import { PAPERWORK_PATH } from "./paths";
 import { Policies } from "./Policies";
 import { SafetyRecord } from "./SafetyRecord";
 import { Section, Tick } from "./ui";
@@ -27,13 +27,11 @@ export function PackEditor({
   profile,
   initialPack,
   initialLogo,
-  lists,
   locked,
 }: {
   profile: OrganisationProfileRow | null;
   initialPack: SupplierPack;
   initialLogo: string | null;
-  lists: Portal[];
   /** True until the company has a plan. */
   locked: boolean;
 }) {
@@ -209,7 +207,7 @@ export function PackEditor({
           sign and date each policy, then send it with your certificates.
         </p>
         {hasName && locked ? (
-          <PlanPrompt what="download your pack" returnTo="/supplier-lists" />
+          <PlanPrompt what="download your pack" returnTo={PAPERWORK_PATH} />
         ) : hasName ? (
           <a
             href={saving ? undefined : "/api/supplier-pack/export"}
@@ -232,106 +230,6 @@ export function PackEditor({
           and we’ll draft the answers from what you’ve entered here.
         </p>
       </Section>
-
-      <Section
-        title="Lists to apply to"
-        hint="You apply on the buyer’s own site, because they need it to come from you."
-      >
-        {lists.map((list) => (
-          <ListRow
-            key={list.url}
-            list={list}
-            status={pack.list_progress[list.url]}
-            onStatus={(status) => {
-              const { [list.url]: _old, ...rest } = pack.list_progress;
-              void _old;
-              void save({
-                list_progress: status ? { ...rest, [list.url]: status } : rest,
-              });
-            }}
-          />
-        ))}
-      </Section>
     </>
-  );
-}
-
-function ListRow({
-  list,
-  status,
-  onStatus,
-}: {
-  list: Portal;
-  status: ListStatus | undefined;
-  onStatus: (status: ListStatus | null) => void;
-}) {
-  return (
-    <div style={{ padding: "12px 0", borderBottom: "1px solid var(--border)" }}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          gap: 12,
-          flexWrap: "wrap",
-        }}
-      >
-        <a
-          href={list.url}
-          target="_blank"
-          rel="noreferrer"
-          style={{ fontWeight: 600, fontSize: 14, color: "var(--accent)" }}
-        >
-          {list.name} ↗
-        </a>
-        <select
-          className="input"
-          aria-label={`Where you are with ${list.name}`}
-          value={status ?? ""}
-          onChange={(e) => onStatus((e.target.value as ListStatus) || null)}
-          style={{ width: 150, padding: "4px 8px", fontSize: 13 }}
-        >
-          <option value="">Not applied</option>
-          <option value="applied">Applied</option>
-          <option value="joined">On the list</option>
-        </select>
-      </div>
-      <p
-        style={{
-          fontSize: 13,
-          color: "var(--ink-2)",
-          lineHeight: 1.6,
-          margin: "4px 0 0",
-        }}
-      >
-        {list.what} {list.how}{" "}
-        <span style={{ color: "var(--muted)" }}>{list.area}.</span>
-      </p>
-      <p
-        style={{
-          fontSize: 13,
-          color: "var(--ink-2)",
-          lineHeight: 1.6,
-          margin: "4px 0 0",
-        }}
-      >
-        {list.needs && (
-          <>
-            <strong>You need:</strong> {list.needs}{" "}
-          </>
-        )}
-        {list.fee && (
-          <>
-            <strong>Fee:</strong> {list.fee}
-          </>
-        )}
-        {!list.needs && !list.fee && (
-          <span style={{ color: "var(--muted)" }}>
-            We haven&apos;t read this list&apos;s entry rules or fees yet. Check
-            them before you apply.
-          </span>
-        )}
-      </p>
-    </div>
   );
 }

@@ -219,7 +219,7 @@ export default function ProfilePage() {
       </div>
 
       <Link
-        href="/supplier-lists#branding"
+        href="/supplier-lists?tab=paperwork#branding"
         className="card card-pad"
         style={{ display: "block", marginBottom: 16, color: "inherit" }}
       >

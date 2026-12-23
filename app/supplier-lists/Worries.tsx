@@ -21,7 +21,7 @@ const WORRIES: { question: string; answer: ReactNode }[] = [
   {
     question: "I haven’t got time for all this paperwork",
     answer:
-      "Most lists ask for the same things: your details, insurance, past jobs and policies. You enter them once here and reuse them. The policies are written for you from boxes you tick.",
+      "Most lists ask for the same things: your details, insurance, past jobs and policies. You enter them once under My paperwork and reuse them. The policies are written for you from boxes you tick.",
   },
   {
     question: "We’re too small",
@@ -81,35 +81,27 @@ const WORRIES: { question: string; answer: ReactNode }[] = [
 
 export function Worries() {
   return (
-    <section style={{ marginBottom: 28 }}>
-      <h2 className="section-title">What usually puts roofers off</h2>
-      <div className="card">
-        {WORRIES.map((w, i) => (
-          <details
-            key={w.question}
+    <details className="card card-pad">
+      <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 600 }}>
+        What usually puts roofers off
+      </summary>
+      {WORRIES.map((w) => (
+        <div key={w.question} style={{ marginTop: 16 }}>
+          <h3 style={{ fontSize: 14, fontWeight: 500, margin: 0 }}>
+            {w.question}
+          </h3>
+          <p
             style={{
-              padding: "12px 20px",
-              borderTop: i > 0 ? "1px solid var(--border)" : undefined,
+              fontSize: 13.5,
+              color: "var(--ink-2)",
+              lineHeight: 1.6,
+              margin: "4px 0 0",
             }}
           >
-            <summary
-              style={{ cursor: "pointer", fontSize: 14, fontWeight: 500 }}
-            >
-              {w.question}
-            </summary>
-            <p
-              style={{
-                fontSize: 13.5,
-                color: "var(--ink-2)",
-                lineHeight: 1.6,
-                margin: "8px 0 2px",
-              }}
-            >
-              {w.answer}
-            </p>
-          </details>
-        ))}
-      </div>
-    </section>
+            {w.answer}
+          </p>
+        </div>
+      ))}
+    </details>
   );
 }
