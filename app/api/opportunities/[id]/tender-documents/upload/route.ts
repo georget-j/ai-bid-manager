@@ -16,7 +16,7 @@ interface Params {
 }
 
 // Accepts a manually-uploaded tender document (multipart "file"), stores it in
-// the central tender document store, and links it to the opportunity. The file's
+// the central tender document store, and links it to the opportunity for this firm only. The file's
 // requirements/questions are then picked up by POST /extract-all.
 export async function POST(request: NextRequest, { params }: Params) {
   const limited = await checkRateLimit(request, "upload");
@@ -57,6 +57,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       buffer,
       fileName,
       contentType,
+      orgId,
       opportunityId,
       fileName,
     );

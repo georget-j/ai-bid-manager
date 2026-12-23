@@ -967,6 +967,7 @@ export async function draftProfileProposals(input: {
     try {
       const completion = await openai.chat.completions.parse({
         model: CHAT_MODEL,
+        reasoning_effort: "none",
         messages: [
           { role: "system", content: buildProfileFillSystemPrompt() },
           {

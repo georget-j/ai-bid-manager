@@ -222,6 +222,7 @@ function renderSection(
   sectionLabel: string,
   items: ResponseQuestion[],
   showHeading: boolean,
+  forBuyer: boolean,
 ): Paragraph[] {
   const out: Paragraph[] = [];
 
@@ -277,13 +278,17 @@ function renderSection(
         new Paragraph({
           spacing: { after: 120 },
           children: [
-            new TextRun({
-              text: "✓  ",
-              font: FONT,
-              bold: true,
-              size: 20,
-              color: "059669",
-            }),
+            ...(forBuyer || !item.ai_draft
+              ? []
+              : [
+                  new TextRun({
+                    text: "✓  ",
+                    font: FONT,
+                    bold: true,
+                    size: 20,
+                    color: "059669",
+                  }),
+                ]),
             t(answer, { size: 20, color: "1F2937" }),
           ],
         }),
@@ -312,7 +317,7 @@ function renderSection(
             color: BRAND_COLOR,
           }),
           t(item.question_text, { bold: true, size: 22, color: "111827" }),
-          ...(item.word_limit
+          ...(item.word_limit && !forBuyer
             ? [
                 t(`   [${item.word_limit} words max]`, {
                   size: 18,
@@ -368,7 +373,9 @@ function renderSection(
       }
 
       // Word count footer
-      if (item.word_limit) {
+      if (forBuyer) {
+        // The buyer counts for themselves.
+      } else if (item.word_limit) {
         out.push(
           new Paragraph({
             alignment: AlignmentType.RIGHT,
@@ -690,9 +697,8 @@ export async function generateResponseDocx(
   orgName: string,
   questions: ResponseQuestion[],
   gapReport?: ExportGapReport | null,
-  // Reserved by the export route (mode=approved); questions arrive pre-filtered,
-  // so the generator itself doesn't branch on it yet.
-  _approvedOnly?: boolean,
+  /** The version to send. Leaves out notes, counts, drafts' labels and reports. */
+  forBuyer = false,
 ): Promise<ArrayBuffer> {
   // Sort by sort_order
   const sorted = questions.slice().sort((a, b) => {
@@ -706,6 +712,7 @@ export async function generateResponseDocx(
   // Group into sections
   const sectionMap = new Map<string, ResponseQuestion[]>();
   for (const q of sorted) {
+    if (forBuyer && q.question_class === "guidance") continue;
     const key = q.section_ref ?? "General";
     if (!sectionMap.has(key)) sectionMap.set(key, []);
     sectionMap.get(key)!.push(q);
@@ -720,13 +727,18 @@ export async function generateResponseDocx(
   const showSectionHeadings = sections.length > 1;
   for (const section of sections) {
     children.push(
-      ...renderSection(section.label, section.items, showSectionHeadings),
+      ...renderSection(
+        section.label,
+        section.items,
+        showSectionHeadings,
+        forBuyer,
+      ),
     );
   }
 
-  children.push(...summaryAppendix(sections));
+  if (!forBuyer) children.push(...summaryAppendix(sections));
 
-  if (gapReport && gapReport.results.length > 0) {
+  if (!forBuyer && gapReport && gapReport.results.length > 0) {
     children.push(...gapReportSection(gapReport));
   }
 

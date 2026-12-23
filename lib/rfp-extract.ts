@@ -94,17 +94,66 @@ For each item provide:
 Include guidance items so the funder's instructions are visible alongside the questions they relate to.
 Skip pure preamble, navigation text, cover pages, and table-of-contents entries.`;
 
+/** Characters sent to the model at once. Longer documents go in several parts. */
+const PART_CHARS = 30_000;
+/** Repeated between parts, so a question on the boundary is whole in one. */
+const PART_OVERLAP = 1_000;
+const MAX_PARTS = 12;
+
+/** The most of one document that gets read. About 120 pages. */
+export const MAX_DOCUMENT_CHARS =
+  MAX_PARTS * (PART_CHARS - PART_OVERLAP) + PART_OVERLAP;
+
+export function splitForExtraction(text: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  while (parts.length < MAX_PARTS) {
+    let end = Math.min(start + PART_CHARS, text.length);
+    if (end < text.length) {
+      const lineEnd = text.lastIndexOf("\n", end);
+      if (lineEnd > end - PART_OVERLAP) end = lineEnd;
+    }
+    parts.push(text.slice(start, end));
+    if (end >= text.length) break;
+    start = end - PART_OVERLAP;
+  }
+  return parts;
+}
+
 export async function extractRFPQuestions(
   documentText: string,
   options: ExtractQuestionsOptions = {},
 ): Promise<ExtractedQuestion[]> {
-  const grantMode = options.mode === "grant";
   const safeText = documentText
     .replace(/\0/g, "")
     .replace(/[\x01-\x08\x0B\x0C\x0E-\x1F]/g, " ");
 
+  const parts = await Promise.all(
+    splitForExtraction(safeText).map((part) => extractPart(part, options)),
+  );
+  if (parts.length === 1) return parts[0];
+
+  const seen = new Set<string>();
+  return parts
+    .flat()
+    .filter((q) => {
+      const key = q.text.trim().toLowerCase().replace(/\s+/g, " ");
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((q, i) => ({ ...q, id: i + 1 }));
+}
+
+async function extractPart(
+  documentText: string,
+  options: ExtractQuestionsOptions = {},
+): Promise<ExtractedQuestion[]> {
+  const grantMode = options.mode === "grant";
+
   const completion = await openai.chat.completions.parse({
     model: CHAT_MODEL,
+    reasoning_effort: "low",
     messages: [
       {
         role: "system",
@@ -127,18 +176,24 @@ For each item provide:
 - mandatory: true ONLY when the tender frames this as mandatory — i.e. a pass/fail gate, minimum/essential requirement, exclusion criterion, or uses "must"/"shall"/"required". Use false for desirable, optional, "should", or items that are only weighted/scored. Guidance items are never mandatory.
 - priority: how much this item matters to winning the bid. "high" = mandatory/pass-fail items or heavily weighted / core scored criteria; "medium" = standard scored questions; "low" = minor, administrative, or guidance items. Mandatory items are always "high"; guidance is always "low".
 
+Smaller tenders often have no numbered questions. They list what to send instead, such as a company overview, references, a method statement, a programme, a priced schedule, insurance certificates or a specification for each part of the works. Make each of those its own item, and keep the detail the buyer asks for in "text". Use question_class "question" where the bidder has to write something, and "requirement" for forms, prices, certificates and confirmations.
+An item is something the bidder has to write, price, send or confirm. A description of the works, the site or how bids are scored is not an item. If it matters to an answer, put the detail in that item's text.
+Where a form only has boxes for prices, names, dates, signatures or a declaration, make one requirement for the whole form that says what it covers. Do not list its boxes.
+Only list what this text asks for, in its own terms. Many notices just describe the works and ask for nothing: return an empty list for those. Never add requirements that tenders usually have.
+When one sentence or list asks for several things, make each its own item. List each thing once. Tenders often end with a list of what to submit that repeats earlier sections: if you already have an item for the methodology, timeline, prices or specifications, do not add the short version from that list.
+Put how, where and when to submit (portal or email address, passwords, file names, deadline) in guidance items, with the exact details.
+
 Include guidance items so buyers' instructions are visible alongside the questions they relate to.
 Skip pure preamble, cover pages, and table-of-contents entries.`,
       },
       {
         role: "user",
         content: grantMode
-          ? `Extract everything an applicant must respond to from this grant material:\n\n${safeText.slice(0, 30000)}`
-          : `Extract all vendor requirements from this RFP:\n\n${safeText.slice(0, 30000)}`,
+          ? `Extract everything an applicant must respond to from this grant material:\n\n${documentText}`
+          : `Extract all vendor requirements from this RFP:\n\n${documentText}`,
       },
     ],
     response_format: FORMAT,
-    temperature: 0,
   });
 
   const parsed = completion.choices[0]?.message?.parsed;

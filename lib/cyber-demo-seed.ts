@@ -2,7 +2,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { ingestDocument } from "./documents";
 import { getServiceSupabase } from "./supabase";
-import { openai } from "./openai";
+import { openai, CHAT_MODEL } from "./openai";
 import { getOrgProfile, upsertOrgProfile } from "./procurement/data";
 import type {
   OrganisationProfileRow,
@@ -184,7 +184,7 @@ function normalizeInsurance(v: unknown): InsuranceCover | null {
   return any ? cover : null;
 }
 
-/** Ask gpt-4o-mini to extract a structured supplier profile from the sample docs. */
+/** Ask the model to extract a structured supplier profile from the sample docs. */
 async function extractFortisProfile(
   sourceText: string,
 ): Promise<Partial<ProfileInput>> {
@@ -214,10 +214,11 @@ DOCUMENTS:
 ${sourceText.slice(0, 14000)}`;
 
   const completion = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
+    model: CHAT_MODEL,
+    reasoning_effort: "none",
     messages: [{ role: "user", content: prompt }],
     response_format: { type: "json_object" },
-    max_tokens: 1200,
+    max_completion_tokens: 1200,
   });
 
   const raw = JSON.parse(

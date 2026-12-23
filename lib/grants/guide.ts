@@ -63,6 +63,7 @@ export async function generateApplicationGuide(
 
   const completion = await openai.chat.completions.parse({
     model: CHAT_MODEL,
+    reasoning_effort: "none",
     messages: [
       {
         role: "system",

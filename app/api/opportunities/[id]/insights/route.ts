@@ -55,7 +55,7 @@ export async function POST(_request: NextRequest, { params }: Params) {
   const lotText = lots
     .map((l, i) => `Lot ${i + 1}: ${l.title ?? ""}\n${l.description ?? ""}`)
     .join("\n\n");
-  const linked = await getOpportunityTenderTexts(opportunityId);
+  const linked = await getOpportunityTenderTexts(opportunityId, orgId);
   const docText = linked
     .map((d) => `### ${d.title}\n${d.extractedText.slice(0, 5000)}`)
     .join("\n\n");
@@ -113,10 +113,11 @@ Return ONLY JSON:
   try {
     const completion = await openai.chat.completions.create({
       model: CHAT_MODEL,
+      reasoning_effort: "none",
       messages: [{ role: "user", content: prompt }],
       response_format: { type: "json_object" },
       temperature: 0.3,
-      max_tokens: 1200,
+      max_completion_tokens: 1200,
     });
     const parsed = JSON.parse(
       completion.choices[0]?.message?.content ?? "{}",

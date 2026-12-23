@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import OpenAI from "openai";
+import { CHAT_MODEL } from "@/lib/openai";
 
 export const dynamic = "force-dynamic";
 
@@ -32,9 +33,10 @@ export async function POST(_req: NextRequest, { params }: Params) {
   const description = (opp.description ?? "").slice(0, 4000);
 
   const stream = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
+    model: CHAT_MODEL,
+    reasoning_effort: "none",
     stream: true,
-    max_tokens: 400,
+    max_completion_tokens: 400,
     messages: [
       {
         role: "system",

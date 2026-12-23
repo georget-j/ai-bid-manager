@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import OpenAI from "openai";
+import { CHAT_MODEL } from "@/lib/openai";
 
 export const dynamic = "force-dynamic";
 
@@ -30,10 +31,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const body = await req.json().catch(() => ({}));
   const clientId = body.clientId as string | undefined;
   if (!clientId)
-    return NextResponse.json(
-      { error: "clientId required" },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "clientId required" }, { status: 400 });
 
   // Check cache in bid_pipeline
   const { data: pipeline } = await supabase
@@ -125,10 +123,11 @@ Only return JSON, no other text.`;
   let aiResults: AIGapResult[] = [];
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      model: CHAT_MODEL,
+      reasoning_effort: "none",
       messages: [{ role: "user", content: prompt }],
       response_format: { type: "json_object" },
-      max_tokens: 2000,
+      max_completion_tokens: 8000,
     });
 
     const parsed = JSON.parse(
@@ -136,10 +135,7 @@ Only return JSON, no other text.`;
     ) as { results?: AIGapResult[] };
     aiResults = parsed.results ?? [];
   } catch {
-    return NextResponse.json(
-      { error: "AI analysis failed" },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: "AI analysis failed" }, { status: 500 });
   }
 
   // Cache in bid_pipeline (upsert)
@@ -147,16 +143,14 @@ Only return JSON, no other text.`;
     (pipeline?.ai_gap_analysis as Record<string, AIGapResult[]> | null) ?? {};
   const updatedAnalysis = { ...existingAnalysis, [clientId]: aiResults };
 
-  await supabase
-    .from("bid_pipeline")
-    .upsert(
-      {
-        opportunity_id: opportunityId,
-        org_id: orgId,
-        ai_gap_analysis: updatedAnalysis,
-      },
-      { onConflict: "opportunity_id,org_id" },
-    );
+  await supabase.from("bid_pipeline").upsert(
+    {
+      opportunity_id: opportunityId,
+      org_id: orgId,
+      ai_gap_analysis: updatedAnalysis,
+    },
+    { onConflict: "opportunity_id,org_id" },
+  );
 
   return NextResponse.json({ results: aiResults, cached: false });
 }

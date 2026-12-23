@@ -14,7 +14,7 @@ export type RetrieveOptions = {
    * When false, skip the LLM rerank and return the hybrid-search (RRF) top-6
    * directly.
    *
-   * Trade-off: the rerank costs one extra gpt-4o-mini call (~1.5–3s) per
+   * Trade-off: the rerank costs one extra model call (~1.5–3s) per
    * question. For the batch answering path — many questions racing a hard
    * 60s function deadline — that latency is worth more than the marginal
    * relevance gain, because the RRF hybrid ranking is already strong and the
@@ -76,6 +76,7 @@ async function rerankChunks(
     const completion = await openai.chat.completions.parse(
       {
         model: CHAT_MODEL,
+        reasoning_effort: "none",
         messages: [{ role: "user", content: buildRerankPrompt(query, chunks) }],
         response_format: RERANK_FORMAT,
         temperature: 0,
