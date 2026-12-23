@@ -10,7 +10,8 @@ export type AnswerBlock =
   | { type: "list"; ordered: boolean; items: Inline[][] }
   | { type: "table"; header: Inline[][]; rows: Inline[][][] };
 
-const MARKS = /(\*\*[^*]+\*\*|\[ADD:[^\]]*\])/i;
+// A single star may sit inside the bold: "**Old Tolbooth (Grade II* listed)**".
+const MARKS = /(\*\*.+?\*\*(?!\*)|\[ADD:[^\]]*\])/i;
 
 export function parseInline(text: string): Inline[] {
   return text
@@ -18,8 +19,7 @@ export function parseInline(text: string): Inline[] {
     .filter(Boolean)
     .flatMap((part): Inline[] => {
       if (/^\[ADD:/i.test(part)) return [{ text: part, style: "gap" }];
-      if (!/^\*\*[^*]+\*\*$/.test(part))
-        return [{ text: part, style: "plain" }];
+      if (!/^\*\*.+\*\*$/.test(part)) return [{ text: part, style: "plain" }];
       // A gap inside bold text still has to stand out as a gap.
       return parseInline(part.slice(2, -2)).map((i) =>
         i.style === "plain" ? { ...i, style: "bold" } : i,

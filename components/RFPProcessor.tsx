@@ -4,12 +4,13 @@ import { useRef, useState, useEffect } from "react";
 import Link from "next/link";
 import { ConfidenceBadge } from "./ConfidenceBadge";
 import { ErrorAlert } from "./ErrorAlert";
-import { ResponseCard, countWords } from "./ResponseCard";
+import { ResponseCard } from "./ResponseCard";
 import { CitationCard } from "./CitationCard";
 import { MissingInfoPanel } from "./MissingInfoPanel";
 import type { ExtractedQuestion } from "@/lib/rfp-extract";
 import type { RFPResponse, RetrievedChunk } from "@/lib/schema";
-import type { BatchItem } from "@/lib/export-docx";
+import { lengthNote, limitText } from "@/lib/answer-limits";
+import { hasGaps } from "@/lib/opportunity-answers";
 
 export type AnsweredQuestion = {
   question_id: number;
@@ -44,6 +45,10 @@ interface RFPProcessorProps {
   initialStep?: Step;
   initialSelected?: number[];
   initialAnswers?: Record<string, AnsweredQuestion>;
+  /** Text of the uploaded form, so drafts can use what it says about the job. */
+  initialFormText?: string;
+  /** When the saved draft last changed, to notice a colleague's edits. */
+  initialUpdatedAt?: string;
   /** Called once when a brand-new draft is auto-created (so the parent can track it). */
   onDraftCreated?: (id: string) => void;
   /** Called after each successful autosave — lets a parent refresh derived state (e.g. the step spine). */
@@ -65,6 +70,8 @@ export function RFPProcessor({
   initialStep,
   initialSelected,
   initialAnswers,
+  initialFormText = "",
+  initialUpdatedAt,
   onDraftCreated,
   onSaved,
   onRegisterAnswerRemaining,
@@ -108,54 +115,89 @@ export function RFPProcessor({
   const draftIdRef = useRef<string | null>(draftId ?? null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
+  const [formText, setFormText] = useState(initialFormText);
+  /** What the server holds, so an unchanged page never saves over newer work. */
+  const savedRef = useRef<string | null>(null);
+  const savedFormTextRef = useRef(initialFormText);
+  const updatedAtRef = useRef(initialUpdatedAt);
+  /** One save at a time: each needs the time stamp the last one came back with. */
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  /** Somebody else saved this form first. Saving stops until the user chooses. */
+  const [conflict, setConflict] = useState(false);
+
   // Debounced persistence: create the draft on first meaningful change, then PATCH.
   // Serialise the Map/Set state to JSON-friendly shapes.
   useEffect(() => {
     if (questions.length === 0 && !draftIdRef.current) return;
-    const timer = setTimeout(async () => {
-      const answersObj: Record<string, AnsweredQuestion> = {};
-      answers.forEach((v, k) => {
-        answersObj[String(k)] = v;
-      });
-      const payload = {
-        rfp_title: rfpTitle,
-        extracted_questions: questions,
-        selected_question_ids: Array.from(selected),
-        answers: answersObj,
-        status:
-          step === "done"
-            ? "completed"
-            : step === "answering"
-              ? "answering"
-              : "draft",
-      };
+    if (conflict) return;
+    const answersObj: Record<string, AnsweredQuestion> = {};
+    answers.forEach((v, k) => {
+      answersObj[String(k)] = v;
+    });
+    const payload = {
+      rfp_title: rfpTitle,
+      extracted_questions: questions,
+      selected_question_ids: Array.from(selected),
+      answers: answersObj,
+      status:
+        step === "done"
+          ? "completed"
+          : step === "answering"
+            ? "answering"
+            : "draft",
+    };
+    const serialised = JSON.stringify(payload);
+    // A saved draft that has just been opened has nothing to save yet.
+    if (savedRef.current === null && draftIdRef.current) {
+      savedRef.current = serialised;
+    }
+    if (savedRef.current === serialised) return;
+
+    async function save() {
+      if (savedRef.current === serialised) return;
+      const newText =
+        savedFormTextRef.current !== formText ? { source_text: formText } : {};
       try {
-        if (!draftIdRef.current) {
-          const res = await fetch("/api/rfp/drafts", {
-            method: "POST",
+        const existing = draftIdRef.current;
+        const res = await fetch(
+          existing ? `/api/rfp/drafts/${existing}` : "/api/rfp/drafts",
+          {
+            method: existing ? "PATCH" : "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               ...payload,
-              opportunity_id: initialOpportunityId ?? null,
+              ...newText,
+              ...(existing
+                ? // The grant page saves other parts of the draft itself.
+                  isGrant
+                  ? {}
+                  : { expected_updated_at: updatedAtRef.current }
+                : { opportunity_id: initialOpportunityId ?? null }),
             }),
-          });
-          const body = await res.json();
-          if (body?.draft?.id) {
-            draftIdRef.current = body.draft.id as string;
-            onDraftCreated?.(draftIdRef.current);
-          }
-        } else {
-          await fetch(`/api/rfp/drafts/${draftIdRef.current}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          });
+          },
+        );
+        if (res.status === 409) {
+          setConflict(true);
+          return;
         }
+        if (!res.ok) return;
+        const body = await res.json();
+        if (!existing && body?.draft?.id) {
+          draftIdRef.current = body.draft.id as string;
+          onDraftCreated?.(draftIdRef.current);
+        }
+        updatedAtRef.current = body?.draft?.updated_at;
+        savedRef.current = serialised;
+        savedFormTextRef.current = formText;
         setSavedAt(Date.now());
         onSaved?.();
       } catch {
         /* autosave is best-effort — ignore transient failures */
       }
+    }
+
+    const timer = setTimeout(() => {
+      saveQueueRef.current = saveQueueRef.current.then(save);
     }, 1500);
     return () => clearTimeout(timer);
   }, [
@@ -164,6 +206,9 @@ export function RFPProcessor({
     selected,
     answers,
     step,
+    formText,
+    conflict,
+    isGrant,
     initialOpportunityId,
     onDraftCreated,
     onSaved,
@@ -234,7 +279,11 @@ export function RFPProcessor({
         body: formData,
       });
       const text = await res.text();
-      let data: { error?: string; questions?: ExtractedQuestion[] };
+      let data: {
+        error?: string;
+        questions?: ExtractedQuestion[];
+        text?: string;
+      };
       try {
         data = JSON.parse(text);
       } catch {
@@ -248,6 +297,7 @@ export function RFPProcessor({
 
       const extracted: ExtractedQuestion[] = data.questions ?? [];
       setQuestions(extracted);
+      setFormText(data.text ?? "");
       // Guidance items are shown as notes, never selected for answering.
       setSelected(
         new Set(extracted.filter((q) => !isGuidance(q)).map((q) => q.id)),
@@ -326,11 +376,15 @@ export function RFPProcessor({
             text: q.text,
             topic: q.topic,
             risk_level: q.risk_level,
+            question_class: q.question_class,
             word_limit: q.word_limit ?? null,
+            page_limit: q.page_limit ?? null,
+            char_limit: q.char_limit ?? null,
             mandatory: q.mandatory ?? false,
             priority: q.priority ?? "medium",
           })),
           opportunity_id: initialOpportunityId ?? undefined,
+          form_text: isGrant ? undefined : formText || undefined,
           grant_id: initialGrantId ?? undefined,
         }),
       });
@@ -522,69 +576,51 @@ export function RFPProcessor({
 
   // ── Export all ────────────────────────────────────────────────────────────
 
-  async function handleExportAll() {
-    const items: BatchItem[] = Array.from(answers.values()).map((a) => ({
-      section: a.section,
-      question: a.question_text,
-      response: a.response,
-    }));
-
+  async function handleExport(forBuyer: boolean) {
     setExporting(true);
+    setError(null);
     try {
       const res = await fetch("/api/export/rfp-batch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rfpTitle, items }),
+        body: JSON.stringify({
+          title: rfpTitle,
+          forBuyer,
+          items: questions.map((q) => {
+            const response = answers.get(q.id)?.response;
+            return {
+              section: q.section,
+              question: q.text,
+              question_class: q.question_class,
+              word_limit: q.word_limit ?? null,
+              page_limit: q.page_limit ?? null,
+              char_limit: q.char_limit ?? null,
+              weighting: q.weighting ?? null,
+              answer: response?.draft_answer ?? "",
+              to_add: response?.missing_information.map((m) => m.item) ?? [],
+            };
+          }),
+        }),
       });
       if (!res.ok) {
-        const msg = await res.text().then((t) => {
-          try {
-            return JSON.parse(t).error;
-          } catch {
-            return null;
-          }
-        });
-        throw new Error(msg ?? `Export failed (${res.status})`);
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          message?: string;
+        };
+        throw new Error(
+          data.message ?? data.error ?? "We couldn't make the file. Try again.",
+        );
       }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${rfpTitle || "rfp"}-responses.docx`;
+      a.download = `${rfpTitle || "Our answers"}${forBuyer ? "" : " - working copy"}.docx`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Export failed");
+      setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
       setExporting(false);
-    }
-  }
-
-  async function handlePrintAsPdf() {
-    const items: BatchItem[] = Array.from(answers.values()).map((a) => ({
-      section: a.section,
-      question: a.question_text,
-      response: a.response,
-    }));
-    try {
-      const res = await fetch("/api/export/rfp-batch-html", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rfpTitle, items }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error ?? "Export failed");
-      }
-      const html = await res.text();
-      const win = window.open("", "_blank");
-      if (!win) return;
-      win.document.write(html);
-      win.document.close();
-      win.focus();
-      win.print();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Export failed");
     }
   }
 
@@ -602,6 +638,11 @@ export function RFPProcessor({
 
   const answerableQuestions = questions.filter((q) => !isGuidance(q));
   const guidanceCount = questions.length - answerableQuestions.length;
+  const drafts = answerableQuestions.map(
+    (q) => answers.get(q.id)?.response.draft_answer ?? "",
+  );
+  const withGaps = drafts.filter(hasGaps).length;
+  const unwritten = drafts.filter((d) => !d.trim()).length;
   // The one-by-one review stepper walks the answerable questions in document
   // order; a stale reviewId (e.g. after re-extracting) falls back to the list.
   const reviewItems = answerableQuestions;
@@ -641,7 +682,7 @@ export function RFPProcessor({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".pdf,.docx,.txt,.md,.html"
+            accept=".pdf,.docx,.xlsx,.txt,.md,.html"
             className="hidden"
             onChange={handleFileChange}
           />
@@ -673,7 +714,7 @@ export function RFPProcessor({
               <p className="text-xs text-gray-400">
                 {isGrant
                   ? "PDF, Word, text or HTML — up to 4 MB"
-                  : "PDF, DOCX, TXT, HTML — up to 4 MB"}
+                  : "PDF, Word, Excel or text, up to 4 MB"}
               </p>
             </>
           )}
@@ -728,7 +769,7 @@ export function RFPProcessor({
                 <button
                   onClick={handleAnswerRemaining}
                   disabled={selectedUnanswered.length === 0 || busy}
-                  className="px-4 py-2 bg-gray-900 text-white text-sm font-medium rounded-lg hover:bg-gray-800 disabled:opacity-40 transition-colors"
+                  className="btn primary"
                 >
                   Answer {selectedUnanswered.length}
                   {answers.size > 0 ? " remaining" : ""} {noun}
@@ -789,24 +830,87 @@ export function RFPProcessor({
                 ) : (
                   <>
                     <button
-                      onClick={handleExportAll}
-                      disabled={exporting}
-                      className="btn sm"
-                      style={{
-                        background: "var(--ink)",
-                        color: "var(--surface)",
-                      }}
+                      onClick={() => handleExport(true)}
+                      disabled={
+                        exporting || withGaps > 0 || unwritten === drafts.length
+                      }
+                      className="btn primary"
                     >
-                      {exporting ? "Exporting…" : "⬇ Export all as Word"}
+                      {exporting ? "Making the file…" : "Download to send"}
                     </button>
-                    <button onClick={handlePrintAsPdf} className="btn ghost sm">
-                      ⎙ Save as PDF
+                    <button
+                      onClick={() => handleExport(false)}
+                      disabled={exporting}
+                      className="btn"
+                    >
+                      Download a working copy
                     </button>
                   </>
                 )}
               </div>
             )}
           </div>
+
+          {!isGrant && step === "done" && (
+            <p
+              style={{
+                fontSize: 15,
+                color: "var(--ink-2)",
+                margin: "12px 0",
+              }}
+            >
+              {withGaps > 0
+                ? `Fill in the parts marked [ADD: …] in ${withGaps} answer${withGaps === 1 ? "" : "s"}, then you can download the one to send. `
+                : ""}
+              {unwritten > 0 && unwritten === drafts.length
+                ? "We couldn't find enough in your business details and documents to draft these. Open each question to write your answer, then you can download the one to send. "
+                : unwritten > 0
+                  ? `${unwritten} question${unwritten === 1 ? " has" : "s have"} no answer, so the one to send leaves ${unwritten === 1 ? "it" : "them"} out. `
+                  : ""}
+              The working copy has our notes in it, so keep it to yourself.
+            </p>
+          )}
+
+          {conflict && (
+            <div role="alert" className="card card-pad">
+              <p style={{ fontSize: 15, fontWeight: 600, margin: "0 0 4px" }}>
+                Someone else changed these answers while you had them open.
+              </p>
+              <p
+                style={{
+                  fontSize: 15,
+                  color: "var(--ink-2)",
+                  margin: "0 0 12px",
+                }}
+              >
+                Your changes aren&apos;t saved yet. Copy anything you want to
+                keep before you load theirs.
+              </p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  className="btn primary"
+                  onClick={() => {
+                    if (draftIdRef.current) {
+                      window.location.assign(
+                        `/rfp/drafts/${draftIdRef.current}`,
+                      );
+                    }
+                  }}
+                >
+                  Load their version
+                </button>
+                <button
+                  className="btn"
+                  onClick={() => {
+                    updatedAtRef.current = undefined;
+                    setConflict(false);
+                  }}
+                >
+                  Save mine over it
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* A batch that ended early — explain what happened, offer the rest */}
           {partialInfo && selectedUnanswered.length > 0 && (
@@ -956,10 +1060,7 @@ export function RFPProcessor({
           {/* Review tools — one-by-one stepper entry + expand all */}
           {answers.size > 0 && !reviewQuestion && (
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <button
-                onClick={() => openReview()}
-                className="px-3 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-lg hover:bg-gray-800 transition-colors"
-              >
+              <button onClick={() => openReview()} className="btn">
                 Review answers one by one
               </button>
               {isGrant && answeredReviewIds.length > 0 && (
@@ -1189,6 +1290,7 @@ export function RFPProcessor({
                 setAnswers(new Map());
                 setReviewId(null);
                 setPartialInfo(null);
+                setFormText("");
               }}
               className="text-xs text-gray-400 hover:text-gray-700 underline"
             >
@@ -1241,8 +1343,9 @@ function BriefingStrip({
   else if (q.priority === "high")
     chips.push({ label: "High priority", tone: "blue" });
   if (topic) chips.push({ label: topic, tone: "gray" });
-  if (q.word_limit != null)
-    chips.push({ label: `Limit: ${q.word_limit} words`, tone: "gray" });
+  if (q.weighting) chips.push({ label: `Worth ${q.weighting}`, tone: "blue" });
+  const limit = limitText(q);
+  if (limit) chips.push({ label: `Limit: ${limit}`, tone: "gray" });
   if (chips.length === 0) return null;
   return (
     <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
@@ -1508,7 +1611,7 @@ function ReviewStepper({
               // edit) so the textarea resets to the new text.
               key={`${q.id}:${answer.response.draft_answer}`}
               draft={answer.response.draft_answer ?? ""}
-              wordLimit={q.word_limit ?? null}
+              question={q}
               onCommit={(text) => onEdit(q.id, text)}
             />
             {(citations.length > 0 || missing.length > 0) && (
@@ -1540,11 +1643,7 @@ function ReviewStepper({
         ) : (
           <div className="border border-dashed border-gray-200 rounded-lg px-4 py-5 text-center">
             <p className="text-xs text-gray-400 mb-2">No answer drafted yet.</p>
-            <button
-              onClick={() => onRetry(q)}
-              disabled={busy}
-              className="px-3 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-lg hover:bg-gray-800 disabled:opacity-40 transition-colors"
-            >
+            <button onClick={() => onRetry(q)} disabled={busy} className="btn">
               Draft this answer
             </button>
           </div>
@@ -1562,16 +1661,15 @@ function ReviewStepper({
 // blur, which feeds the existing debounced autosave PATCH.
 function StepperDraftEditor({
   draft,
-  wordLimit,
+  question,
   onCommit,
 }: {
   draft: string;
-  wordLimit: number | null;
+  question: ExtractedQuestion;
   onCommit: (text: string) => void;
 }) {
   const [text, setText] = useState(draft);
-  const words = countWords(text);
-  const over = wordLimit != null && words > wordLimit;
+  const length = lengthNote(text, question);
   return (
     <div>
       <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
@@ -1579,11 +1677,10 @@ function StepperDraftEditor({
           Edit freely — changes save when you click away.
         </span>
         <span
-          className={`text-xs ${over ? "text-red-600 font-semibold" : "text-gray-400"}`}
+          className={`text-xs ${length.over ? "text-red-600 font-semibold" : "text-gray-400"}`}
         >
-          {words}
-          {wordLimit != null ? ` / ${wordLimit}` : ""} words
-          {over ? " — over the limit" : ""}
+          {length.text}
+          {length.over ? " — over the limit" : ""}
         </span>
       </div>
       <textarea

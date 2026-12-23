@@ -166,7 +166,30 @@ async function fetchMonthType(
   const url = `${apiBaseUrl}/v1/Notices?dateFrom=${month}&outputType=0&noticeType=${noticeType}`;
   // Throws on non-2xx, HTML error pages, expired/invalid certs, or timeout.
   const payload = await secureGetJson(url, REQUEST_TIMEOUT_MS);
-  return Array.isArray(payload.releases) ? payload.releases : [];
+  return Array.isArray(payload.releases)
+    ? payload.releases.map(withSteadyIds)
+    : [];
+}
+
+/**
+ * The feed numbers releases, organisations and bid counts by their place in the
+ * whole list, so an unchanged notice looks new each time another is published.
+ * This keeps the notice's own reference ("rls-2-JUL559826" becomes "JUL559826")
+ * and numbers the rest within the notice.
+ */
+export function withSteadyIds(release: AnyRecord): AnyRecord {
+  const orgs = new Map<string, string>();
+  const steady = JSON.parse(
+    JSON.stringify(release).replace(/"org-\d+"/g, (id) => {
+      if (!orgs.has(id)) orgs.set(id, `"org-${orgs.size + 1}"`);
+      return orgs.get(id)!;
+    }),
+  ) as AnyRecord;
+  if (typeof steady.id === "string") {
+    steady.id = steady.id.replace(/^rls-\d+-/, "");
+  }
+  for (const s of steady.bids?.statistics ?? []) delete s.id;
+  return steady;
 }
 
 /**

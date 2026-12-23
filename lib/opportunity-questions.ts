@@ -22,6 +22,9 @@ export interface QuestionFields {
   question_type: string;
   question_class: string;
   word_limit: number | null;
+  page_limit?: number | null;
+  char_limit?: number | null;
+  weighting?: string | null;
   is_mandatory: boolean;
   priority: string;
   source_document: string | null;
@@ -58,6 +61,9 @@ export function toQuestionFields(
     question_type: TOPIC_TO_TYPE[q.topic] ?? "general",
     question_class: q.question_class,
     word_limit: q.word_limit,
+    page_limit: q.page_limit ?? null,
+    char_limit: q.char_limit ?? null,
+    weighting: q.weighting ?? null,
     is_mandatory: q.mandatory,
     priority: q.priority,
     source_document: source.label,

@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ingestDocument, purgeStaleUploads } from "@/lib/documents";
+import { ingestDocument } from "@/lib/documents";
 import { extractText, ALLOWED_EXTENSIONS } from "@/lib/extractors";
+import { PHOTO_TYPES } from "@/lib/extractors/photo";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getRequestOrgId } from "@/lib/org";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
+// Reading a photo takes the AI a few seconds.
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   const limited = await checkRateLimit(request, "upload");
   if (limited) return limited;
-
-  void purgeStaleUploads().catch((err) =>
-    console.warn("[upload] purgeStaleUploads failed:", err),
-  );
 
   try {
     const formData = await request.formData();
@@ -46,7 +46,12 @@ export async function POST(request: NextRequest) {
 
     if (!extraction.text.trim()) {
       return NextResponse.json(
-        { error: "File appears to be empty or contains no readable text." },
+        {
+          error:
+            ext in PHOTO_TYPES
+              ? "We couldn't find any words in this photo. Photos of certificates and letters work. Photos of a job don't yet."
+              : "File appears to be empty or contains no readable text.",
+        },
         { status: 400 },
       );
     }

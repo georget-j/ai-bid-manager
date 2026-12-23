@@ -1,3 +1,4 @@
+import { hasGaps } from "@/lib/opportunity-answers";
 import { getServiceSupabase } from "@/lib/supabase-service";
 
 export interface ResponseDraftSummary {
@@ -23,6 +24,8 @@ export interface ResponseDraft extends ResponseDraftSummary {
   latest_rfp_run_id: string | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   budget: any | null;
+  /** Text of the form the firm uploaded. */
+  source_text: string | null;
 }
 
 export interface DraftInput {
@@ -40,11 +43,12 @@ export interface DraftInput {
   latest_rfp_run_id?: string | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   budget?: any | null;
+  source_text?: string | null;
 }
 
 const SUMMARY_COLS =
   "id, rfp_title, status, stage, submitted_at, question_count, answered_count, opportunity_id, grant_id, created_at, updated_at";
-const FULL_COLS = `${SUMMARY_COLS}, extracted_questions, selected_question_ids, answers, latest_rfp_run_id, budget`;
+const FULL_COLS = `${SUMMARY_COLS}, extracted_questions, selected_question_ids, answers, latest_rfp_run_id, budget, source_text`;
 
 function counts(input: DraftInput): {
   question_count?: number;
@@ -52,8 +56,15 @@ function counts(input: DraftInput): {
 } {
   const out: { question_count?: number; answered_count?: number } = {};
   if (input.extracted_questions)
-    out.question_count = input.extracted_questions.length;
-  if (input.answers) out.answered_count = Object.keys(input.answers).length;
+    out.question_count = input.extracted_questions.filter(
+      (q) => q.question_class !== "guidance",
+    ).length;
+  // An answer with nothing written, or with a gap still in it, isn't answered.
+  if (input.answers)
+    out.answered_count = Object.values(input.answers).filter((a) => {
+      const draft = a?.response?.draft_answer;
+      return typeof draft === "string" && draft.trim() && !hasGaps(draft);
+    }).length;
   return out;
 }
 
@@ -105,6 +116,7 @@ export async function createResponseDraft(
       selected_question_ids: input.selected_question_ids ?? [],
       answers: input.answers ?? {},
       latest_rfp_run_id: input.latest_rfp_run_id ?? null,
+      source_text: input.source_text ?? null,
       ...counts(input),
     })
     .select(FULL_COLS)
@@ -117,6 +129,8 @@ export async function patchResponseDraft(
   id: string,
   orgId: string,
   patch: DraftInput,
+  /** Save only if nobody has since. Null comes back when somebody has. */
+  expectedUpdatedAt?: string,
 ): Promise<ResponseDraft | null> {
   const supabase = getServiceSupabase();
   const update: Record<string, unknown> = {
@@ -135,6 +149,7 @@ export async function patchResponseDraft(
     "answers",
     "latest_rfp_run_id",
     "budget",
+    "source_text",
   ] as const) {
     if (patch[k] !== undefined) update[k] = patch[k];
   }
@@ -145,13 +160,13 @@ export async function patchResponseDraft(
 
   // DB failure throws (caller → 500); null data means the draft genuinely
   // doesn't exist for this org (caller → 404).
-  const { data, error } = await supabase
+  let save = supabase
     .from("response_drafts")
     .update(update)
     .eq("id", id)
-    .eq("org_id", orgId)
-    .select(FULL_COLS)
-    .maybeSingle();
+    .eq("org_id", orgId);
+  if (expectedUpdatedAt) save = save.eq("updated_at", expectedUpdatedAt);
+  const { data, error } = await save.select(FULL_COLS).maybeSingle();
   if (error) throw new Error(`Failed to update draft: ${error.message}`);
   return (data as ResponseDraft) ?? null;
 }

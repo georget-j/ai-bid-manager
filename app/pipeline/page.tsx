@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { BID_STAGES, bidStage } from "@/lib/bid-stages";
-import { daysUntil, formatDaysLeft } from "@/lib/dates";
+import { byDeadline, daysUntil, formatDaysLeft } from "@/lib/dates";
 import type { BidPipelineStatus } from "@/lib/procurement/types";
 
 interface Bid {
@@ -115,7 +115,11 @@ export default function MyBidsPage() {
   }
 
   const shown = bids.filter((b) => !clientId || b.client_id === clientId);
-  const current = shown.filter((b) => !bidStage(b.status).done);
+  const current = shown
+    .filter((b) => !bidStage(b.status).done)
+    .sort((a, b) =>
+      byDeadline(a.opportunity?.deadline_at, b.opportunity?.deadline_at),
+    );
   const finished = shown.filter((b) => bidStage(b.status).done);
   const onBoard = new Set(bids.map((b) => b.opportunity_id));
   const forms = drafts.filter(
@@ -132,7 +136,7 @@ export default function MyBidsPage() {
     const details = [
       client?.name,
       bid.opportunity?.buyer_name,
-      started && `${bid.answered_count} of ${bid.question_count} answered`,
+      started && `${bid.answered_count} of ${bid.question_count} done`,
     ].filter(Boolean);
     return (
       <div

@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { byImportance } from "@/lib/answer-limits";
 import { draftAnswers } from "@/lib/draft-answers-client";
 import { hasGaps } from "@/lib/opportunity-answers";
+import { ConflictNotice, saveAnswer } from "./save-answer";
 
 interface OppQuestion {
   id: string;
@@ -11,6 +13,10 @@ interface OppQuestion {
   source_document: string | null;
   question_class: string;
   word_limit: number | null;
+  page_limit?: number | null;
+  char_limit?: number | null;
+  weighting?: string | null;
+  updated_at: string;
   is_mandatory: boolean;
   priority: string | null;
   ai_draft: string | null;
@@ -23,16 +29,6 @@ interface OppQuestion {
     excerpt: string;
     relevance: string;
   }> | null;
-}
-
-// Importance ordering: mandatory first, then AI priority high→low, stable within.
-const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
-
-function byImportance(a: OppQuestion, b: OppQuestion): number {
-  if (a.is_mandatory !== b.is_mandatory) return a.is_mandatory ? -1 : 1;
-  const pa = PRIORITY_RANK[a.priority ?? "medium"] ?? 1;
-  const pb = PRIORITY_RANK[b.priority ?? "medium"] ?? 1;
-  return pa - pb;
 }
 
 function wordCount(text: string) {
@@ -60,6 +56,10 @@ function RequirementCard({
   const [answering, setAnswering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCitations, setShowCitations] = useState(false);
+  const [conflict, setConflict] = useState<{
+    theirs: OppQuestion;
+    change: { ai_draft?: string; answer_status: string };
+  } | null>(null);
 
   // Keep draft in sync if parent updates (render-time state adjust — the
   // documented "adjust state when props change" pattern; skipped while editing)
@@ -79,75 +79,56 @@ function RequirementCard({
     }
   }
 
-  async function saveDraft(approve = false) {
+  /** `over` is the version being replaced, when it isn't the one on screen. */
+  async function save(
+    change: { ai_draft?: string; answer_status: string },
+    over: OppQuestion = req,
+  ): Promise<boolean> {
     setSaving(true);
     setError(null);
-    try {
-      const res = await fetch(
-        `/api/opportunities/${opportunityId}/questions/${req.id}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            ai_draft: draft,
-            answer_status: approve ? "approved" : "drafted",
-          }),
-        },
-      );
-      if (res.ok) {
-        const data = (await res.json()) as { question: OppQuestion };
-        onUpdate(data.question);
-        setEditing(false);
-        if (approve) onApproval?.();
-      } else {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        setError(data.error ?? "We couldn't save that. Please try again.");
-      }
-    } finally {
-      setSaving(false);
+    const result = await saveAnswer(opportunityId, over, change);
+    setSaving(false);
+    if (result.ok) {
+      setConflict(null);
+      onUpdate(result.question);
+      return true;
     }
+    if (result.conflict) setConflict({ theirs: result.conflict, change });
+    else setError(result.error);
+    return false;
   }
 
-  async function approve() {
-    setSaving(true);
-    try {
-      const res = await fetch(
-        `/api/opportunities/${opportunityId}/questions/${req.id}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ answer_status: "approved" }),
-        },
-      );
-      if (res.ok) {
-        const data = (await res.json()) as { question: OppQuestion };
-        onUpdate(data.question);
-        onApproval?.();
-      }
-    } finally {
-      setSaving(false);
-    }
+  async function saveDraft(done = false) {
+    const change = {
+      ai_draft: draft,
+      answer_status: done ? "approved" : "drafted",
+    };
+    if (!(await save(change))) return;
+    setEditing(false);
+    if (done) onApproval?.();
+  }
+
+  async function markDone() {
+    if (await save({ answer_status: "approved" })) onApproval?.();
   }
 
   async function unapprove() {
-    setSaving(true);
-    try {
-      const res = await fetch(
-        `/api/opportunities/${opportunityId}/questions/${req.id}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ answer_status: "drafted" }),
-        },
-      );
-      if (res.ok) {
-        const data = (await res.json()) as { question: OppQuestion };
-        onUpdate(data.question);
-        onApproval?.();
-      }
-    } finally {
-      setSaving(false);
-    }
+    if (await save({ answer_status: "drafted" })) onApproval?.();
+  }
+
+  async function keepMine() {
+    if (!conflict) return;
+    const { change, theirs } = conflict;
+    if (!(await save(change, theirs))) return;
+    setEditing(false);
+    if (change.answer_status === "approved") onApproval?.();
+  }
+
+  function keepTheirs() {
+    if (!conflict) return;
+    onUpdate(conflict.theirs);
+    setConflict(null);
+    setEditing(false);
   }
 
   const statusColor =
@@ -289,11 +270,7 @@ function RequirementCard({
             req.ai_draft &&
             !hasGaps(req.ai_draft) &&
             !editing && (
-              <button
-                className="btn"
-                onClick={() => approve()}
-                disabled={saving}
-              >
+              <button className="btn" onClick={markDone} disabled={saving}>
                 Mark as done
               </button>
             )}
@@ -455,6 +432,22 @@ function RequirementCard({
             </span>
           </div>
         </div>
+      )}
+
+      {error && !editing && (
+        <p role="alert" style={{ fontSize: 14, color: "var(--danger)" }}>
+          {error}
+        </p>
+      )}
+
+      {conflict && (
+        <ConflictNotice
+          theirs={conflict.theirs}
+          hasMine={conflict.change.ai_draft !== undefined}
+          saving={saving}
+          onKeepTheirs={keepTheirs}
+          onKeepMine={keepMine}
+        />
       )}
 
       {/* Citations */}

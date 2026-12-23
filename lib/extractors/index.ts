@@ -7,6 +7,7 @@ import { extract as extractCsv } from './csv'
 import { extract as extractXlsx } from './xlsx'
 import { extract as extractHtml } from './html'
 import { extract as extractJson } from './json'
+import { extract as extractPhoto, PHOTO_TYPES } from './photo'
 
 const EXTRACTOR_MAP: Record<string, (buf: Buffer, name: string) => Promise<ExtractionResult>> = {
   '.txt':  extractTxt,
@@ -18,6 +19,7 @@ const EXTRACTOR_MAP: Record<string, (buf: Buffer, name: string) => Promise<Extra
   '.html': extractHtml,
   '.htm':  extractHtml,
   '.json': extractJson,
+  ...Object.fromEntries(Object.keys(PHOTO_TYPES).map((ext) => [ext, extractPhoto])),
 }
 
 export const ALLOWED_EXTENSIONS = Object.keys(EXTRACTOR_MAP)

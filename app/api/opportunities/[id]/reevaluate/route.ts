@@ -5,6 +5,7 @@ import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { getOpportunity } from "@/lib/procurement/data";
 import { getOpportunityTenderTexts } from "@/lib/tender-docs";
+import { limitText } from "@/lib/answer-limits";
 import { openai, CHAT_MODEL } from "@/lib/openai";
 import type { NormalizedLot } from "@/lib/procurement/types";
 
@@ -68,7 +69,7 @@ export async function POST(_request: NextRequest, { params }: Params) {
     supabase
       .from("opportunity_questions")
       .select(
-        "id, question_text, question_class, section_ref, source_document, is_mandatory, answer_status, word_limit, ai_draft",
+        "id, question_text, question_class, section_ref, source_document, is_mandatory, answer_status, word_limit, page_limit, char_limit, ai_draft",
       )
       .eq("opportunity_id", opportunityId)
       .eq("org_id", orgId)
@@ -111,7 +112,8 @@ export async function POST(_request: NextRequest, { params }: Params) {
 
   const answersBlock = answered
     .map((q, i) => {
-      const wl = q.word_limit ? ` (limit ${q.word_limit} words)` : "";
+      const limit = limitText(q);
+      const wl = limit ? ` (limit ${limit})` : "";
       const tag =
         q.question_class === "requirement" ? "REQUIREMENT" : "QUESTION";
       return `${i + 1}. [${q.id}] ${tag}${q.is_mandatory ? " (MANDATORY)" : ""}${wl}: ${q.question_text}\nDRAFT ANSWER: ${(q.ai_draft ?? "").slice(0, 800)}`;

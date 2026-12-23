@@ -320,7 +320,12 @@ export function missingBasics(p: ProfileCompletenessFields | null): string[] {
   const fields = p ?? EMPTY_PROFILE;
   const insurance = normaliseInsurance(fields.insurance);
   return [
-    { label: "Company number", filled: !!fields.company_number },
+    {
+      // Sole traders and partnerships have none, so ask only a firm that has
+      // told us it is a company.
+      label: "Company number",
+      filled: !!fields.company_number || fields.legal_form !== "company",
+    },
     { label: "Areas you work in", filled: fields.regions.length > 0 },
     {
       label: "Size of job",
