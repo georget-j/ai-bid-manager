@@ -114,7 +114,7 @@ vi.mock("@/lib/grants/alerts", () => ({
   matchAlertsForGrants: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { syncSource, syncPage } from "@/lib/procurement/sync";
+import { rereadOldNotices, syncPage, syncSource } from "@/lib/procurement/sync";
 import { syncGrantSource, seedGrantSources } from "@/lib/grants/sync";
 
 function throwingConnector() {
@@ -227,54 +227,94 @@ describe("reading again after a parser change", () => {
         hasMore,
         nextCursor: hasMore ? "next" : null,
       }),
-      normalize: vi.fn().mockResolvedValue([
-        { sourceName: "find-tender", sourceNoticeId: "notice-1", title: "Tender" },
-      ]),
+      normalize: vi
+        .fn()
+        .mockResolvedValue([
+          {
+            sourceName: "find-tender",
+            sourceNoticeId: "notice-1",
+            title: "Tender",
+          },
+        ]),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any;
   }
   const daysAgo = (d: Date | string) =>
     Math.round((Date.now() - new Date(d).getTime()) / 86_400_000);
 
-  it("starts 90 days back and stores notices the old parser read", async () => {
+  it("reads new notices first and notes the last 90 days for later", async () => {
+    const place = new Date(Date.now() - 86_400_000).toISOString();
     state.sourceRow = {
       parser_version: "1",
-      last_cursor: "old-place",
-      last_successful_sync_at: new Date().toISOString(),
+      last_cursor: null,
+      last_successful_sync_at: place,
     };
-    state.receipts = [{ content_hash: hashPayload(raw), parser_version: "1" }];
-    const c = connector(true);
-    const res = await syncSource(c, { maxPages: 1 });
+    const c = connector(false);
+    await syncSource(c);
 
-    const [window] = c.fetchSince.mock.calls[0];
-    expect(window.cursor).toBeNull();
-    expect(daysAgo(window.from)).toBe(90);
-    expect(res.opportunitiesUpserted).toBe(1);
-    expect(state.upsertCalls.find((u) => u.table === "raw_notices")).toMatchObject({
-      rows: [{ parser_version: "2" }],
-      opts: { ignoreDuplicates: false },
-    });
+    expect(daysAgo(c.fetchSince.mock.calls[0][0].from)).toBe(1);
     const update = state.updateCalls[0].payload;
-    expect(update).toMatchObject({ parser_version: "2", last_cursor: "next" });
-    // Not finished, so a broken walk starts again from the same day.
-    expect(daysAgo(update.last_successful_sync_at)).toBe(90);
+    expect(update).toMatchObject({ parser_version: "2", reread_cursor: null });
+    expect(daysAgo(update.reread_from)).toBe(90);
+    expect(daysAgo(update.reread_to)).toBe(0);
+    expect(daysAgo(update.last_successful_sync_at)).toBe(0);
   });
 
-  it("carries on from its place once started, skipping what it has read", async () => {
-    state.sourceRow = {
-      parser_version: "2",
-      last_cursor: "next",
-      window_to: new Date().toISOString(),
-      last_successful_sync_at: new Date(Date.now() - 90 * 86_400_000).toISOString(),
-    };
-    state.receipts = [{ content_hash: hashPayload(raw), parser_version: "2" }];
-    const c = connector(false);
-    const res = await syncSource(c);
+  const rereading = (over: Record<string, unknown> = {}) => ({
+    parser_version: "2",
+    last_successful_sync_at: new Date().toISOString(),
+    reread_from: new Date(Date.now() - 90 * 86_400_000).toISOString(),
+    reread_to: new Date().toISOString(),
+    reread_cursor: "place",
+    ...over,
+  });
+  const budget = { maxPages: 1, timeBudgetMs: 60_000 };
 
-    expect(c.fetchSince.mock.calls[0][0].cursor).toBe("next");
-    expect(res.duplicatesSkipped).toBe(1);
-    expect(res.opportunitiesUpserted).toBe(0);
-    expect(daysAgo(state.updateCalls[0].payload.last_successful_sync_at)).toBe(0);
+  it("stores what the old parser read, and keeps its place", async () => {
+    state.sourceRow = rereading();
+    state.receipts = [{ content_hash: hashPayload(raw), parser_version: "1" }];
+    const c = connector(true);
+    const res = await rereadOldNotices(c, budget);
+
+    const [window] = c.fetchSince.mock.calls[0];
+    expect(window.cursor).toBe("place");
+    expect(daysAgo(window.from)).toBe(90);
+    expect(res?.opportunitiesUpserted).toBe(1);
+    // Only its own place moves, never the routine sync's.
+    expect(state.updateCalls.map((u) => u.payload)).toEqual([
+      { reread_cursor: "next" },
+    ]);
+  });
+
+  it("finishes at the end, and does nothing after that", async () => {
+    state.sourceRow = rereading();
+    await rereadOldNotices(connector(false), budget);
+    expect(state.updateCalls[0].payload).toEqual({
+      reread_cursor: null,
+      reread_from: null,
+      reread_to: null,
+    });
+
+    state.sourceRow = rereading({ reread_from: null, reread_to: null });
+    expect(await rereadOldNotices(connector(false), budget)).toBeNull();
+  });
+
+  it("starts the window again after an error, but not for ever", async () => {
+    state.sourceRow = rereading();
+    await rereadOldNotices(
+      { ...throwingConnector(), parserVersion: "2" },
+      budget,
+    );
+    expect(state.updateCalls[0].payload).toEqual({ reread_cursor: null });
+
+    state.sourceRow = rereading({
+      reread_to: new Date(Date.now() - 4 * 86_400_000).toISOString(),
+    });
+    await rereadOldNotices(
+      { ...throwingConnector(), parserVersion: "2" },
+      budget,
+    );
+    expect(state.updateCalls[1].payload).toMatchObject({ reread_from: null });
   });
 });
 
@@ -291,35 +331,49 @@ describe("compact catalog sync", () => {
         hasMore: false,
         nextCursor: null,
       }),
-      normalize: vi.fn().mockResolvedValue([{
-        sourceName: "find-tender",
-        sourceNoticeId: "notice-1",
-        title: "Tender",
-        rawJson: raw,
-        documents: [{ url: "https://example.com/tender.pdf" }],
-      }]),
+      normalize: vi.fn().mockResolvedValue([
+        {
+          sourceName: "find-tender",
+          sourceNoticeId: "notice-1",
+          title: "Tender",
+          rawJson: raw,
+          documents: [{ url: "https://example.com/tender.pdf" }],
+        },
+      ]),
     };
 
     const res = await syncPage(connector as Parameters<typeof syncPage>[0]);
     expect(res.errors).toEqual([]);
-    expect(state.upsertCalls.find((u) => u.table === "raw_notices")?.rows[0])
-      .toMatchObject({ content_hash: hashPayload(raw), raw_payload: {} });
-    expect(state.upsertCalls.find((u) => u.table === "opportunities")?.rows[0])
-      .toMatchObject({ raw_json: null, documents: [{ url: "https://example.com/tender.pdf" }] });
+    expect(
+      state.upsertCalls.find((u) => u.table === "raw_notices")?.rows[0],
+    ).toMatchObject({ content_hash: hashPayload(raw), raw_payload: {} });
+    expect(
+      state.upsertCalls.find((u) => u.table === "opportunities")?.rows[0],
+    ).toMatchObject({
+      raw_json: null,
+      documents: [{ url: "https://example.com/tender.pdf" }],
+    });
   });
 
   it("stores a grant hash receipt and normalized fields without duplicated source JSON", async () => {
     const raw = { id: "grant-1", title: "Grant", extra: "large payload" };
-    await syncGrantSource(grantConnector({
-      fetchSince: vi.fn().mockResolvedValue(pageResult([raw])),
-      normalize: vi.fn().mockResolvedValue([{
-        ...normalizedGrant("grant-1"), rawJson: raw,
-      }]),
-    }));
-    expect(state.upsertCalls.find((u) => u.table === "raw_grant_notices")?.rows[0])
-      .toMatchObject({ content_hash: hashPayload(raw), raw_payload: {} });
-    expect(state.upsertCalls.find((u) => u.table === "grants")?.rows[0])
-      .toMatchObject({ raw_json: null, title: "Grant grant-1" });
+    await syncGrantSource(
+      grantConnector({
+        fetchSince: vi.fn().mockResolvedValue(pageResult([raw])),
+        normalize: vi.fn().mockResolvedValue([
+          {
+            ...normalizedGrant("grant-1"),
+            rawJson: raw,
+          },
+        ]),
+      }),
+    );
+    expect(
+      state.upsertCalls.find((u) => u.table === "raw_grant_notices")?.rows[0],
+    ).toMatchObject({ content_hash: hashPayload(raw), raw_payload: {} });
+    expect(
+      state.upsertCalls.find((u) => u.table === "grants")?.rows[0],
+    ).toMatchObject({ raw_json: null, title: "Grant grant-1" });
   });
 });
 

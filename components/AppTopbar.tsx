@@ -22,6 +22,7 @@ export const CRUMB_MAP: Record<string, string> = {
   "/documents": "My documents",
   "/profile": "My business",
   "/supplier-lists": "Supplier lists",
+  "/local-buyers": "Who buys near you",
   "/more-portals": "Other sites",
   "/billing": "Your plan",
   "/email-alerts": "Job emails",

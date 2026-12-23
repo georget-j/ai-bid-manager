@@ -89,6 +89,7 @@ describe("isItemActive", () => {
     expect(activeOn("/")).toEqual(["Home"]);
     expect(activeOn("/opportunities/1/rfp")).toEqual(["Find work"]);
     expect(activeOn("/my-opportunities")).toEqual(["Find work"]);
+    expect(activeOn("/local-buyers")).toEqual(["Find work"]);
     expect(activeOn("/more-portals")).toEqual(["Find work"]);
     expect(activeOn("/responses")).toEqual(["My bids"]);
     expect(activeOn("/documents")).toEqual(["My business"]);

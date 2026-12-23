@@ -37,6 +37,17 @@ export type BidPipelineStatus =
 
 export type RecommendedAction = "bid" | "maybe" | "do-not-bid" | "needs-review";
 
+/** How a buyer found the firm it gave a contract to. */
+export type HowBought =
+  /** Anyone could bid. */
+  | "advertised"
+  /** The buyer asked firms it chose. */
+  | "invited"
+  /** From firms already on a framework or list. */
+  | "list"
+  /** Straight to one firm. */
+  | "direct";
+
 export interface NormalizedLot {
   id?: string | null;
   title?: string | null;
@@ -86,6 +97,10 @@ export interface NormalizedOpportunity {
   contractStartAt?: string | null;
   contractEndAt?: string | null;
 
+  /** Who won it. Only on awards. */
+  winners?: string[];
+  howBought?: HowBought | null;
+
   frameworkFlag?: boolean;
   lots?: NormalizedLot[];
   documents?: NormalizedDocument[];
@@ -119,6 +134,8 @@ export interface OpportunityRow {
   contract_end_at: string | null;
   framework_flag: boolean;
   lots: NormalizedLot[] | null;
+  winners?: string[] | null;
+  how_bought?: HowBought | null;
   /** The lots' names, kept by the database so lists can search them. */
   lot_titles?: string | null;
   documents: NormalizedDocument[] | null;
@@ -154,6 +171,10 @@ export interface SourceRow {
   last_error: string | null;
   /** The parser its stored notices were read with. */
   parser_version?: string;
+  /** Set while its last 90 days are being read again. */
+  reread_from?: string | null;
+  reread_to?: string | null;
+  reread_cursor?: string | null;
   created_at: string;
   updated_at: string;
 }

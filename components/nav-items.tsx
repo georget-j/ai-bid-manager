@@ -336,7 +336,7 @@ export const NAV_MAIN: NavItem[] = [
   {
     href: "/opportunities",
     label: "Find work",
-    also: ["/my-opportunities", "/more-portals"],
+    also: ["/my-opportunities", "/local-buyers", "/more-portals"],
     icon: ICONS.search,
   },
   {

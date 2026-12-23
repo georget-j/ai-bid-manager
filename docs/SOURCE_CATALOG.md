@@ -34,9 +34,22 @@ About three quarters of the tender notices are awards, not work to bid for.
    third in a row.
 
 Each connector has a `parserVersion`. Raise it when a change to how notices are read
-matters for tenders already stored: the next check then reads the last 90 days
-again. For Find a Tender that takes most of a day, and new tenders can arrive late
-while it runs.
+matters for tenders already stored: the last 90 days are then read again. For Find a
+Tender that takes several hours. New notices are always read first, and the old ones
+get whatever time is left in each run (`reread_from`, `reread_to` and `reread_cursor`
+on `sources`). It gives up after three days if a source keeps failing.
+
+Public Contracts Scotland and Sell2Wales number a notice by its place in the day's
+list, so `withSteadyIds` keeps only the notice's own reference. Without it, every
+notice is stored again whenever another is published.
+
+## Who buys near you
+
+`/local-buyers` groups the last year's roofing awards by buyer (`lib/buyers-near.ts`).
+`lib/procurement/normalizers/award.ts` reads the winner, price, dates and how the firm
+was found. Awards stored before December 2026 and older than 90 days lack the winner
+and how it was bought. The archive leaves out named contacts, so the page sends people
+to the buyer's notice for one.
 
 Every run is a row in `source_runs`. The sources page shows the current state.
 
