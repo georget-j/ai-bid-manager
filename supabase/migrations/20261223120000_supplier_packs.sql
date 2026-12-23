@@ -1,4 +1,4 @@
--- 090: A firm's supplier pack (additive, idempotent).
+-- A firm's supplier pack (additive, idempotent).
 --
 -- What a firm needs to join a supplier list, beyond its business profile: its
 -- branding, how it works (the statements its policies are built from), past jobs
