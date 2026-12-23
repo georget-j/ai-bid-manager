@@ -157,7 +157,7 @@ describe("the drafting prompt", () => {
     expect(prompt).toContain("Slate, 200 m2");
     expect(prompt).toContain(section.cover[0]);
     expect(prompt).toContain(`about ${section.words} words`);
-    expect(answerGuide(section, tender, 150)).not.toContain(
+    expect(answerGuide(section, tender, true)).not.toContain(
       String(section.words),
     );
     expect(buildUserPrompt("Q", [])).not.toContain("strong answers");

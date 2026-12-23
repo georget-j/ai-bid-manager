@@ -5,6 +5,7 @@ import { getRequestOrgId } from "@/lib/org";
 import { getOpportunity, markBidStarted } from "@/lib/procurement/data";
 import { getServiceSupabase } from "@/lib/supabase";
 import { extractRFPQuestions, MAX_DOCUMENT_CHARS } from "@/lib/rfp-extract";
+import { limitPassages } from "@/lib/answer-limits";
 import {
   questionKey,
   saveQuestions,
@@ -15,8 +16,8 @@ import {
   collectOpportunityDocUrls,
   getOpportunityTenderTexts,
   getOrFetchTenderDoc,
+  noticeText,
 } from "@/lib/tender-docs";
-import type { NormalizedLot } from "@/lib/procurement/types";
 
 interface Params {
   params: Promise<{ id: string }>;
@@ -24,6 +25,7 @@ interface Params {
 
 const MAX_DOCS = 12;
 const EXTRACT_CONCURRENCY = 4;
+const MAX_RULES_CHARS = 12_000;
 
 const DESCRIPTION_LABEL = "Opportunity description";
 
@@ -31,29 +33,6 @@ interface ExtractionSource {
   label: string;
   documentId: string | null;
   text: string;
-}
-
-function buildDescriptionText(opp: {
-  title?: string | null;
-  buyer_name?: string | null;
-  description?: string | null;
-  lots?: NormalizedLot[] | null;
-  cpv_codes?: string[] | null;
-}): string {
-  const lots = (opp.lots ?? []) as NormalizedLot[];
-  const lotText = lots
-    .map((l, i) => `Lot ${i + 1}: ${l.title ?? ""}\n${l.description ?? ""}`)
-    .join("\n\n");
-
-  return [
-    opp.title ? `Title: ${opp.title}` : null,
-    opp.buyer_name ? `Buyer: ${opp.buyer_name}` : null,
-    opp.description ? `\nDescription:\n${opp.description}` : null,
-    lotText ? `\nLot details:\n${lotText}` : null,
-    opp.cpv_codes?.length ? `\nCPV codes: ${opp.cpv_codes.join(", ")}` : null,
-  ]
-    .filter(Boolean)
-    .join("\n");
 }
 
 /** Run an async mapper over items with bounded concurrency. */
@@ -106,7 +85,7 @@ export async function POST(_request: NextRequest, { params }: Params) {
 
   // 2. Assemble sources: opportunity description + every linked document's text.
   const sources: ExtractionSource[] = [];
-  const descriptionText = buildDescriptionText(opp);
+  const descriptionText = noticeText(opp);
   if (descriptionText.trim()) {
     sources.push({
       label: DESCRIPTION_LABEL,
@@ -134,7 +113,17 @@ export async function POST(_request: NextRequest, { params }: Params) {
   // 3. Extract per source (bounded concurrency), stamping provenance.
   const perSource = await runPool(sources, EXTRACT_CONCURRENCY, async (src) => {
     try {
-      return { src, questions: await extractRFPQuestions(src.text) };
+      // The scoring table is often in one file and the questions in another.
+      const rules = sources
+        .filter((other) => other !== src)
+        .map((other) => limitPassages(other.text))
+        .filter(Boolean)
+        .join("\n…\n")
+        .slice(0, MAX_RULES_CHARS);
+      return {
+        src,
+        questions: await extractRFPQuestions(src.text, { rules }),
+      };
     } catch (err) {
       console.error(`Question extraction failed for "${src.label}":`, err);
       return { src, questions: null };

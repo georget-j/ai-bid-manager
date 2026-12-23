@@ -26,3 +26,21 @@ export function formatDaysLeft(days: number): string {
   if (days === 1) return "1 day left";
   return `${days} days left`;
 }
+
+/**
+ * Sorts what can still be sent first, soonest at the top. Then what has no
+ * deadline, then what has passed, latest first.
+ */
+export function byDeadline(
+  a: string | null | undefined,
+  b: string | null | undefined,
+  now: number = Date.now(),
+): number {
+  const at = (iso: string | null | undefined) =>
+    iso ? new Date(iso).getTime() : null;
+  const group = (t: number | null) => (t === null ? 1 : t < now ? 2 : 0);
+  const [ta, tb] = [at(a), at(b)];
+  if (group(ta) !== group(tb)) return group(ta) - group(tb);
+  if (ta === null || tb === null) return 0;
+  return group(ta) === 2 ? tb - ta : ta - tb;
+}

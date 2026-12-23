@@ -21,7 +21,7 @@ If you're deploying this for a public demo (anyone on the internet can hit it):
    psql "$SUPABASE_DB_URL" -c "select check_rate_limit('test', 'ask', 3600, 20);"
    ```
    If it errors, push `supabase/migrations/007_rate_limits.sql` via `supabase db push` or paste it into the Supabase SQL editor.
-3. Uploads are open to visitors but `purgeStaleUploads()` runs on every upload and deletes `source_type='upload'` documents older than 24h, so the shared KB doesn't drift. Sample docs (`source_type='sample'`) are kept forever.
+3. Uploads stay until the firm deletes them. Sample docs (`source_type='sample'`) are kept forever.
 
 ---
 

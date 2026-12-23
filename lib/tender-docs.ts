@@ -8,10 +8,14 @@
 
 import { createHash } from "crypto";
 import { extractText } from "@/lib/extractors";
+import { isFirstSheetOnly } from "@/lib/extractors/xlsx";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { safeFetch } from "@/lib/safe-fetch";
 import { collectTenderDocuments } from "@/lib/procurement/documents";
-import type { NormalizedDocument } from "@/lib/procurement/types";
+import type {
+  NormalizedDocument,
+  NormalizedLot,
+} from "@/lib/procurement/types";
 
 const MAX_DOC_SIZE = 10 * 1024 * 1024;
 const BUCKET = "tender-docs";
@@ -216,7 +220,10 @@ export async function getOrFetchTenderDoc(
     .limit(1)
     .maybeSingle();
 
-  if (byUrl?.extracted_text) {
+  if (
+    byUrl?.extracted_text &&
+    !isFirstSheetOnly(byUrl.storage_path, byUrl.extracted_text)
+  ) {
     await ensureLink(supabase, opportunityId, byUrl.id, title ?? null, url);
     return {
       tenderDocumentId: byUrl.id,
@@ -237,7 +244,10 @@ export async function getOrFetchTenderDoc(
     .limit(1)
     .maybeSingle();
 
-  if (byContent?.extracted_text) {
+  if (
+    byContent?.extracted_text &&
+    !isFirstSheetOnly(fileName, byContent.extracted_text)
+  ) {
     await ensureLink(supabase, opportunityId, byContent.id, title ?? null, url);
     return {
       tenderDocumentId: byContent.id,
@@ -334,7 +344,10 @@ export async function uploadTenderDoc(
     .limit(1)
     .maybeSingle();
 
-  if (byContent?.extracted_text) {
+  if (
+    byContent?.extracted_text &&
+    !isFirstSheetOnly(fileName, byContent.extracted_text)
+  ) {
     await ensureUploadLink(
       supabase,
       orgId,
@@ -476,6 +489,29 @@ export async function getOpportunityTenderTexts(
     }
   }
   return [...out.values()];
+}
+
+/** The notice itself, as text: title, buyer, description and lots. */
+export function noticeText(opp: {
+  title?: string | null;
+  buyer_name?: string | null;
+  description?: string | null;
+  lots?: NormalizedLot[] | null;
+  cpv_codes?: string[] | null;
+}): string {
+  const lotText = (opp.lots ?? [])
+    .map((l, i) => `Lot ${i + 1}: ${l.title ?? ""}\n${l.description ?? ""}`)
+    .join("\n\n");
+
+  return [
+    opp.title ? `Title: ${opp.title}` : null,
+    opp.buyer_name ? `Buyer: ${opp.buyer_name}` : null,
+    opp.description ? `\nDescription:\n${opp.description}` : null,
+    lotText ? `\nLot details:\n${lotText}` : null,
+    opp.cpv_codes?.length ? `\nCPV codes: ${opp.cpv_codes.join(", ")}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 /** Map a TenderDocError to the JSON response shape used by the document routes. */

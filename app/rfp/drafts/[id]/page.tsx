@@ -125,6 +125,8 @@ export default async function DraftResumePage({ params }: PageProps) {
         initialSelected={draft.selected_question_ids}
         initialAnswers={draft.answers}
         initialStep={stepFor(draft)}
+        initialFormText={draft.source_text ?? ""}
+        initialUpdatedAt={draft.updated_at}
       />
     </div>
   );

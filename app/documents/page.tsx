@@ -45,72 +45,74 @@ export default function DocumentsPage() {
       </div>
       <PageTabs tabs={BUSINESS_TABS} />
 
-      {firstRun ? (
-        /* Teaching first-run state: what to upload, the dropzone, and sample data */
-        <div className="card card-pad" style={{ marginBottom: 36 }}>
-          <div className="eyebrow" style={{ marginBottom: 8 }}>
-            Start here
-          </div>
-          <h2 style={{ fontSize: 17, margin: "0 0 6px" }}>
-            Add the documents you already have
-          </h2>
-          <p
-            style={{
-              fontSize: 15,
-              color: "var(--ink-2)",
-              margin: "0 0 10px",
-            }}
-          >
-            Most firms start with:
-          </p>
-          <ul
-            style={{
-              listStyle: "none",
-              margin: "0 0 18px",
-              padding: 0,
-              display: "flex",
-              flexDirection: "column",
-              gap: 6,
-            }}
-          >
-            {STARTER_CHECKLIST.map((item) => (
-              <li
-                key={item}
-                style={{
-                  display: "flex",
-                  gap: 8,
-                  fontSize: 15,
-                  color: "var(--ink-2)",
-                  lineHeight: 1.45,
-                }}
-              >
-                <span
-                  aria-hidden
+      {/* One uploader for both states, so its progress messages survive when the
+          first document lands and the starter advice goes away. */}
+      <div className="card card-pad" style={{ marginBottom: 36 }}>
+        {firstRun ? (
+          <>
+            <div className="eyebrow" style={{ marginBottom: 8 }}>
+              Start here
+            </div>
+            <h2 style={{ fontSize: 17, margin: "0 0 6px" }}>
+              Add the documents you already have
+            </h2>
+            <p
+              style={{
+                fontSize: 15,
+                color: "var(--ink-2)",
+                margin: "0 0 10px",
+              }}
+            >
+              Most firms start with:
+            </p>
+            <ul
+              style={{
+                listStyle: "none",
+                margin: "0 0 18px",
+                padding: 0,
+                display: "flex",
+                flexDirection: "column",
+                gap: 6,
+              }}
+            >
+              {STARTER_CHECKLIST.map((item) => (
+                <li
+                  key={item}
                   style={{
-                    color: "var(--success)",
-                    fontWeight: 700,
-                    flexShrink: 0,
+                    display: "flex",
+                    gap: 8,
+                    fontSize: 15,
+                    color: "var(--ink-2)",
+                    lineHeight: 1.45,
                   }}
                 >
-                  ✓
-                </span>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-          <DocumentUpload onSuccess={handleNewDoc} />
-          <div style={{ marginTop: 18 }}>
-            <SampleDataLoader set="roofing" onSuccess={handleNewDoc} />
-          </div>
-        </div>
-      ) : (
-        <div className="card card-pad" style={{ marginBottom: 36 }}>
+                  <span
+                    aria-hidden
+                    style={{
+                      color: "var(--success)",
+                      fontWeight: 700,
+                      flexShrink: 0,
+                    }}
+                  >
+                    ✓
+                  </span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
           <div className="eyebrow" style={{ marginBottom: 10 }}>
             Add a document
           </div>
-          <DocumentUpload onSuccess={handleNewDoc} />
-        </div>
-      )}
+        )}
+        <DocumentUpload onSuccess={handleNewDoc} />
+        {firstRun && (
+          <div style={{ marginTop: 18 }}>
+            <SampleDataLoader set="roofing" onSuccess={handleNewDoc} />
+          </div>
+        )}
+      </div>
 
       <div className="section-title">Your documents</div>
       <DocumentList refreshKey={refreshKey} onCountChange={handleCountChange} />

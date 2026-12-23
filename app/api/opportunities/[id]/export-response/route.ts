@@ -62,7 +62,7 @@ export async function GET(request: NextRequest, { params }: Params) {
       supabase
         .from("opportunity_questions")
         .select(
-          "id, question_text, section_ref, source_document, question_class, sort_order, word_limit, ai_draft, answer_status, is_mandatory",
+          "id, question_text, section_ref, source_document, question_class, sort_order, word_limit, page_limit, char_limit, weighting, ai_draft, answer_status, is_mandatory",
         )
         .eq("opportunity_id", opportunityId)
         .eq("org_id", orgId)

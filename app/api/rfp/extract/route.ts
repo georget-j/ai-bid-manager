@@ -2,7 +2,7 @@ export const maxDuration = 60
 
 import { NextRequest, NextResponse } from 'next/server'
 import { extractText, ALLOWED_EXTENSIONS } from '@/lib/extractors'
-import { extractRFPQuestions } from '@/lib/rfp-extract'
+import { extractRFPQuestions, MAX_DOCUMENT_CHARS } from '@/lib/rfp-extract'
 import { checkRateLimit } from '@/lib/rate-limit'
 
 const MAX_FILE_SIZE = 4 * 1024 * 1024
@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json({ error: 'File too large (max 10 MB)' }, { status: 400 })
+      return NextResponse.json({ error: 'This file is over 4 MB. Try saving a smaller copy.' }, { status: 400 })
     }
 
     const buffer = Buffer.from(await file.arrayBuffer())
@@ -35,7 +35,13 @@ export async function POST(request: NextRequest) {
 
     const questions = await extractRFPQuestions(extraction.text)
 
-    return NextResponse.json({ questions, total: questions.length })
+    return NextResponse.json({
+      questions,
+      total: questions.length,
+      // Goes back with the questions when drafting, so answers use what the form
+      // says about the job.
+      text: extraction.text.replace(/\0/g, '').slice(0, MAX_DOCUMENT_CHARS),
+    })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error'
     console.error('[rfp/extract]', message)
