@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@/lib/product";
 import Link from "next/link";
 import { PriceCard } from "@/components/PriceCard";
 import { isBillingEnabled } from "@/lib/billing";
@@ -6,7 +7,7 @@ import { PRICE } from "@/lib/price";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Pricing | AI Bid Manager",
+  title: `Pricing | ${PRODUCT_NAME}`,
   description: `${PRICE} a month for each company. No cut of what you win.`,
 };
 
@@ -21,7 +22,7 @@ export default function PricingPage() {
           marginBottom: 16,
         }}
       >
-        One company, <em>one price.</em>
+        One company, one price.
       </h1>
       <p
         style={{

@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/Logo";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -49,15 +50,7 @@ export default function UpdatePasswordPage() {
     <div className="login-page">
       <div className="login-card">
         <div className="login-logo">
-          <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-            <rect width="32" height="32" rx="8" fill="#111827" />
-            <path
-              d="M8 10h16M8 16h10M8 22h13"
-              stroke="white"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
+          <Logo height={26} />
         </div>
         <h1 className="login-title">Set new password</h1>
         <p className="login-subtitle">Choose a new password for your account</p>
@@ -65,10 +58,16 @@ export default function UpdatePasswordPage() {
         {status === "done" ? (
           <div className="login-sent">
             <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
-              <circle cx="20" cy="20" r="19" stroke="#16a34a" strokeWidth="2" />
+              <circle
+                cx="20"
+                cy="20"
+                r="19"
+                stroke="var(--success)"
+                strokeWidth="2"
+              />
               <path
                 d="M12 20l6 6 10-12"
-                stroke="#16a34a"
+                stroke="var(--success)"
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"

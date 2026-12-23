@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { getEmailAlertByToken } from "@/lib/email-alerts/store";
+import { PRODUCT_NAME } from "@/lib/product";
 import { EmailAnswer } from "./EmailAnswer";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Roofing tender emails | AI Bid Manager",
+  title: `Roofing tender emails | ${PRODUCT_NAME}`,
   robots: { index: false },
   // The address holds a secret, so don't pass it to other sites.
   referrer: "no-referrer",

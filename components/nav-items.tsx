@@ -8,6 +8,8 @@ export type NavItem = {
   label: string;
   /** Highlight only on an exact path match (used for "/"). */
   exact?: boolean;
+  /** Pages reached from this one. They highlight it too. */
+  also?: string[];
   /** Only visible to platform operators (server gates still enforce). */
   operatorOnly?: boolean;
   /** Only visible to org owners/admins (server gates still enforce). */
@@ -67,22 +69,6 @@ const ICONS = {
       strokeLinejoin="round"
     >
       <path d="M8 2l1.8 3.6L14 6.5l-3 2.9.7 4.1L8 11.4l-3.7 2.1.7-4.1-3-2.9 4.2-.9z" />
-    </svg>
-  ),
-  pipeline: (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="1" y="3" width="3" height="10" rx="1" />
-      <rect x="6" y="5" width="3" height="8" rx="1" />
-      <rect x="11" y="7" width="3" height="6" rx="1" />
     </svg>
   ),
   building: (
@@ -341,22 +327,35 @@ export const NAV_HOME: NavItem = {
   icon: ICONS.home,
 };
 
-/** The main site: finding and answering roofing tenders. */
+/**
+ * The main site: finding and answering roofing tenders. Keep this short. A new
+ * page for roofers goes inside one of these, as a tab or a link, and in `also`.
+ */
 export const NAV_MAIN: NavItem[] = [
   NAV_HOME,
-  { href: "/opportunities", label: "Roofing tenders", icon: ICONS.search },
-  { href: "/my-opportunities", label: "Matched to you", icon: ICONS.star },
-  { href: "/pipeline", label: "My bids", icon: ICONS.pipeline },
-  { href: "/responses", label: "My responses", icon: ICONS.clipboard },
-  { href: "/documents", label: "My documents", icon: ICONS.file },
-  { href: "/profile", label: "My business", icon: ICONS.person },
-  { href: "/alerts", label: "Alerts", icon: ICONS.bell },
+  {
+    href: "/opportunities",
+    label: "Find work",
+    also: ["/my-opportunities", "/more-portals"],
+    icon: ICONS.search,
+  },
+  {
+    href: "/pipeline",
+    label: "My bids",
+    also: ["/responses"],
+    icon: ICONS.clipboard,
+  },
+  {
+    href: "/profile",
+    label: "My business",
+    also: ["/documents"],
+    icon: ICONS.person,
+  },
   {
     href: "/supplier-lists",
     label: "Supplier lists",
     icon: ICONS.checklist,
   },
-  { href: "/more-portals", label: "More portals", icon: ICONS.nodes },
 ];
 
 /** At the foot of the sidebar, out of the way of the work. */
@@ -391,6 +390,12 @@ export const NAV_EXTRA_GROUPS: NavGroup[] = [
         label: "Buyers",
         icon: ICONS.building,
         about: "Who is buying, and what they have bought before.",
+      },
+      {
+        href: "/alerts",
+        label: "Saved searches",
+        icon: ICONS.bell,
+        about: "Rules that watch for new tenders and grants in any trade.",
       },
     ],
   },
@@ -501,6 +506,14 @@ export const NAV_OPERATOR: NavItem[] = [
 export function isNavActive(path: string, href: string, exact = false) {
   if (exact) return path === href;
   return path === href || path.startsWith(href + "/");
+}
+
+/** Should this menu item be highlighted on this page? */
+export function isItemActive(path: string, item: NavItem): boolean {
+  return (
+    isNavActive(path, item.href, item.exact) ||
+    (item.also ?? []).some((href) => isNavActive(path, href))
+  );
 }
 
 /** Is this page part of "Everything else" rather than the roofing site? */

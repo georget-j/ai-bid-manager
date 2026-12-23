@@ -214,9 +214,9 @@ export default function AlertsPage() {
         className="page-head"
         style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}
       >
-        <h1>Alerts</h1>
+        <h1>Saved searches</h1>
         <p className="subtitle">
-          Saved searches that watch for new tenders like the ones you want.
+          Rules that watch for new tenders like the ones you want.
         </p>
       </div>
 

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { countQuestions } from "@/lib/opportunity-questions";
-import { getOpportunity } from "@/lib/procurement/data";
+import { getOpportunity, markBidStarted } from "@/lib/procurement/data";
 import { isRoofingTender, missingPresetQuestions } from "@/lib/response-preset";
 import { getServiceSupabase } from "@/lib/supabase-service";
 
@@ -52,6 +52,8 @@ export async function POST(_request: NextRequest, { params }: Params) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
   }
+
+  await markBidStarted(opportunityId, orgId);
 
   return NextResponse.json({
     added: missing.length,

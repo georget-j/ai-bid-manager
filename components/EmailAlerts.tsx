@@ -91,7 +91,7 @@ export function EmailAlerts() {
           gap: 12,
           padding: "12px 20px",
           textAlign: "left",
-          fontSize: 14,
+          fontSize: 15,
           fontWeight: 500,
           color: "var(--accent)",
         }}
@@ -102,7 +102,7 @@ export function EmailAlerts() {
       <div id="email-alerts" hidden={!open} style={{ padding: "0 20px 20px" }}>
         <p
           style={{
-            fontSize: 14,
+            fontSize: 15,
             color: "var(--ink-2)",
             margin: "0 0 16px",
             overflowWrap: "anywhere",
@@ -173,7 +173,7 @@ export function EmailAlerts() {
                         )
                       }
                       style={{
-                        fontSize: 13,
+                        fontSize: 15,
                         padding: "6px 12px",
                         borderRadius: 999,
                         border: `1px solid ${picked ? "var(--accent)" : "var(--border-strong)"}`,
@@ -187,7 +187,7 @@ export function EmailAlerts() {
                 })}
               </div>
             </fieldset>
-            <button type="submit" className="btn primary" disabled={saving}>
+            <button type="submit" className="btn accent" disabled={saving}>
               {saving ? "Saving…" : editing ? "Save" : "Turn on emails"}
             </button>
             {editing && (
@@ -232,7 +232,7 @@ export function EmailAlerts() {
             style={{
               margin: "12px 0 0",
               color: "var(--danger)",
-              fontSize: 13.5,
+              fontSize: 15,
             }}
           >
             {problem}

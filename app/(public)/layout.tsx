@@ -1,3 +1,5 @@
+import { Logo } from "@/components/Logo";
+import { CONTACT_EMAIL } from "@/lib/product";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -5,7 +7,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
   const links = [
     { href: "/how-it-works", label: "How it works" },
     { href: "/pricing", label: "Pricing" },
-    { href: "/contact", label: "Contact" },
+    ...(CONTACT_EMAIL ? [{ href: "/contact", label: "Contact" }] : []),
   ];
   return (
     <div
@@ -17,64 +19,18 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
       }}
     >
       {/* Public nav */}
-      <header
-        style={{
-          borderBottom: "1px solid var(--border)",
-          padding: "0 24px",
-          height: 56,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          background: "var(--bg)",
-          position: "sticky",
-          top: 0,
-          zIndex: 40,
-        }}
-      >
+      <header className="public-head">
         <Link
           href="/"
           style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
+            color: "var(--ink)",
             textDecoration: "none",
           }}
         >
-          <span
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: "var(--r-sm)",
-              background: "var(--accent)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "#fff",
-              fontWeight: 700,
-              fontSize: 13,
-              flexShrink: 0,
-            }}
-          >
-            B
-          </span>
-          <span
-            style={{
-              fontFamily: "var(--font-serif)",
-              fontSize: 15,
-              color: "var(--ink)",
-            }}
-          >
-            AI Bid Manager
-          </span>
+          <Logo />
         </Link>
 
-        <nav
-          style={{
-            display: "flex",
-            gap: 24,
-            alignItems: "center",
-          }}
-        >
+        <nav>
           {links.map(({ href, label }) => (
             <Link
               key={href}

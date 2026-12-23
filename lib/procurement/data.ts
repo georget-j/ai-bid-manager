@@ -36,6 +36,8 @@ export interface ListOpportunitiesOptions {
   sector?: string;
   /** Match any of these CPV prefixes (digits only), or terms in the title or a lot's name. */
   anyOf?: { cpvPrefixes: string[]; titleTerms: string[] };
+  /** Only frameworks whose description has this word. Slow without a status. */
+  frameworkAbout?: string;
   valueMin?: number;
   valueMax?: number;
   /** Only notices published at or after this time. */
@@ -95,6 +97,11 @@ export async function listOpportunities(
         ]),
       ];
       if (filters.length > 0) query = query.or(filters.join(","));
+    }
+    if (opts.frameworkAbout) {
+      query = query
+        .eq("framework_flag", true)
+        .filter("description", "imatch", `\\m${opts.frameworkAbout}\\M`);
     }
     if (valueMin != null) query = query.gte("value_amount", valueMin);
     if (valueMax != null) query = query.lte("value_amount", valueMax);
@@ -272,6 +279,34 @@ export async function addToPipeline(
 
   if (error) throw new Error(`Failed to add to pipeline: ${error.message}`);
   return data as BidPipelineRow;
+}
+
+/**
+ * Starting a response puts the tender on My bids as "Writing". It never moves a
+ * bid backwards, so one that was sent, won or dropped stays as it is.
+ */
+export async function markBidStarted(
+  opportunityId: string,
+  orgId: string,
+): Promise<void> {
+  const supabase = getServiceSupabase();
+  const { error: addError } = await supabase.from("bid_pipeline").upsert(
+    {
+      opportunity_id: opportunityId,
+      org_id: orgId,
+      status: "in-progress",
+    },
+    { onConflict: "opportunity_id,org_id", ignoreDuplicates: true },
+  );
+  const { error: moveError } = await supabase
+    .from("bid_pipeline")
+    .update({ status: "in-progress", updated_at: new Date().toISOString() })
+    .eq("opportunity_id", opportunityId)
+    .eq("org_id", orgId)
+    .in("status", ["new-match", "reviewing", "bid"]);
+  // The questions are already saved, so a failure here mustn't fail the request.
+  const error = addError ?? moveError;
+  if (error) console.error("[bids] could not mark as started:", error.message);
 }
 
 // ── Organisation profiles ─────────────────────────────────────────────────────

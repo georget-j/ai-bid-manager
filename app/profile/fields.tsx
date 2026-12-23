@@ -8,14 +8,14 @@ import type { SectionTick } from "./form-state";
 
 export const labelStyle: React.CSSProperties = {
   display: "block",
-  fontSize: 13,
+  fontSize: 15,
   fontWeight: 500,
   marginBottom: 4,
   color: "var(--ink)",
 };
 
 export const hintStyle: React.CSSProperties = {
-  fontSize: 12,
+  fontSize: 14,
   color: "var(--muted)",
   marginBottom: 6,
 };
@@ -33,9 +33,13 @@ export function Field({
 }) {
   return (
     <div style={style}>
-      <label style={labelStyle}>{label}</label>
-      {hint != null && <p style={hintStyle}>{hint}</p>}
-      {children}
+      <label>
+        <span style={labelStyle}>{label}</span>
+        {hint != null && (
+          <span style={{ ...hintStyle, display: "block" }}>{hint}</span>
+        )}
+        {children}
+      </label>
     </div>
   );
 }
@@ -130,15 +134,15 @@ export function TagInput({
 
   return (
     <div style={{ marginBottom: 20 }}>
-      <label style={labelStyle}>{label}</label>
-      {hint != null && <p style={hintStyle}>{hint}</p>}
-      <input
-        className="input"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder ?? "Comma-separated values"}
-        style={{ width: "100%" }}
-      />
+      <Field label={label} hint={hint}>
+        <input
+          className="input"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder ?? "Comma-separated values"}
+          style={{ width: "100%" }}
+        />
+      </Field>
       {tags.length > 0 && (
         <div
           style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}
@@ -147,7 +151,7 @@ export function TagInput({
             <span
               key={tag}
               style={{
-                fontSize: 12,
+                fontSize: 14,
                 padding: "2px 10px",
                 borderRadius: 999,
                 background: "var(--accent-tint)",
@@ -176,8 +180,8 @@ export function ChipToggleGroup({
   onToggle: (option: string) => void;
 }) {
   return (
-    <div>
-      <label style={{ ...labelStyle, marginBottom: 6 }}>{label}</label>
+    <div role="group" aria-label={label}>
+      <span style={{ ...labelStyle, marginBottom: 6 }}>{label}</span>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {options.map((option) => {
           const isSelected = selected.includes(option);
@@ -185,10 +189,12 @@ export function ChipToggleGroup({
             <button
               key={option}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => onToggle(option)}
               style={{
-                fontSize: 12,
-                padding: "4px 12px",
+                fontSize: 14,
+                minHeight: 38,
+                padding: "4px 14px",
                 borderRadius: 999,
                 border: `1px solid ${isSelected ? "var(--accent)" : "var(--border)"}`,
                 background: isSelected ? "var(--accent-tint)" : "transparent",
@@ -210,7 +216,7 @@ export function SectionTickChip({ tick }: { tick?: SectionTick }) {
   if (!tick || tick.total === 0) return null;
   if (tick.complete) {
     return (
-      <span style={{ fontSize: 12, color: "var(--success)", fontWeight: 500 }}>
+      <span style={{ fontSize: 14, color: "var(--success)", fontWeight: 500 }}>
         ✓ Complete
       </span>
     );
@@ -218,7 +224,7 @@ export function SectionTickChip({ tick }: { tick?: SectionTick }) {
   return (
     <span
       title={`Still to add: ${tick.missing.join(", ")}`}
-      style={{ fontSize: 12, color: "var(--muted)" }}
+      style={{ fontSize: 14, color: "var(--muted)" }}
     >
       {tick.filled} of {tick.total} filled
     </span>
@@ -260,7 +266,7 @@ export function SectionCard({
         <SectionTickChip tick={tick} />
       </div>
       {hint != null && (
-        <p style={{ fontSize: 12, color: "var(--muted)", marginBottom: 16 }}>
+        <p style={{ fontSize: 14, color: "var(--muted)", marginBottom: 16 }}>
           {hint}
         </p>
       )}

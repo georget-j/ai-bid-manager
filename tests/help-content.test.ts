@@ -31,11 +31,10 @@ describe("help drawer content", () => {
     }
   });
 
-  it("get-started covers the four setup steps in order, each linking into the app", () => {
+  it("get-started covers the setup steps in order, each linking into the app", () => {
     expect(GET_STARTED_STEPS.map((s) => s.actions[0].href)).toEqual([
       "/profile",
       "/documents",
-      "/my-opportunities",
       "/opportunities",
     ]);
     for (const step of GET_STARTED_STEPS) {
@@ -43,14 +42,12 @@ describe("help drawer content", () => {
     }
   });
 
-  it("tenders tab walks find → fit → answer → review → export", () => {
-    expect(TENDER_STEPS).toHaveLength(5);
+  it("tenders tab walks find → fit → answer → send", () => {
     expect(TENDER_STEPS.map((s) => s.actions[0].href)).toEqual([
       "/opportunities",
-      "/my-opportunities",
-      "/documents",
-      "/review",
-      "/responses",
+      "/opportunities",
+      "/pipeline",
+      "/pipeline",
     ]);
   });
 
@@ -127,7 +124,7 @@ describe("/help page", () => {
       "/opportunities",
       "/grants",
       "/my-applications",
-      "/review",
+      "/pipeline",
     ]) {
       // Links appear either as JSX (href="/x") or in content arrays (href: "/x").
       expect(HELP_PAGE_SOURCE).toMatch(new RegExp(`href[=:]\\s*"${href}"`));

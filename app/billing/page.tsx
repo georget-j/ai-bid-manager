@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@/lib/product";
 import Link from "next/link";
 import { PriceCard } from "@/components/PriceCard";
 import { getPlan, isBillingEnabled, type Plan } from "@/lib/billing";
@@ -8,15 +9,15 @@ import { PlanButton } from "./PlanButton";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Your plan | AI Bid Manager" };
+export const metadata = { title: `Your plan | ${PRODUCT_NAME}` };
 
 const body = {
-  fontSize: 14.5,
+  fontSize: 16,
   lineHeight: 1.6,
   color: "var(--ink-2)",
   margin: "0 0 16px",
 };
-const small = { ...body, fontSize: 13, margin: "14px 0 0" };
+const small = { ...body, fontSize: 15, margin: "14px 0 0" };
 
 function planLines(plan: Plan): { title: string; text: string } {
   const date = plan.date
@@ -156,9 +157,7 @@ export default async function BillingPage({
         className="page-head"
         style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}
       >
-        <h1>
-          Your <em>plan</em>
-        </h1>
+        <h1>Your plan</h1>
         <p className="subtitle">
           {query.paid && plan?.state === "active"
             ? "Thank you. You're all set."

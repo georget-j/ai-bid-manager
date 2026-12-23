@@ -2,11 +2,12 @@
  * Pure-logic unit tests for the home-page "Get set up" checklist:
  * - buildSetupFlow — step statuses derived from profile/evidence/match/draft
  *   facts, nextStep selection, ordering, hrefs, and the all-done auto-hide gate.
- * - profileCompletenessPct — server-side mirror of the /profile meter.
+ * - profileCompletenessPct — the full breakdown the grant pages use.
  */
 import { describe, it, expect } from "vitest";
 import {
   buildSetupFlow,
+  missingBasics,
   profileCompletenessPct,
   EVIDENCE_DOC_TARGET,
   type SetupFlowInput,
@@ -16,7 +17,7 @@ import {
 function input(overrides: Partial<SetupFlowInput> = {}): SetupFlowInput {
   return {
     profileExists: false,
-    profileCompletenessPct: 0,
+    missingBasics: [],
     kbDocCount: 0,
     matchCount: 0,
     hasAnyDraft: false,
@@ -30,7 +31,6 @@ describe("buildSetupFlow", () => {
     expect(flow.steps.map((s) => s.key)).toEqual([
       "profile",
       "evidence",
-      "matches",
       "respond",
     ]);
     expect(flow.steps.every((s) => s.status === "todo")).toBe(true);
@@ -41,32 +41,31 @@ describe("buildSetupFlow", () => {
     expect(flow.nextStep?.href).toBe("/profile");
   });
 
-  it("steps are numbered 1–4 in order", () => {
+  it("steps are numbered in order", () => {
     const flow = buildSetupFlow(input());
-    expect(flow.steps.map((s) => s.number)).toEqual([1, 2, 3, 4]);
+    expect(flow.steps.map((s) => s.number)).toEqual([1, 2, 3]);
   });
 
   it("saved profile completes step 1 and moves next to evidence", () => {
     const flow = buildSetupFlow(
-      input({ profileExists: true, profileCompletenessPct: 40 }),
+      input({ profileExists: true, missingBasics: [] }),
     );
     expect(flow.steps[0].status).toBe("done");
     expect(flow.nextStep?.key).toBe("evidence");
     expect(flow.nextStep?.href).toBe("/documents");
   });
 
-  it("a sparse profile is still done but nudges towards completeness", () => {
+  it("a saved profile is done, and names any basics still empty", () => {
     const sparse = buildSetupFlow(
-      input({ profileExists: true, profileCompletenessPct: 30 }),
+      input({ profileExists: true, missingBasics: ["Areas you work in"] }),
     );
     expect(sparse.steps[0].status).toBe("done");
-    expect(sparse.steps[0].detail).toContain("30% complete");
-    expect(sparse.steps[0].detail).toContain("better matches");
-
-    const full = buildSetupFlow(
-      input({ profileExists: true, profileCompletenessPct: 90 }),
+    expect(sparse.steps[0].detail).toBe(
+      "Added. Still useful: areas you work in",
     );
-    expect(full.steps[0].detail).toBe("90% complete");
+
+    const full = buildSetupFlow(input({ profileExists: true }));
+    expect(full.steps[0].detail).toBe("Added");
   });
 
   it(`evidence completes at ${EVIDENCE_DOC_TARGET} documents, not 1`, () => {
@@ -79,31 +78,17 @@ describe("buildSetupFlow", () => {
     expect(two.steps[1].detail).toBe("2 documents added");
   });
 
-  it("matches step completes once a tender matches", () => {
-    const many = buildSetupFlow(input({ profileExists: true, matchCount: 3 }));
-    expect(many.steps[2].status).toBe("done");
-    expect(many.steps[2].detail).toBe("3 tenders look like a fit");
-    expect(many.steps[2].href).toBe("/my-opportunities");
+  it("respond step points at matches once there are some", () => {
+    const none = buildSetupFlow(input()).steps[2];
+    expect(none.href).toBe("/opportunities");
+    expect(none.status).toBe("todo");
 
-    const one = buildSetupFlow(input({ profileExists: true, matchCount: 1 }));
-    expect(one.steps[2].detail).toBe("1 tender looks like a fit");
-  });
+    const one = buildSetupFlow(input({ matchCount: 1 })).steps[2];
+    expect(one.href).toBe("/my-opportunities");
+    expect(one.detail).toBe("1 open tender looks like a fit");
 
-  it("matches step explains itself differently with and without a profile", () => {
-    const without = buildSetupFlow(input());
-    expect(without.steps[2].detail).toContain("Add your business first");
-
-    const withProfile = buildSetupFlow(input({ profileExists: true }));
-    expect(withProfile.steps[2].detail).toContain("No matches yet");
-  });
-
-  it("respond step completes on a draft", () => {
-    const matched = buildSetupFlow(input({ matchCount: 2 }));
-    expect(matched.steps[3].href).toBe("/my-opportunities");
-    expect(matched.steps[3].status).toBe("todo");
-
-    const drafted = buildSetupFlow(input({ hasAnyDraft: true }));
-    expect(drafted.steps[3].status).toBe("done");
+    const drafted = buildSetupFlow(input({ hasAnyDraft: true })).steps[2];
+    expect(drafted.status).toBe("done");
   });
 
   it("nextStep skips done steps (derived steps can complete out of order)", () => {
@@ -117,14 +102,14 @@ describe("buildSetupFlow", () => {
     const flow = buildSetupFlow(
       input({
         profileExists: true,
-        profileCompletenessPct: 100,
+        missingBasics: [],
         kbDocCount: 3,
         matchCount: 3,
         hasAnyDraft: true,
       }),
     );
     expect(flow.allDone).toBe(true);
-    expect(flow.doneCount).toBe(4);
+    expect(flow.doneCount).toBe(3);
     expect(flow.progress).toBe(100);
     expect(flow.nextStep).toBeNull();
   });
@@ -132,7 +117,7 @@ describe("buildSetupFlow", () => {
   it("progress is the share of done steps", () => {
     const flow = buildSetupFlow(input({ profileExists: true, kbDocCount: 2 }));
     expect(flow.doneCount).toBe(2);
-    expect(flow.progress).toBe(50);
+    expect(flow.progress).toBe(67);
   });
 
   it("never leaks jargon into user-facing strings", () => {
@@ -141,7 +126,7 @@ describe("buildSetupFlow", () => {
       buildSetupFlow(
         input({
           profileExists: true,
-          profileCompletenessPct: 50,
+          missingBasics: [],
           kbDocCount: 1,
           matchCount: 2,
           hasAnyDraft: true,
@@ -154,6 +139,18 @@ describe("buildSetupFlow", () => {
         expect(text).not.toMatch(/rfp|chunk|extract|embed|knowledge base/);
       }
     }
+  });
+});
+
+describe("missingBasics", () => {
+  it("asks only for the top half of My business", () => {
+    expect(missingBasics(null)).toEqual([
+      "Company number",
+      "Areas you work in",
+      "Size of job",
+      "Public liability cover",
+      "Safety certificates",
+    ]);
   });
 });
 

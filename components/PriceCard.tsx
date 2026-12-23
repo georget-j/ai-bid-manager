@@ -25,6 +25,7 @@ export function PriceCard({ children }: { children: ReactNode }) {
         <span
           style={{
             fontFamily: "var(--font-serif)",
+            fontWeight: 680,
             fontSize: 44,
             lineHeight: 1,
             color: "var(--ink)",

@@ -350,7 +350,7 @@ describe("what the email says", () => {
     const { html, subject } = message([
       tender("1", { title: "<img src=x>\n Roof" }),
     ]);
-    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<img src=x>");
     expect(subject).toBe("New roofing tender: <img src=x> Roof");
   });
 

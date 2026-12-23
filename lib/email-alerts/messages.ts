@@ -3,6 +3,7 @@
 
 import { daysUntil } from "@/lib/dates";
 import { escapeHtml } from "@/lib/html";
+import { PRODUCT_NAME } from "@/lib/product";
 import { placeLabel } from "@/lib/procurement/places";
 import type { AlertTender } from "./new-tenders";
 
@@ -13,19 +14,27 @@ export interface Message {
 }
 
 const MAX_LISTED = 10;
-const SANS =
-  "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
-const SERIF = "Georgia,'Times New Roman',serif";
+// Our own typeface can't be relied on in an email.
+const FONT =
+  "Archivo,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
+// The tokens in app/globals.css, which emails can't read. See docs/BRAND.md.
+const LEAD = "#f2f5f7";
+const LINE = "#dbe2e8";
+const SLATE = "#1c2935";
+const MUTED = "#566573";
+const SKY = "#245a7e";
+const CLAY = "#c7431c";
 
 export function managePath(token: string): string {
   return `/email-alerts/${token}`;
 }
 
 function button(href: string, label: string): string {
-  return `<a href="${escapeHtml(href)}" style="display:inline-block;background:#1f4347;color:#ffffff;font-size:15px;font-weight:600;padding:13px 22px;border-radius:6px;text-decoration:none;">${label}</a>`;
+  return `<a href="${escapeHtml(href)}" style="display:inline-block;background:${CLAY};color:#ffffff;font-size:15px;font-weight:600;padding:13px 22px;border-radius:6px;text-decoration:none;">${label}</a>`;
 }
 
 function layout(o: {
+  appUrl: string;
   preview: string;
   heading: string;
   body: string;
@@ -34,16 +43,16 @@ function layout(o: {
   return `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escapeHtml(o.heading)}</title></head>
-<body style="margin:0;padding:0;background:#f5f1e8;">
+<body style="margin:0;padding:0;background:${LEAD};">
 <div style="display:none;max-height:0;overflow:hidden;">${escapeHtml(o.preview)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f1e8;"><tr><td align="center" style="padding:28px 12px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;font-family:${SANS};color:#1f1b16;">
-<tr><td style="padding:0 4px 16px;font-family:${SERIF};font-size:16px;color:#1f4347;">AI Bid Manager</td></tr>
-<tr><td style="background:#ffffff;border:1px solid #e5ddcc;border-radius:10px;padding:28px 24px;">
-<h1 style="margin:0 0 16px;font-family:${SERIF};font-weight:400;font-size:25px;line-height:1.25;">${escapeHtml(o.heading)}</h1>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${LEAD};"><tr><td align="center" style="padding:28px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;font-family:${FONT};color:${SLATE};">
+<tr><td style="padding:0 4px 16px;font-size:18px;font-weight:700;"><img src="${escapeHtml(o.appUrl)}/apple-icon.png" width="32" height="32" alt="" style="vertical-align:middle;border-radius:7px;margin-right:10px;"><span style="vertical-align:middle;">${PRODUCT_NAME}</span></td></tr>
+<tr><td style="background:#ffffff;border:1px solid ${LINE};border-radius:10px;padding:28px 24px;">
+<h1 style="margin:0 0 16px;font-weight:700;font-size:24px;line-height:1.25;">${escapeHtml(o.heading)}</h1>
 ${o.body}
 </td></tr>
-<tr><td style="padding:18px 4px 0;font-size:12.5px;line-height:1.6;color:#6e6458;">${o.footer}</td></tr>
+<tr><td style="padding:18px 4px 0;font-size:12.5px;line-height:1.6;color:${MUTED};">${o.footer}</td></tr>
 </table></td></tr></table>
 </body></html>`;
 }
@@ -53,12 +62,12 @@ export function confirmMessage(o: { appUrl: string; token: string }): Message {
   return {
     subject: "Turn on your roofing tender emails",
     html: layout({
+      appUrl: o.appUrl,
       preview: "One press and you're set.",
       heading: "Turn on your roofing tender emails",
       body: `<p style="margin:0 0 22px;font-size:15px;line-height:1.6;">Press the button and we'll email you when new roofing tenders come out. One email in the morning, and only on days when there's something new.</p>
 ${button(link, "Turn on emails")}`,
-      footer:
-        "Someone typed this address into AI Bid Manager. If it wasn't you, ignore this email and we won't send any more.",
+      footer: `Someone typed this address into ${PRODUCT_NAME}. If it wasn't you, ignore this email and we won't send any more.`,
     }),
     text: `Turn on your roofing tender emails
 
@@ -66,7 +75,7 @@ Open this link and press the button. We'll email you when new roofing tenders co
 
 ${link}
 
-Someone typed this address into AI Bid Manager. If it wasn't you, ignore this email and we won't send any more.`,
+Someone typed this address into ${PRODUCT_NAME}. If it wasn't you, ignore this email and we won't send any more.`,
   };
 }
 
@@ -127,10 +136,10 @@ export function newTendersMessage(o: {
   const rows = listed
     .map(
       (t) =>
-        `<div style="padding:16px 0;border-top:1px solid #e5ddcc;">
-<a href="${escapeHtml(t.link)}" style="font-size:16px;line-height:1.4;font-weight:600;color:#1f4347;text-decoration:underline;">${escapeHtml(t.title)}</a>
+        `<div style="padding:16px 0;border-top:1px solid ${LINE};">
+<a href="${escapeHtml(t.link)}" style="font-size:16px;line-height:1.4;font-weight:600;color:${SKY};text-decoration:underline;">${escapeHtml(t.title)}</a>
 ${t.buyer ? `<div style="margin-top:4px;font-size:14px;line-height:1.5;">${escapeHtml(t.buyer)}</div>` : ""}
-<div style="margin-top:2px;font-size:14px;line-height:1.5;color:#6e6458;">${t.facts.map(escapeHtml).join(" &middot; ")}</div>
+<div style="margin-top:2px;font-size:14px;line-height:1.5;color:${MUTED};">${t.facts.map(escapeHtml).join(" &middot; ")}</div>
 </div>`,
     )
     .join("\n");
@@ -141,14 +150,15 @@ ${t.buyer ? `<div style="margin-top:4px;font-size:14px;line-height:1.5;">${escap
         ? `New roofing tender: ${tidyTitle(o.tenders[0].title, 70)}`
         : `${count} ${what}`,
     html: layout({
+      appUrl: o.appUrl,
       preview: listed
         .map((t) => t.title)
         .join(", ")
         .slice(0, 140),
       heading: `${count} ${what}`,
       body: `${rows}
-<div style="border-top:1px solid #e5ddcc;padding-top:22px;">${button(all, more > 0 ? `See ${more} more` : "See all open roofing tenders")}</div>`,
-      footer: `${escapeHtml(why)}<br><a href="${escapeHtml(manage)}" style="color:#6e6458;">Stop these emails</a>`,
+<div style="border-top:1px solid ${LINE};padding-top:22px;">${button(all, more > 0 ? `See ${more} more` : "See all open roofing tenders")}</div>`,
+      footer: `${escapeHtml(why)}<br><a href="${escapeHtml(manage)}" style="color:${MUTED};">Stop these emails</a>`,
     }),
     text: `${count} ${what}
 

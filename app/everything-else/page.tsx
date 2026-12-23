@@ -1,10 +1,11 @@
+import { PRODUCT_NAME } from "@/lib/product";
 import Link from "next/link";
 import { SampleDataLoader } from "@/components/SampleDataLoader";
 import { EXTRA_PUBLIC_PAGES, NAV_EXTRA_GROUPS } from "@/components/nav-items";
 import { getRequestOrgRole } from "@/lib/org";
 import { getAuthUser } from "@/lib/supabase-server";
 
-export const metadata = { title: "Everything else | AI Bid Manager" };
+export const metadata = { title: `Everything else | ${PRODUCT_NAME}` };
 
 export default async function EverythingElsePage() {
   const [user, role] = await Promise.all([
@@ -48,7 +49,7 @@ export default async function EverythingElsePage() {
                 >
                   <div
                     style={{
-                      fontSize: 14,
+                      fontSize: 16,
                       fontWeight: 600,
                       color: "var(--ink)",
                     }}
@@ -57,7 +58,7 @@ export default async function EverythingElsePage() {
                   </div>
                   <div
                     style={{
-                      fontSize: 12.5,
+                      fontSize: 14,
                       color: "var(--muted)",
                       lineHeight: 1.5,
                       marginTop: 2,

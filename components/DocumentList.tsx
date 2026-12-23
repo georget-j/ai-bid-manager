@@ -61,8 +61,8 @@ export function sourceTypeLabel(sourceType: string): string {
 }
 
 const TAB_LABELS: Record<Collection, string> = {
-  main: "Shared — used for every answer",
-  procurement: "Tender documents",
+  main: "Your documents",
+  procurement: "Tender files",
 };
 
 function SectionViewer({

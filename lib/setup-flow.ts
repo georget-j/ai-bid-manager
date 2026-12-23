@@ -1,5 +1,5 @@
-// The "Get set up" checklist on the home page — the four things a new user does, in
-// order, before the app becomes useful: profile → evidence → matches → first response.
+// The "Get set up" checklist on the home page — the three things a new user does, in
+// order, before the app becomes useful: profile → evidence → first response.
 //
 // Modelled on lib/grants/application-flow.ts: a pure derivation from facts the page
 // already has. Nothing is stored — every visit recomputes the steps, so they stay
@@ -11,7 +11,7 @@ import {
   type OrganisationProfileRow,
 } from "@/lib/procurement/types";
 
-export type SetupStepKey = "profile" | "evidence" | "matches" | "respond";
+export type SetupStepKey = "profile" | "evidence" | "respond";
 export type SetupStepStatus = "done" | "todo";
 
 export interface SetupStep {
@@ -36,8 +36,8 @@ export interface SetupFlow {
 
 export interface SetupFlowInput {
   profileExists: boolean;
-  /** 0–100 — see profileCompletenessPct below. */
-  profileCompletenessPct: number;
+  /** See missingBasics below. */
+  missingBasics: string[];
   kbDocCount: number;
   matchCount: number;
   hasAnyDraft: boolean;
@@ -49,7 +49,7 @@ export const EVIDENCE_DOC_TARGET = 2;
 export function buildSetupFlow(input: SetupFlowInput): SetupFlow {
   const {
     profileExists,
-    profileCompletenessPct: pct,
+    missingBasics: missing,
     kbDocCount,
     matchCount,
     hasAnyDraft,
@@ -57,20 +57,19 @@ export function buildSetupFlow(input: SetupFlowInput): SetupFlow {
 
   const steps: SetupStep[] = [];
 
-  // 1 — profile. Saved at all = done; the detail nudges towards completeness
-  // because every empty field limits what we can match.
+  // 1 — profile. Saved at all = done; the detail names any basics still empty.
   steps.push({
     key: "profile",
     number: 1,
     label: "Tell us about your business",
-    help: "Where you work, the size of job you want, your insurance and accreditations.",
+    help: "Where you work, the jobs you want and your insurance.",
     href: "/profile",
     status: profileExists ? "done" : "todo",
     detail: !profileExists
       ? "Takes about 5 minutes"
-      : pct >= 80
-        ? `${pct}% complete`
-        : `${pct}% complete — more detail means better matches`,
+      : missing.length > 0
+        ? `Added. Still useful: ${missing.join(", ").toLowerCase()}`
+        : "Added",
   });
 
   // 2 — evidence. One document is a start but answers drawn from a single source
@@ -86,40 +85,23 @@ export function buildSetupFlow(input: SetupFlowInput): SetupFlow {
     detail: evidenceDone
       ? `${kbDocCount} document${kbDocCount === 1 ? "" : "s"} added`
       : kbDocCount === 1
-        ? "1 added — a couple more gives your answers more to draw on"
+        ? "1 added. One more gives your answers more to draw on"
         : "Nothing added yet",
   });
 
-  // 3 — matches. Derived, not clicked: it completes the moment matching finds
-  // anything.
-  const matchesDone = matchCount > 0;
-  steps.push({
-    key: "matches",
-    number: 3,
-    label: "See your matches",
-    help: "Open tenders that suit your business.",
-    href: "/my-opportunities",
-    status: matchesDone ? "done" : "todo",
-    detail: matchesDone
-      ? `${matchCount} tender${matchCount === 1 ? " looks" : "s look"} like a fit`
-      : profileExists
-        ? "No matches yet — they appear as new tenders arrive"
-        : "Add your business first and we'll find them",
-  });
-
-  // 4 — first response.
+  // 3 — first response.
   steps.push({
     key: "respond",
-    number: 4,
-    label: "Start your first response",
-    help: "Pick a match and we'll guide you through it question by question.",
-    href: "/my-opportunities",
+    number: 3,
+    label: "Answer your first tender",
+    help: "Pick a job and we'll draft the answers with you.",
+    href: matchCount > 0 ? "/my-opportunities" : "/opportunities",
     status: hasAnyDraft ? "done" : "todo",
     detail: hasAnyDraft
-      ? "First response started — keep going"
-      : matchesDone
-        ? "Choose one of your matches to begin"
-        : "Unlocks once you have matches",
+      ? "First response started"
+      : matchCount > 0
+        ? `${matchCount} open tender${matchCount === 1 ? " looks" : "s look"} like a fit`
+        : "",
   });
 
   const doneCount = steps.filter((s) => s.status === "done").length;
@@ -135,9 +117,8 @@ export function buildSetupFlow(input: SetupFlowInput): SetupFlow {
 
 // ── profile completeness ──────────────────────────────────────────────────────
 //
-// The single source of truth for "how complete is this profile". The /profile
-// page meter, the home checklist, and the AI-fill card all read from here, so
-// the numbers never disagree. Fields are grouped into plain-English sections;
+// The AI-fill card and the grant pages use the full breakdown. Roofers only see
+// missingBasics, because most of these fields are optional for them. Fields are grouped into plain-English sections;
 // the overall percentage is a weighted blend (matching fields count most —
 // they drive recommendations — business credentials count too because bids
 // fail compliance checks without them).
@@ -332,6 +313,31 @@ function sectionDefs(p: ProfileCompletenessFields): SectionDef[] {
       ],
     },
   ];
+}
+
+/** The few things worth asking every roofer for: the top half of /profile. */
+export function missingBasics(p: ProfileCompletenessFields | null): string[] {
+  const fields = p ?? EMPTY_PROFILE;
+  const insurance = normaliseInsurance(fields.insurance);
+  return [
+    { label: "Company number", filled: !!fields.company_number },
+    { label: "Areas you work in", filled: fields.regions.length > 0 },
+    {
+      label: "Size of job",
+      filled:
+        fields.min_contract_value != null || fields.max_contract_value != null,
+    },
+    {
+      label: "Public liability cover",
+      filled: insurance?.public_liability?.amount != null,
+    },
+    {
+      label: "Safety certificates",
+      filled: fields.accreditations.length > 0,
+    },
+  ]
+    .filter((f) => !f.filled)
+    .map((f) => f.label);
 }
 
 const EMPTY_PROFILE: ProfileCompletenessFields = {

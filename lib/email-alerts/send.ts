@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { PRODUCT_NAME } from "@/lib/product";
 import type { Message } from "./messages";
 
 interface Settings {
@@ -26,7 +27,7 @@ export async function sendEmail(
     {
       from: settings.from.includes("<")
         ? settings.from
-        : `AI Bid Manager <${settings.from}>`,
+        : `${PRODUCT_NAME} <${settings.from}>`,
       to,
       ...message,
       headers: {

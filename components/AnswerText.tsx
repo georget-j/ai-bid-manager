@@ -34,7 +34,7 @@ export function AnswerText({ text }: { text: string }) {
           <h4
             key={i}
             style={{
-              fontSize: 14,
+              fontSize: 16,
               fontWeight: 700,
               color: "var(--ink)",
               margin: i === 0 ? "0 0 4px" : "14px 0 4px",
@@ -84,7 +84,7 @@ export function AnswerText({ text }: { text: string }) {
                 width: "100%",
                 minWidth: 480,
                 borderCollapse: "collapse",
-                fontSize: 12.5,
+                fontSize: 14,
               }}
             >
               <thead>
