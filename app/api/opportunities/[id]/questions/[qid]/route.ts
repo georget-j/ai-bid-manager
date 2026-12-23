@@ -18,6 +18,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const body = (await request.json()) as {
     ai_draft?: string;
     answer_status?: string;
+    /** The answer's updated_at when this person opened it. */
+    expected_updated_at?: string;
   };
 
   if (body.ai_draft === undefined && body.answer_status === undefined) {
@@ -59,19 +61,39 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if (body.answer_status !== undefined)
     update.answer_status = body.answer_status;
 
-  const { data, error } = await supabase
+  let save = supabase
     .from("opportunity_questions")
     .update(update)
     .eq("id", qid)
     .eq("opportunity_id", opportunityId)
-    .eq("org_id", orgId)
-    .select()
-    .maybeSingle();
+    .eq("org_id", orgId);
+  // Checked in the same statement as the write, so two saves at once can't both
+  // pass.
+  if (body.expected_updated_at) {
+    save = save.eq("updated_at", body.expected_updated_at);
+  }
+  const { data, error } = await save.select().maybeSingle();
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
   if (!data) {
+    const { data: current } = await supabase
+      .from("opportunity_questions")
+      .select()
+      .eq("id", qid)
+      .eq("opportunity_id", opportunityId)
+      .eq("org_id", orgId)
+      .maybeSingle();
+    if (current && body.expected_updated_at) {
+      return NextResponse.json(
+        {
+          error: "Someone else changed this answer while you had it open.",
+          conflict: current,
+        },
+        { status: 409 },
+      );
+    }
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 

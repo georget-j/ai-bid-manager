@@ -5,8 +5,9 @@ import Link from "next/link";
 import { PlanPrompt } from "@/components/PlanPrompt";
 import { draftAnswers } from "@/lib/draft-answers-client";
 import { AnswerText } from "@/components/AnswerText";
-import { countWords } from "@/lib/answer-format";
+import { byImportance, lengthNote, limitText } from "@/lib/answer-limits";
 import { hasGaps } from "@/lib/opportunity-answers";
+import { ConflictNotice, saveAnswer } from "./save-answer";
 import { presetSectionFor } from "@/lib/response-preset";
 
 interface OppQuestion {
@@ -16,6 +17,10 @@ interface OppQuestion {
   source_document: string | null;
   question_class: string;
   word_limit: number | null;
+  page_limit?: number | null;
+  char_limit?: number | null;
+  weighting?: string | null;
+  updated_at: string;
   is_mandatory: boolean;
   priority: string | null;
   ai_draft: string | null;
@@ -37,16 +42,6 @@ const STATUS_TEXT: Record<string, { label: string; color: string }> = {
   "needs-review": { label: "Needs you", color: "var(--danger)" },
   unanswered: { label: "Not started", color: "var(--ink-2)" },
 };
-
-// Importance ordering: mandatory first, then AI priority high→low, stable within.
-const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
-
-function byImportance(a: OppQuestion, b: OppQuestion): number {
-  if (a.is_mandatory !== b.is_mandatory) return a.is_mandatory ? -1 : 1;
-  const pa = PRIORITY_RANK[a.priority ?? "medium"] ?? 1;
-  const pb = PRIORITY_RANK[b.priority ?? "medium"] ?? 1;
-  return pa - pb;
-}
 
 // ── Per-question card ─────────────────────────────────────────────────────────
 
@@ -75,6 +70,10 @@ function QuestionCard({
   const [answering, setAnswering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCitations, setShowCitations] = useState(false);
+  const [conflict, setConflict] = useState<{
+    theirs: OppQuestion;
+    change: { ai_draft?: string; answer_status: string };
+  } | null>(null);
 
   // Keep draft in sync if parent updates (render-time state adjust — the
   // documented "adjust state when props change" pattern; skipped while editing)
@@ -94,83 +93,64 @@ function QuestionCard({
     }
   }
 
-  async function saveDraft(approve = false) {
+  /** `over` is the version being replaced, when it isn't the one on screen. */
+  async function save(
+    change: { ai_draft?: string; answer_status: string },
+    over: OppQuestion = q,
+  ): Promise<boolean> {
     setSaving(true);
     setError(null);
-    try {
-      const res = await fetch(
-        `/api/opportunities/${opportunityId}/questions/${q.id}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            ai_draft: draft,
-            answer_status: approve ? "approved" : "drafted",
-          }),
-        },
-      );
-      if (res.ok) {
-        const data = (await res.json()) as { question: OppQuestion };
-        onUpdate(data.question);
-        setEditing(false);
-        if (approve) onApproval?.();
-      } else {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        setError(data.error ?? "We couldn't save that. Please try again.");
-      }
-    } finally {
-      setSaving(false);
+    const result = await saveAnswer(opportunityId, over, change);
+    setSaving(false);
+    if (result.ok) {
+      setConflict(null);
+      onUpdate(result.question);
+      return true;
     }
+    if (result.conflict) setConflict({ theirs: result.conflict, change });
+    else setError(result.error);
+    return false;
   }
 
-  async function approveDirect() {
-    setSaving(true);
-    try {
-      const res = await fetch(
-        `/api/opportunities/${opportunityId}/questions/${q.id}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ answer_status: "approved" }),
-        },
-      );
-      if (res.ok) {
-        const data = (await res.json()) as { question: OppQuestion };
-        onUpdate(data.question);
-        onApproval?.();
-      }
-    } finally {
-      setSaving(false);
-    }
+  async function saveDraft(done = false) {
+    const change = {
+      ai_draft: draft,
+      answer_status: done ? "approved" : "drafted",
+    };
+    if (!(await save(change))) return;
+    setEditing(false);
+    if (done) onApproval?.();
+  }
+
+  async function markDone() {
+    if (await save({ answer_status: "approved" })) onApproval?.();
   }
 
   async function unapprove() {
-    setSaving(true);
-    try {
-      const res = await fetch(
-        `/api/opportunities/${opportunityId}/questions/${q.id}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ answer_status: "drafted" }),
-        },
-      );
-      if (res.ok) {
-        const data = (await res.json()) as { question: OppQuestion };
-        onUpdate(data.question);
-        onReopened?.();
-      }
-    } finally {
-      setSaving(false);
-    }
+    if (await save({ answer_status: "drafted" })) onReopened?.();
+  }
+
+  async function keepMine() {
+    if (!conflict) return;
+    const { change, theirs } = conflict;
+    if (!(await save(change, theirs))) return;
+    setEditing(false);
+    if (change.answer_status === "approved") onApproval?.();
+  }
+
+  function keepTheirs() {
+    if (!conflict) return;
+    onUpdate(conflict.theirs);
+    setConflict(null);
+    setEditing(false);
   }
 
   const guide = roofing ? presetSectionFor(q.question_text) : null;
 
   const isStreaming = !!streamingText && q.answer_status === "unanswered";
   const displayText = isStreaming ? streamingText : q.ai_draft;
-  const wc = countWords(editing ? draft : (displayText ?? ""));
-  const overLimit = q.word_limit != null && wc > q.word_limit;
+  const length = lengthNote(editing ? draft : (displayText ?? ""), q);
+  const limit = limitText(q);
 
   const borderColor =
     q.answer_status === "approved"
@@ -236,10 +216,15 @@ function QuestionCard({
                 {q.section_ref}
               </span>
             )}
-            {q.word_limit && (
-              <span
-                style={{ fontSize: 13, color: "var(--muted)" }}
-              >{`${q.word_limit} words`}</span>
+            {q.weighting && (
+              <span style={{ fontSize: 13, fontWeight: 600 }}>
+                Worth {q.weighting}
+              </span>
+            )}
+            {limit && (
+              <span style={{ fontSize: 13, color: "var(--muted)" }}>
+                Up to {limit}
+              </span>
             )}
             {q.is_mandatory && (
               <span
@@ -383,13 +368,12 @@ function QuestionCard({
             <span
               style={{
                 fontSize: 14,
-                color: overLimit ? "var(--danger)" : "var(--muted)",
+                color: length.over ? "var(--danger)" : "var(--muted)",
                 marginLeft: "auto",
-                fontWeight: overLimit ? 600 : 400,
+                fontWeight: length.over ? 600 : 400,
               }}
             >
-              {wc}
-              {q.word_limit ? ` / ${q.word_limit}` : ""} words
+              {length.text}
             </span>
           </div>
         </div>
@@ -406,7 +390,7 @@ function QuestionCard({
         ) : (
           <button
             className="btn primary"
-            onClick={approveDirect}
+            onClick={markDone}
             disabled={saving}
             style={{ marginTop: 12 }}
           >
@@ -515,16 +499,31 @@ function QuestionCard({
             <span
               style={{
                 fontSize: 14,
-                color: overLimit ? "var(--danger)" : "var(--muted)",
+                color: length.over ? "var(--danger)" : "var(--muted)",
                 marginLeft: "auto",
-                fontWeight: overLimit ? 600 : 400,
+                fontWeight: length.over ? 600 : 400,
               }}
             >
-              {wc}
-              {q.word_limit ? ` / ${q.word_limit}` : ""} words
+              {length.text}
             </span>
           </div>
         </div>
+      )}
+
+      {error && !editing && (
+        <p role="alert" style={{ fontSize: 14, color: "var(--danger)" }}>
+          {error}
+        </p>
+      )}
+
+      {conflict && (
+        <ConflictNotice
+          theirs={conflict.theirs}
+          hasMine={conflict.change.ai_draft !== undefined}
+          saving={saving}
+          onKeepTheirs={keepTheirs}
+          onKeepMine={keepMine}
+        />
       )}
 
       {/* Citations */}
@@ -649,18 +648,12 @@ export function QuestionsSection({
     );
     await Promise.allSettled(
       toApprove.map(async (q) => {
-        const res = await fetch(
-          `/api/opportunities/${opportunityId}/questions/${q.id}`,
-          {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ answer_status: "approved" }),
-          },
-        );
-        if (res.ok) {
-          const data = (await res.json()) as { question: OppQuestion };
-          updateQ(data.question);
-        }
+        const result = await saveAnswer(opportunityId, q, {
+          answer_status: "approved",
+        });
+        if (result.ok) updateQ(result.question);
+        // Changed by someone else: show theirs, and leave it for a person.
+        else if (result.conflict) updateQ(result.conflict);
       }),
     );
     setApprovingAll(false);
@@ -809,7 +802,14 @@ export function QuestionsSection({
                   className="row-link"
                   onClick={() => show(q.id)}
                 >
-                  <span className="row-main clamp-2">{q.question_text}</span>
+                  <span className="row-main">
+                    <span className="clamp-2">{q.question_text}</span>
+                    {q.weighting && (
+                      <span className="row-meta" style={{ display: "block" }}>
+                        Worth {q.weighting}
+                      </span>
+                    )}
+                  </span>
                   <span className="row-side" style={{ color: status.color }}>
                     {status.label}
                   </span>

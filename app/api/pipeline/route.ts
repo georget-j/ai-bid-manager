@@ -55,6 +55,8 @@ export async function GET() {
       .from("opportunity_questions")
       .select("opportunity_id, answer_status")
       .eq("org_id", orgId)
+      // The buyer's instructions need no answer.
+      .neq("question_class", "guidance")
       .in("opportunity_id", oppIds),
     supabase
       .from("compliance_matrices")
@@ -69,7 +71,8 @@ export async function GET() {
     const oId = q.opportunity_id as string;
     const entry = questionMap.get(oId) ?? { total: 0, answered: 0 };
     entry.total++;
-    if (q.answer_status !== "unanswered") entry.answered++;
+    // "Done" as on the answer page: the firm has read it and said so.
+    if (q.answer_status === "approved") entry.answered++;
     questionMap.set(oId, entry);
   }
 

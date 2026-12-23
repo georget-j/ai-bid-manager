@@ -382,10 +382,10 @@ export function answerGuide(
     buyer_name?: string | null;
     description?: string | null;
   },
-  wordLimit?: number | null,
+  limited?: boolean,
 ): string {
-  const length = wordLimit
-    ? "Use most of the word limit."
+  const length = limited
+    ? "Use most of the length the buyer allows, and never go over it."
     : `Aim for about ${section.words} words.`;
   return `The tender, in the buyer's words. Use it for facts about the job. It says nothing about the business.
 """

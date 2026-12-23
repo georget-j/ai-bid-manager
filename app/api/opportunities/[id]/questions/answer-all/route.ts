@@ -4,7 +4,9 @@ import { getServiceSupabase } from "@/lib/supabase-service";
 import { retrieveChunks } from "@/lib/retrieval";
 import { generateRFPResponse } from "@/lib/generation";
 import { verifyCitations } from "@/lib/citations";
-import { withWordLimit } from "@/lib/prompts";
+import { limitText, withLimits } from "@/lib/answer-limits";
+import { tenderContextFor } from "@/lib/tender-context";
+import { getOpportunityTenderTexts, noticeText } from "@/lib/tender-docs";
 import { getOpportunity, getOrgProfile } from "@/lib/procurement/data";
 import { getSupplierPack } from "@/lib/supplier-pack/data";
 import { firmChunk } from "@/lib/supplier-pack/facts";
@@ -69,7 +71,9 @@ export async function POST(request: NextRequest, { params }: Params) {
 
   let query = supabase
     .from("opportunity_questions")
-    .select("id, question_text, question_class, word_limit")
+    .select(
+      "id, question_text, question_class, word_limit, page_limit, char_limit, updated_at",
+    )
     .eq("opportunity_id", id)
     .eq("org_id", orgId);
 
@@ -111,6 +115,15 @@ export async function POST(request: NextRequest, { params }: Params) {
   const opp = await getOpportunity(id);
   const roofingTender = opp && isRoofingTender(opp) ? opp : null;
 
+  const documents = await getOpportunityTenderTexts(id, orgId);
+  const aboutTheJob = await tenderContextFor(
+    [
+      ...(opp ? [{ title: "The notice", text: noticeText(opp) }] : []),
+      ...documents.map((d) => ({ title: d.title, text: d.extractedText })),
+    ],
+    questions.map((q) => q.question_text),
+  );
+
   const total = questions.length;
   let answered = 0;
 
@@ -137,31 +150,37 @@ export async function POST(request: NextRequest, { params }: Params) {
                   ? presetSectionFor(q.question_text)
                   : null;
               const rawResponse = await generateRFPResponse(
-                withWordLimit(q.question_text, q.word_limit),
+                withLimits(q.question_text, q),
                 chunks,
                 undefined,
-                section && roofingTender
-                  ? {
-                      answerGuide: answerGuide(
-                        section,
-                        roofingTender,
-                        q.word_limit,
-                      ),
-                    }
-                  : undefined,
+                {
+                  aboutTheJob: aboutTheJob(q.question_text),
+                  answerGuide:
+                    section && roofingTender
+                      ? answerGuide(
+                          section,
+                          // The description is in "About the job" already.
+                          { ...roofingTender, description: null },
+                          limitText(q) !== null,
+                        )
+                      : undefined,
+                },
               );
               const retrievedIds = new Set(chunks.map((c) => c.id));
               const { response } = verifyCitations(rawResponse, retrievedIds);
 
               const fields = answerFields(response, chunks);
 
+              // Someone may have changed the answer while this was written.
+              // Theirs stays.
               await supabase
                 .from("opportunity_questions")
                 .update({
                   ...fields,
                   updated_at: new Date().toISOString(),
                 })
-                .eq("id", q.id);
+                .eq("id", q.id)
+                .eq("updated_at", q.updated_at);
 
               answered++;
               controller.enqueue(
@@ -188,7 +207,8 @@ export async function POST(request: NextRequest, { params }: Params) {
                   confidence_reason: `AI generation failed: ${reason}. Click Regenerate to retry.`,
                   updated_at: new Date().toISOString(),
                 })
-                .eq("id", q.id);
+                .eq("id", q.id)
+                .eq("updated_at", q.updated_at);
 
               answered++;
               controller.enqueue(

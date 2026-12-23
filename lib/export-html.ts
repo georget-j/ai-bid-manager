@@ -1,5 +1,4 @@
 import type { RFPResponse } from "./schema";
-import type { BatchItem } from "./export-docx";
 
 const CSS = `
   body{font-family:system-ui,sans-serif;max-width:860px;margin:40px auto;padding:0 24px;color:#111827;line-height:1.6}
@@ -19,10 +18,6 @@ const CSS = `
   .missing{border-left:3px solid #fbbf24;padding:6px 12px;margin:.25rem 0;font-size:.875rem}
   .missing .owner{font-weight:700;color:#d97706;font-size:.75rem;margin-right:6px}
   .action-item{padding:2px 0;font-size:.875rem}
-  .divider{border:none;border-top:1px solid #e5e7eb;margin:2rem 0}
-  .question-block{margin-bottom:2.5rem}
-  .q-num{color:#6b7280;font-size:.875rem;font-weight:600}
-  .section-heading{font-size:1.5rem;font-weight:700;margin:2.5rem 0 1rem;padding-bottom:.5rem;border-bottom:2px solid #e5e7eb}
 `;
 
 function escHtml(s: string) {
@@ -96,33 +91,4 @@ export function generateHtml(
     <p class="subtitle">Generated ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</p>
     ${renderResponse(query, response, editedDraft)}
   </body></html>`;
-}
-
-export function generateBatchHtml(
-  rfpTitle: string,
-  items: BatchItem[],
-): string {
-  const sectionMap = new Map<string, BatchItem[]>();
-  for (const item of items) {
-    const arr = sectionMap.get(item.section) ?? [];
-    arr.push(item);
-    sectionMap.set(item.section, arr);
-  }
-
-  let body = `<h1>${escHtml(rfpTitle)}</h1>
-    <p class="subtitle">Generated ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</p>`;
-
-  for (const [sectionName, sectionItems] of sectionMap) {
-    body += `<div class="section-heading">${escHtml(sectionName)}</div>`;
-    let qNum = 1;
-    for (const item of sectionItems) {
-      body += `<div class="question-block"><span class="q-num">Q${qNum}.</span>`;
-      body += renderResponse(item.question, item.response, item.editedDraft);
-      body += `</div>`;
-      if (qNum < sectionItems.length) body += `<hr class="divider">`;
-      qNum++;
-    }
-  }
-
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${escHtml(rfpTitle)}</title><style>${CSS}</style></head><body>${body}</body></html>`;
 }

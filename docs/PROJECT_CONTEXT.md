@@ -85,6 +85,7 @@ Pushing to `main` deploys to production.
 | Grant sources and applications             | `lib/grants/`                                                |
 | Business profile                           | `app/profile/`, scored by `lib/setup-flow.ts`                |
 | Tender response (questions, answers, DOCX) | `app/opportunities/[id]/rfp/`, `lib/export-response-docx.ts` |
+| A buyer's own form, uploaded               | `app/responses/`, `app/api/rfp/`, `lib/responses/drafts.ts`  |
 | Supplier lists: checklist, policies, pack  | `app/supplier-lists/`, `lib/supplier-pack/`                  |
 | Look of every Word file, and branding      | `lib/docx-kit.ts`, `lib/brand.ts`                            |
 | Drafting answers from evidence             | `lib/retrieval.ts`, `lib/generation.ts`                      |
@@ -141,8 +142,18 @@ Pushing to `main` deploys to production.
   reuse or rename a statement's id. `docs/SUPPLIER_PACK.md` has the sources.
 - A firm's logo and colour go on its pack and its tender responses, but not on a
   bid it writes for a client.
-- "Approved only" is the Word file for the buyer. Notes, counts and labels go in
-  the working copy only.
+- "Download to send" is the Word file for the buyer. Notes, counts, sources and
+  labels go in the working copy only. A form the firm uploaded follows the same
+  rule, and can't be sent while an answer still has an `[ADD: …]`.
+- A buyer's limit is words, characters or pages (`lib/answer-limits.ts`), and the
+  weighting is kept as the buyer wrote it. Limits and scores often sit in another
+  file, so those passages are passed along when the questions are pulled out.
+- Drafts read the buyer's own documents (`lib/tender-context.ts`) for facts about
+  the job. They are never evidence about the firm and are never cited.
+- Saving an answer sends the `updated_at` it was opened with. If a colleague saved
+  first, the route returns 409 with their version and the person chooses.
+- Read every sheet of a workbook. Buyers put the questions on the second or third.
+- A firm's documents stay until it removes them. Never delete them on a timer.
 - `region` and `buyer_region` hold what the source gave, often a code such as
   `UKG13`. Compare and show them with `lib/procurement/places.ts`.
 - Compare CPV codes with `matchCpvCodes`, never `===`. They are a hierarchy.

@@ -36,6 +36,9 @@ const PatchSchema = z.object({
   selected_question_ids: z.array(z.number()).optional(),
   answers: z.record(z.string(), z.unknown()).optional(),
   latest_rfp_run_id: z.string().nullable().optional(),
+  source_text: z.string().nullable().optional(),
+  /** The draft's updated_at when this person last loaded or saved it. */
+  expected_updated_at: z.string().optional(),
   budget: z
     .object({
       costs: z.array(BudgetLineSchema),
@@ -87,10 +90,21 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   }
 
   try {
-    const draft = await patchResponseDraft(id, orgId, parsed.data);
-    if (!draft)
+    const { expected_updated_at, ...patch } = parsed.data;
+    const draft = await patchResponseDraft(
+      id,
+      orgId,
+      patch,
+      expected_updated_at,
+    );
+    if (!draft) {
+      if (expected_updated_at && (await getResponseDraft(id, orgId))) {
+        return NextResponse.json({ error: "conflict" }, { status: 409 });
+      }
       return NextResponse.json({ error: "Not found" }, { status: 404 });
-    return NextResponse.json({ draft });
+    }
+    // The form's text can be long, and the page already has it.
+    return NextResponse.json({ draft: { ...draft, source_text: undefined } });
   } catch (err) {
     console.error("[rfp/drafts] failed to update draft:", err);
     return NextResponse.json(
