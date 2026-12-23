@@ -1,5 +1,7 @@
 "use client";
 
+import { Logo } from "@/components/Logo";
+import { PRODUCT_NAME } from "@/lib/product";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
@@ -10,7 +12,7 @@ import {
   NAV_OPERATOR,
   NAV_PLAN,
   isExtraPath,
-  isNavActive,
+  isItemActive,
   type NavItem,
 } from "@/components/nav-items";
 
@@ -101,7 +103,7 @@ export function AppSidebar({
       <Link
         key={item.href}
         href={item.href}
-        className={`nav-item ${isNavActive(path, item.href, item.exact) ? "active" : ""}`}
+        className={`nav-item ${isItemActive(path, item) ? "active" : ""}`}
         onClick={() => setOpen(false)}
       >
         <span className="nav-icon">{item.icon}</span>
@@ -119,19 +121,11 @@ export function AppSidebar({
         onClick={() => setOpen(false)}
       />
       <aside className={`sidebar${open ? " sidebar-open" : ""}`}>
-        <div className="brand">
-          <div className="brand-mark">B</div>
-          <div className="brand-text">
-            AI Bid Manager
-            <small>Roofing tenders</small>
-          </div>
-        </div>
+        <Link href="/" className="brand" onClick={() => setOpen(false)}>
+          <Logo />
+        </Link>
 
         <nav className="nav-section">{NAV_MAIN.map(renderItem)}</nav>
-
-        <nav className="nav-section" style={{ marginTop: 8 }}>
-          {renderItem(NAV_EXTRA)}
-        </nav>
 
         {isExtraPath(path) &&
           path !== NAV_EXTRA.href &&
@@ -154,6 +148,7 @@ export function AppSidebar({
 
         <nav className="nav-section">
           {renderItem(NAV_PLAN)}
+          {renderItem(NAV_EXTRA)}
           <button
             className="nav-item"
             onClick={() => window.dispatchEvent(new Event("show-welcome"))}
@@ -182,7 +177,7 @@ export function AppSidebar({
                 whiteSpace: "nowrap",
               }}
             >
-              {isGuest ? "Guest workspace" : (userEmail ?? "AI Bid Manager")}
+              {isGuest ? "Guest workspace" : (userEmail ?? PRODUCT_NAME)}
             </div>
             <div className="role">
               {isGuest

@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/Logo";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -101,17 +102,10 @@ export function LoginForm({ next, isNew }: { next: string; isNew: boolean }) {
     <div className="login-page">
       <div className="login-card">
         <div className="login-logo">
-          <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-            <rect width="32" height="32" rx="8" fill="#111827" />
-            <path
-              d="M8 10h16M8 16h10M8 22h13"
-              stroke="white"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
+          <h1>
+            <Logo height={26} />
+          </h1>
         </div>
-        <h1 className="login-title">AI Bid Manager</h1>
         <p className="login-subtitle">
           Council roofing tenders, found and answered
         </p>
@@ -119,10 +113,16 @@ export function LoginForm({ next, isNew }: { next: string; isNew: boolean }) {
         {status === "sent" ? (
           <div className="login-sent">
             <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
-              <circle cx="20" cy="20" r="19" stroke="#16a34a" strokeWidth="2" />
+              <circle
+                cx="20"
+                cy="20"
+                r="19"
+                stroke="var(--success)"
+                strokeWidth="2"
+              />
               <path
                 d="M12 20l6 6 10-12"
-                stroke="#16a34a"
+                stroke="var(--success)"
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -158,6 +158,7 @@ export function LoginForm({ next, isNew }: { next: string; isNew: boolean }) {
             <div
               style={{
                 display: "flex",
+                width: "100%",
                 gap: 4,
                 marginBottom: 24,
                 background: "var(--surface)",

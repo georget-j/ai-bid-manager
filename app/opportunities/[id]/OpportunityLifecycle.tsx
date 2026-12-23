@@ -28,9 +28,9 @@ interface Lifecycle {
 }
 
 const STAGE_COLOR: Record<string, string> = {
-  planning: "#3b82f6",
-  tender: "#059669",
-  award: "#d97706",
+  planning: "var(--accent)",
+  tender: "var(--success)",
+  award: "var(--warn)",
   contract: "#6366f1",
   implementation: "#0891b2",
   unknown: "#9ca3af",
@@ -42,11 +42,11 @@ function stageColor(stage: string): string {
 
 function statusColor(status: string | null): string {
   const s = (status ?? "").toLowerCase();
-  if (s === "active" || s === "open") return "#059669";
-  if (s === "cancelled" || s === "withdrawn") return "#dc2626";
+  if (s === "active" || s === "open") return "var(--success)";
+  if (s === "cancelled" || s === "withdrawn") return "var(--danger)";
   if (s === "complete" || s === "closed" || s === "unsuccessful")
-    return "#6b7280";
-  return "#3b82f6";
+    return "var(--muted)";
+  return "var(--accent)";
 }
 
 function fmtDate(iso: string | null): string {
@@ -99,7 +99,7 @@ export function OpportunityLifecycle({
             target="_blank"
             rel="noreferrer"
             style={{
-              fontSize: 11.5,
+              fontSize: 14,
               color: "var(--accent)",
               textDecoration: "none",
             }}
@@ -126,7 +126,7 @@ export function OpportunityLifecycle({
           {compiled.status && (
             <span
               style={{
-                fontSize: 11,
+                fontSize: 14,
                 fontWeight: 600,
                 padding: "2px 10px",
                 borderRadius: 999,
@@ -138,11 +138,11 @@ export function OpportunityLifecycle({
               {compiled.status}
             </span>
           )}
-          <span style={{ fontSize: 12.5, color: "var(--muted)" }}>
+          <span style={{ fontSize: 14, color: "var(--muted)" }}>
             Current state
           </span>
           {compiled.valueAmount != null && (
-            <span style={{ fontSize: 12.5, color: "var(--ink-2)" }}>
+            <span style={{ fontSize: 14, color: "var(--ink-2)" }}>
               {(compiled.valueCurrency ?? "GBP") === "GBP" ? "£" : ""}
               {compiled.valueAmount.toLocaleString()}{" "}
               {(compiled.valueCurrency ?? "GBP") !== "GBP"
@@ -151,7 +151,7 @@ export function OpportunityLifecycle({
             </span>
           )}
           {compiled.deadline && (
-            <span style={{ fontSize: 12.5, color: "var(--ink-2)" }}>
+            <span style={{ fontSize: 14, color: "var(--ink-2)" }}>
               Deadline {fmtDate(compiled.deadline)}
             </span>
           )}
@@ -204,7 +204,7 @@ export function OpportunityLifecycle({
               >
                 <span
                   style={{
-                    fontSize: 10.5,
+                    fontSize: 13,
                     fontWeight: 600,
                     textTransform: "uppercase",
                     letterSpacing: "0.04em",
@@ -213,13 +213,13 @@ export function OpportunityLifecycle({
                 >
                   {e.stage}
                 </span>
-                <span style={{ fontSize: 11.5, color: "var(--muted)" }}>
+                <span style={{ fontSize: 14, color: "var(--muted)" }}>
                   {fmtDate(e.date)}
                 </span>
               </div>
               <div
                 style={{
-                  fontSize: 13,
+                  fontSize: 15,
                   color: "var(--ink)",
                   lineHeight: 1.45,
                   marginTop: 2,

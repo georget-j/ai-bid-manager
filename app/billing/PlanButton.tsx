@@ -49,7 +49,7 @@ export function PlanButton({
       {error && (
         <p
           role="alert"
-          style={{ fontSize: 13.5, color: "#dc2626", margin: "12px 0 0" }}
+          style={{ fontSize: 15, color: "var(--danger)", margin: "12px 0 0" }}
         >
           {error}
         </p>

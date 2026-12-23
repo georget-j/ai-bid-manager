@@ -1,5 +1,6 @@
+import { CONTACT_EMAIL, PRODUCT_NAME } from "@/lib/product";
 export const metadata = {
-  title: "Contact | AI Bid Manager",
+  title: `Contact | ${PRODUCT_NAME}`,
   description:
     "Get in touch about roofing tenders or anything else on the site.",
 };
@@ -40,7 +41,7 @@ export default function ContactPage() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "1fr 1fr",
+          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
           gap: 32,
         }}
       >
@@ -50,12 +51,11 @@ export default function ContactPage() {
               Email
             </div>
             <p style={{ fontSize: 14, color: "var(--ink-2)", lineHeight: 1.6 }}>
-              For all general enquiries, support questions, and partnership
-              discussions, email us directly. We aim to respond within one
-              business day.
+              Stuck on a tender, or something not working? Email us and we aim
+              to reply within one working day.
             </p>
             <a
-              href="mailto:hello@bidintelligence.co.uk"
+              href={`mailto:${CONTACT_EMAIL}`}
               style={{
                 display: "inline-block",
                 marginTop: 12,
@@ -65,19 +65,8 @@ export default function ContactPage() {
                 fontWeight: 500,
               }}
             >
-              hello@bidintelligence.co.uk
+              {CONTACT_EMAIL}
             </a>
-          </div>
-
-          <div className="card card-pad" style={{ marginBottom: 16 }}>
-            <div className="eyebrow" style={{ marginBottom: 10 }}>
-              Enterprise and custom
-            </div>
-            <p style={{ fontSize: 14, color: "var(--ink-2)", lineHeight: 1.6 }}>
-              If you need a self-hosted deployment, custom source integrations,
-              data residency guarantees, or volume pricing for a large team,
-              email us with details of your requirements.
-            </p>
           </div>
 
           <div className="card card-pad">
@@ -95,7 +84,7 @@ export default function ContactPage() {
             Send a message
           </div>
           <form
-            action="mailto:hello@bidintelligence.co.uk"
+            action={`mailto:${CONTACT_EMAIL}`}
             method="get"
             encType="text/plain"
           >

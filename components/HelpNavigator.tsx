@@ -3,10 +3,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 
-// v5: rewritten for roofing firms — bumping the key shows
-// the new content once to people who dismissed the old drawer.
-const STORAGE_KEY = "rfp_agent_welcomed_v5";
-
 type Tab = "start" | "tenders" | "documents" | "grants";
 
 const TAB_LABELS: Record<Tab, string> = {
@@ -45,17 +41,10 @@ export const GET_STARTED_STEPS: HelpStep[] = [
   },
   {
     step: "3",
-    colour: "var(--terra)",
-    title: "See what matches",
-    desc: "We compare new tenders with your business and show you the best fits, each with a reason why it suits you.",
-    actions: [{ label: "Tenders matched to you →", href: "/my-opportunities" }],
-  },
-  {
-    step: "4",
     colour: "var(--success)",
-    title: "Start a response",
-    desc: "Open anything promising and start. We walk you through it step by step, and you review everything before it goes anywhere.",
-    actions: [{ label: "See roofing tenders →", href: "/opportunities" }],
+    title: "Answer your first tender",
+    desc: "Pick a job in Find work and start your answer. We take you through it step by step, and nothing is sent without you.",
+    actions: [{ label: "Find work →", href: "/opportunities" }],
   },
 ];
 
@@ -63,37 +52,33 @@ export const TENDER_STEPS: HelpStep[] = [
   {
     step: "1",
     colour: "var(--accent)",
-    title: "Find a roofing tender",
-    desc: "Browse open roofing work from councils and other public buyers, or go straight to Matched to you for the jobs that fit your business.",
-    actions: [{ label: "See roofing tenders →", href: "/opportunities" }],
+    title: "Find a job",
+    desc: "Find work lists open roofing jobs from councils and other public buyers. Best for you shows the ones that suit your business.",
+    actions: [
+      { label: "All open jobs →", href: "/opportunities" },
+      { label: "Best for you →", href: "/my-opportunities" },
+    ],
   },
   {
     step: "2",
     colour: "var(--warn)",
-    title: "Check the fit",
-    desc: "Save a tender and check the fit. We compare it with your business and tell you, in plain English, what's strong and what's missing — before you spend days writing.",
-    actions: [{ label: "Tenders matched to you →", href: "/my-opportunities" }],
+    title: "Check it suits you",
+    desc: "Open a job and press Does it suit us? We compare it with your business and tell you what's strong and what's missing, before you spend days writing.",
+    actions: [{ label: "Find work →", href: "/opportunities" }],
   },
   {
     step: "3",
     colour: "var(--terra)",
-    title: "Answer with AI help",
-    desc: "Add the tender's question document and we pull out every question for you. Drafts are written from your own documents and business details, and each answer shows which of your documents it came from.",
-    actions: [{ label: "Open my documents →", href: "/documents" }],
+    title: "Write your answer",
+    desc: "Press Start your answer. We list the buyer's questions and draft each answer from your own details and documents. Read each one, change what you like, and mark it as done.",
+    actions: [{ label: "See my bids →", href: "/pipeline" }],
   },
   {
     step: "4",
     colour: "var(--success)",
-    title: "Review the drafts",
-    desc: "Anything weakly evidenced is flagged for a person to check. Edit, approve, or send a question to the right teammate — nothing leaves without your say-so.",
-    actions: [{ label: "Go to the review queue →", href: "/review" }],
-  },
-  {
-    step: "5",
-    colour: "var(--accent)",
-    title: "Export and submit",
-    desc: "Download your finished response as a Word document, ready for the buyer's portal.",
-    actions: [{ label: "See your responses →", href: "/responses" }],
+    title: "Download and send",
+    desc: "Download the finished answer as a Word document and send it on the buyer's own site. Then mark it as sent in My bids.",
+    actions: [{ label: "See my bids →", href: "/pipeline" }],
   },
 ];
 
@@ -102,7 +87,7 @@ export const GRANT_STEPS: HelpStep[] = [
     step: "1",
     colour: "var(--accent)",
     title: "Find grants",
-    desc: "Browse UK grant funding in one place, or see Matched to you for the grants that fit your organisation, ranked with reasons.",
+    desc: "Browse UK grant funding in one place, or see Grants matched to you for the grants that fit your organisation, ranked with reasons.",
     actions: [{ label: "Find grants →", href: "/grants" }],
   },
   {
@@ -146,7 +131,7 @@ export const HOW_ANSWERS_WORK =
   "When the AI drafts an answer, it searches your documents for the most relevant passages and writes from them — each answer shows which of your documents it drew on. Nothing is made up: anything weakly evidenced is flagged for your review.";
 
 export const ALSO_IN_THE_APP = {
-  text: "Other trades, investor events and tools for bid teams are under Everything else in the menu.",
+  text: "Other trades, saved searches, investor events and tools for bid teams are under Everything else in the menu.",
   action: { label: "See everything else →", href: "/everything-else" },
 };
 
@@ -187,7 +172,7 @@ function StepCard({ step, onClose }: { step: HelpStep; onClose: () => void }) {
       >
         <span
           style={{
-            fontSize: 10,
+            fontSize: 13,
             fontWeight: 700,
             fontFamily: "var(--font-mono)",
             color: step.colour,
@@ -199,13 +184,13 @@ function StepCard({ step, onClose }: { step: HelpStep; onClose: () => void }) {
         >
           Step {step.step}
         </span>
-        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>
+        <span style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)" }}>
           {step.title}
         </span>
       </div>
       <p
         style={{
-          fontSize: 12.5,
+          fontSize: 14,
           color: "var(--muted)",
           lineHeight: 1.6,
           marginBottom: 10,
@@ -219,7 +204,6 @@ function StepCard({ step, onClose }: { step: HelpStep; onClose: () => void }) {
             key={a.href}
             href={a.href}
             className="btn ghost sm"
-            style={{ fontSize: 11 }}
             onClick={onClose}
           >
             {a.label}
@@ -234,7 +218,7 @@ function Intro({ children }: { children: React.ReactNode }) {
   return (
     <p
       style={{
-        fontSize: 12.5,
+        fontSize: 14,
         color: "var(--muted)",
         lineHeight: 1.6,
         margin: 0,
@@ -250,7 +234,7 @@ function Intro({ children }: { children: React.ReactNode }) {
 function GetStartedTab({ onClose }: { onClose: () => void }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <Intro>New here? Four steps to your first roofing tender.</Intro>
+      <Intro>New here? Three steps to your first roofing tender.</Intro>
       {GET_STARTED_STEPS.map((s) => (
         <StepCard key={s.step} step={s} onClose={onClose} />
       ))}
@@ -261,7 +245,7 @@ function GetStartedTab({ onClose }: { onClose: () => void }) {
 function TendersTab({ onClose }: { onClose: () => void }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <Intro>From finding a tender to a finished, reviewed response.</Intro>
+      <Intro>From finding a job to sending your answer.</Intro>
       {TENDER_STEPS.map((s) => (
         <StepCard key={s.step} step={s} onClose={onClose} />
       ))}
@@ -278,7 +262,7 @@ function GrantsTab({ onClose }: { onClose: () => void }) {
       >
         <p
           style={{
-            fontSize: 12,
+            fontSize: 14,
             color: "var(--muted)",
             lineHeight: 1.6,
             marginBottom: 8,
@@ -289,7 +273,6 @@ function GrantsTab({ onClose }: { onClose: () => void }) {
         <Link
           href={ALSO_IN_THE_APP.action.href}
           className="btn ghost sm"
-          style={{ fontSize: 11 }}
           onClick={onClose}
         >
           {ALSO_IN_THE_APP.action.label}
@@ -313,7 +296,7 @@ function GrantsTab({ onClose }: { onClose: () => void }) {
         >
           <span
             style={{
-              fontSize: 10,
+              fontSize: 13,
               fontWeight: 700,
               fontFamily: "var(--font-mono)",
               color: "var(--terra)",
@@ -326,13 +309,13 @@ function GrantsTab({ onClose }: { onClose: () => void }) {
           >
             Step 3
           </span>
-          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>
+          <span style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)" }}>
             Apply step by step
           </span>
         </div>
         <p
           style={{
-            fontSize: 12.5,
+            fontSize: 14,
             color: "var(--muted)",
             lineHeight: 1.6,
             marginBottom: 10,
@@ -352,7 +335,7 @@ function GrantsTab({ onClose }: { onClose: () => void }) {
           {GRANT_APPLICATION_STEP_NAMES.map((name) => (
             <li
               key={name}
-              style={{ fontSize: 12.5, color: "var(--ink)", lineHeight: 1.5 }}
+              style={{ fontSize: 14, color: "var(--ink)", lineHeight: 1.5 }}
             >
               {name}
             </li>
@@ -361,7 +344,6 @@ function GrantsTab({ onClose }: { onClose: () => void }) {
         <Link
           href="/my-applications"
           className="btn ghost sm"
-          style={{ fontSize: 11 }}
           onClick={onClose}
         >
           Go to my applications →
@@ -377,7 +359,7 @@ function DocumentsTab({ onClose }: { onClose: () => void }) {
       <div className="card card-pad">
         <p
           style={{
-            fontSize: 13,
+            fontSize: 15,
             fontWeight: 600,
             color: "var(--ink)",
             marginBottom: 8,
@@ -398,7 +380,7 @@ function DocumentsTab({ onClose }: { onClose: () => void }) {
             <li
               key={s}
               style={{
-                fontSize: 12.5,
+                fontSize: 14,
                 color: "var(--muted)",
                 lineHeight: 1.55,
               }}
@@ -407,12 +389,7 @@ function DocumentsTab({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
-        <Link
-          href="/documents"
-          className="btn ghost sm"
-          style={{ fontSize: 11 }}
-          onClick={onClose}
-        >
+        <Link href="/documents" className="btn ghost sm" onClick={onClose}>
           Open my documents →
         </Link>
       </div>
@@ -420,7 +397,7 @@ function DocumentsTab({ onClose }: { onClose: () => void }) {
       <div className="card card-pad">
         <p
           style={{
-            fontSize: 13,
+            fontSize: 15,
             fontWeight: 600,
             color: "var(--ink)",
             marginBottom: 8,
@@ -441,7 +418,7 @@ function DocumentsTab({ onClose }: { onClose: () => void }) {
             <li
               key={f}
               style={{
-                fontSize: 12.5,
+                fontSize: 14,
                 color: "var(--muted)",
                 lineHeight: 1.55,
               }}
@@ -455,7 +432,7 @@ function DocumentsTab({ onClose }: { onClose: () => void }) {
       <div className="card card-pad">
         <p
           style={{
-            fontSize: 13,
+            fontSize: 15,
             fontWeight: 600,
             color: "var(--ink)",
             marginBottom: 8,
@@ -465,7 +442,7 @@ function DocumentsTab({ onClose }: { onClose: () => void }) {
         </p>
         <p
           style={{
-            fontSize: 12.5,
+            fontSize: 14,
             color: "var(--muted)",
             lineHeight: 1.6,
             margin: 0,
@@ -491,16 +468,10 @@ export function HelpNavigator() {
       setTab("start");
     };
     window.addEventListener("show-welcome", handler);
-    if (!localStorage.getItem(STORAGE_KEY)) {
-      window.dispatchEvent(new CustomEvent("show-welcome"));
-    }
     return () => window.removeEventListener("show-welcome", handler);
   }, []);
 
-  const dismiss = useCallback(() => {
-    localStorage.setItem(STORAGE_KEY, "1");
-    setOpen(false);
-  }, []);
+  const dismiss = useCallback(() => setOpen(false), []);
 
   useEffect(() => {
     if (!open) return;
@@ -539,7 +510,7 @@ export function HelpNavigator() {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: 12,
+                fontSize: 14,
                 fontWeight: 700,
                 fontFamily: "var(--font-mono)",
                 flexShrink: 0,
@@ -549,7 +520,7 @@ export function HelpNavigator() {
             </div>
             <span
               id="help-nav-title"
-              style={{ fontSize: 13.5, fontWeight: 500, color: "var(--ink)" }}
+              style={{ fontSize: 15, fontWeight: 500, color: "var(--ink)" }}
             >
               Help
             </span>
@@ -559,7 +530,7 @@ export function HelpNavigator() {
               href="/help"
               onClick={dismiss}
               style={{
-                fontSize: 12,
+                fontSize: 14,
                 fontWeight: 500,
                 color: "var(--accent)",
                 textDecoration: "none",
@@ -609,7 +580,7 @@ export function HelpNavigator() {
               onClick={() => setTab(t)}
               style={{
                 padding: "9px 12px",
-                fontSize: 12.5,
+                fontSize: 14,
                 fontWeight: tab === t ? 500 : 400,
                 color: tab === t ? "var(--ink)" : "var(--muted)",
                 marginBottom: -1,

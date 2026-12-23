@@ -27,19 +27,14 @@ export default async function SupplierListsPage({
         className="page-head"
         style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}
       >
-        <h1>
-          Get on <em>supplier lists</em>
-        </h1>
+        <h1>Get on supplier lists</h1>
         <p className="subtitle">
           Many councils and housing associations only invite firms on their
           list. Find one to join, then get your paperwork ready once for all of
           them.
         </p>
       </div>
-      <nav
-        aria-label="Supplier lists"
-        style={{ display: "flex", gap: 8, marginBottom: 20 }}
-      >
+      <nav aria-label="Supplier lists" className="page-tabs">
         {[
           { href: "/supplier-lists", label: "Lists to join", on: !paperwork },
           { href: PAPERWORK_PATH, label: "My paperwork", on: paperwork },
@@ -47,7 +42,6 @@ export default async function SupplierListsPage({
           <Link
             key={t.href}
             href={t.href}
-            className={t.on ? "btn primary" : "btn"}
             aria-current={t.on ? "page" : undefined}
           >
             {t.label}

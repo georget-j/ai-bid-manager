@@ -1,5 +1,7 @@
 "use client";
 
+import { Logo } from "@/components/Logo";
+import { PRODUCT_NAME } from "@/lib/product";
 import { useEffect, useCallback } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -11,22 +13,22 @@ import { NAV_EXTRA, isExtraPath } from "@/components/nav-items";
 // "/opportunities/[id]/gaps" beats "/opportunities".
 export const CRUMB_MAP: Record<string, string> = {
   "/": "Home",
-  // Roofing tenders
+  // The roofing site
   "/opportunities/[id]/gaps": "Evidence gaps",
-  "/opportunities": "Roofing tenders",
-  "/my-opportunities": "Matched to you",
+  "/opportunities": "Find work",
+  "/my-opportunities": "Best for you",
   "/pipeline": "My bids",
-  "/responses": "My responses",
+  "/responses": "Answer a buyer's form",
   "/documents": "My documents",
   "/profile": "My business",
-  "/alerts": "Alerts",
   "/supplier-lists": "Supplier lists",
-  "/more-portals": "More portals",
+  "/more-portals": "Other sites",
   "/billing": "Your plan",
   // Everything else
   "/everything-else": "Everything else",
   "/all-tenders": "All tenders",
   "/buyers": "Buyers",
+  "/alerts": "Saved searches",
   "/grants": "Find grants",
   "/my-grants": "Grants matched to you",
   "/my-applications": "My applications",
@@ -93,6 +95,8 @@ export function AppTopbar() {
   const path = usePathname();
   const router = useRouter();
   const label = crumbLabelFor(path);
+  // Asking questions of your documents is a bid team tool, so roofers don't see it.
+  const showSearch = isExtraPath(path);
 
   const handleSignOut = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -100,6 +104,7 @@ export function AppTopbar() {
   }, [router]);
 
   useEffect(() => {
+    if (!showSearch) return;
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
@@ -108,28 +113,16 @@ export function AppTopbar() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [router]);
+  }, [router, showSearch]);
 
   return (
     <header className="topbar">
-      <button
-        className="icon-btn hamburger"
-        aria-label="Open navigation"
-        onClick={() => window.dispatchEvent(new Event("toggle-sidebar"))}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        >
-          <path d="M2 4h12M2 8h12M2 12h12" />
-        </svg>
-      </button>
-      <div className="crumb">
+      {!isExtraPath(path) && (
+        <Link href="/" className="brand topbar-logo">
+          <Logo />
+        </Link>
+      )}
+      <div className={isExtraPath(path) ? "crumb" : "crumb crumb-main"}>
         {isExtraPath(path) && path !== NAV_EXTRA.href ? (
           <Link
             href={NAV_EXTRA.href}
@@ -138,35 +131,37 @@ export function AppTopbar() {
             {NAV_EXTRA.label}
           </Link>
         ) : (
-          <span>AI Bid Manager</span>
+          <span>{PRODUCT_NAME}</span>
         )}
         <span className="crumb-sep">›</span>
         <b>{label}</b>
       </div>
       <div className="topbar-right">
-        <div
-          className="search-pill"
-          role="button"
-          tabIndex={0}
-          onClick={() => router.push("/ask")}
-          onKeyDown={(e) => e.key === "Enter" && router.push("/ask")}
-        >
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        {showSearch && (
+          <div
+            className="search-pill"
+            role="button"
+            tabIndex={0}
+            onClick={() => router.push("/ask")}
+            onKeyDown={(e) => e.key === "Enter" && router.push("/ask")}
           >
-            <circle cx="6.5" cy="6.5" r="5" />
-            <path d="M10.5 10.5l3.5 3.5" />
-          </svg>
-          <span>Search your documents…</span>
-          <kbd>⌘K</kbd>
-        </div>
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="6.5" cy="6.5" r="5" />
+              <path d="M10.5 10.5l3.5 3.5" />
+            </svg>
+            <span>Search your documents…</span>
+            <kbd>⌘K</kbd>
+          </div>
+        )}
 
         <button
           className="icon-btn"

@@ -3,10 +3,12 @@
 
 import { TRADES, tradeSearchPrefix } from "@/lib/trades";
 import Link from "next/link";
+import { FIND_WORK_TABS, PageTabs } from "@/components/PageTabs";
 import { listOpportunities } from "@/lib/procurement/data";
 import { getIsOperator } from "@/lib/admin-auth";
 import type { OpportunityRow } from "@/lib/procurement/types";
 import { FOCUS_TENDER_FILTER, focusNote } from "@/lib/focus";
+import { daysUntil, formatDaysLeft } from "@/lib/dates";
 import { placeLabel } from "@/lib/procurement/places";
 
 function formatValue(amount: number | null | undefined, _currency = "GBP") {
@@ -18,31 +20,16 @@ function formatValue(amount: number | null | undefined, _currency = "GBP") {
 }
 
 function formatDeadline(deadlineAt: string | null | undefined) {
-  if (!deadlineAt) return null;
-  const d = new Date(deadlineAt);
-  const now = new Date();
-  const diffDays = Math.ceil(
-    (d.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
-  );
-  const formatted = d.toLocaleDateString("en-GB", {
+  if (!deadlineAt) return { label: "Not given", urgent: false };
+  const days = daysUntil(deadlineAt);
+  const date = new Date(deadlineAt).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
-  if (diffDays < 0) return { label: formatted, urgent: false, overdue: true };
-  if (diffDays <= 7)
-    return {
-      label: `${diffDays}d — ${formatted}`,
-      urgent: true,
-      overdue: false,
-    };
-  if (diffDays <= 21)
-    return {
-      label: `${diffDays}d — ${formatted}`,
-      urgent: false,
-      overdue: false,
-    };
-  return { label: formatted, urgent: false, overdue: false };
+  if (days < 0) return { label: `Closed ${date}`, urgent: false };
+  if (days > 21) return { label: `Closes ${date}`, urgent: false };
+  return { label: `${formatDaysLeft(days)} · ${date}`, urgent: days <= 7 };
 }
 
 const STAGE_LABELS: Record<string, string> = {
@@ -87,8 +74,8 @@ const SECTOR_OPTIONS: Array<{ value: string; label: string }> = [
 ];
 
 const DEADLINE_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: "open", label: "Open" },
-  { value: "soon", label: "Closing soon (7d)" },
+  { value: "open", label: "Still open" },
+  { value: "soon", label: "Closing within 7 days" },
   { value: "closed", label: "Closed" },
   { value: "all", label: "Any deadline" },
 ];
@@ -171,6 +158,33 @@ export async function TenderBrowser({
     return s ? `${basePath}?${s}` : basePath;
   }
 
+  /** One entry for each filter in use, with a link that takes it off. */
+  const applied = [
+    { key: "search", label: search && `“${search}”` },
+    { key: "region", label: region },
+    {
+      key: "deadline",
+      label:
+        deadline !== "open" &&
+        DEADLINE_OPTIONS.find((o) => o.value === deadline)?.label,
+    },
+    { key: "buyer", label: buyer && `Buyer: ${buyer}` },
+    {
+      key: "valueMin",
+      label: valueMin && `From ${formatValue(Number(valueMin))}`,
+    },
+    {
+      key: "valueMax",
+      label: valueMax && `Up to ${formatValue(Number(valueMax))}`,
+    },
+  ].flatMap(({ key, label }) => {
+    if (!label) return [];
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(params))
+      if (v && k !== key && k !== "page") qs.set(k, v);
+    return [{ key, label, href: `${basePath}?${qs}` }];
+  });
+
   // "open" is the default, so it doesn't count as an active filter.
   const hasFilters = !!(
     search ||
@@ -185,35 +199,65 @@ export async function TenderBrowser({
     (deadline && deadline !== "open")
   );
 
+  const buyerField = (
+    <input
+      name="buyer"
+      defaultValue={buyer}
+      placeholder="Buyer…"
+      className="input"
+      style={{ flex: "0 0 150px" }}
+    />
+  );
+  const valueFields = (
+    <>
+      <input
+        name="valueMin"
+        defaultValue={valueMin}
+        type="number"
+        min="0"
+        placeholder="Min £"
+        className="input"
+        style={{ flex: "0 0 100px" }}
+      />
+      <input
+        name="valueMax"
+        defaultValue={valueMax}
+        type="number"
+        min="0"
+        placeholder="Max £"
+        className="input"
+        style={{ flex: "0 0 100px" }}
+      />
+    </>
+  );
+
   return (
     <div style={{ maxWidth: 960 }}>
       <div
         className="page-head"
         style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}
       >
-        <h1>{roofingOnly ? "Roofing tenders" : "All tenders"}</h1>
+        <h1>{roofingOnly ? "Find work" : "All tenders"}</h1>
         <p className="subtitle">
           {roofingOnly ? (
             <>
-              Open roofing work from councils and other public buyers across the
-              UK, soonest deadline first. Looking for something else?{" "}
-              <Link href="/all-tenders" style={{ color: "var(--accent)" }}>
-                See all tenders
-              </Link>
-              .
+              Open roofing jobs from councils and other public buyers, soonest
+              deadline first.
             </>
           ) : (
             <>
               Public tenders in every trade and sector. For roofing work only,
               go to{" "}
               <Link href="/opportunities" style={{ color: "var(--accent)" }}>
-                Roofing tenders
+                Find work
               </Link>
               .
             </>
           )}
         </p>
       </div>
+
+      {roofingOnly && <PageTabs tabs={FIND_WORK_TABS} />}
 
       {/* Filters */}
       <form method="GET" style={{ marginBottom: 20 }}>
@@ -222,28 +266,37 @@ export async function TenderBrowser({
             display: "flex",
             gap: 10,
             flexWrap: "wrap",
-            alignItems: "center",
+            alignItems: "flex-end",
           }}
         >
-          <input
-            name="search"
-            defaultValue={search}
-            placeholder="Search by title…"
-            className="input"
-            style={{ flex: "1 1 220px", minWidth: 0 }}
-          />
-          <select
-            name="deadline"
-            defaultValue={deadline}
-            className="input"
-            style={{ flex: "0 0 150px" }}
-          >
-            {DEADLINE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <label style={{ flex: "2 1 200px", minWidth: 0 }}>
+            <span className="field-label">Words in the title</span>
+            <input
+              name="search"
+              defaultValue={search}
+              placeholder="e.g. school"
+              className="input"
+            />
+          </label>
+          <label style={{ flex: "1 1 150px" }}>
+            <span className="field-label">Area</span>
+            <input
+              name="region"
+              defaultValue={region}
+              placeholder="e.g. Kent"
+              className="input"
+            />
+          </label>
+          <label style={{ flex: "1 1 150px" }}>
+            <span className="field-label">Deadline</span>
+            <select name="deadline" defaultValue={deadline} className="input">
+              {DEADLINE_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
           {!roofingOnly && (
             <>
               <select
@@ -306,41 +359,10 @@ export async function TenderBrowser({
               </select>
             </>
           )}
-          <input
-            name="buyer"
-            defaultValue={buyer}
-            placeholder="Buyer…"
-            className="input"
-            style={{ flex: "0 0 150px" }}
-          />
-          <input
-            name="region"
-            defaultValue={region}
-            placeholder="Area, county or city…"
-            aria-label="Area, county or city"
-            className="input"
-            style={{ flex: "0 0 180px" }}
-          />
-          <input
-            name="valueMin"
-            defaultValue={valueMin}
-            type="number"
-            min="0"
-            placeholder="Min £"
-            className="input"
-            style={{ flex: "0 0 100px" }}
-          />
-          <input
-            name="valueMax"
-            defaultValue={valueMax}
-            type="number"
-            min="0"
-            placeholder="Max £"
-            className="input"
-            style={{ flex: "0 0 100px" }}
-          />
+          {!roofingOnly && buyerField}
+          {!roofingOnly && valueFields}
           <button type="submit" className="btn primary">
-            Filter
+            {roofingOnly ? "Search" : "Filter"}
           </button>
           {hasFilters && (
             <Link href={basePath} className="btn ghost">
@@ -348,7 +370,50 @@ export async function TenderBrowser({
             </Link>
           )}
         </div>
+        {roofingOnly && (
+          <details
+            open={!!(buyer || valueMin || valueMax)}
+            style={{ marginTop: 10, fontSize: 15 }}
+          >
+            <summary style={{ cursor: "pointer", color: "var(--accent)" }}>
+              Filter by buyer or value
+            </summary>
+            <div
+              style={{
+                display: "flex",
+                gap: 10,
+                flexWrap: "wrap",
+                marginTop: 10,
+              }}
+            >
+              {buyerField}
+              {valueFields}
+            </div>
+          </details>
+        )}
       </form>
+
+      {applied.length > 0 && (
+        <div
+          style={{
+            display: "flex",
+            gap: 8,
+            flexWrap: "wrap",
+            marginBottom: 14,
+          }}
+        >
+          {applied.map((f) => (
+            <Link
+              key={f.key}
+              href={f.href}
+              className="chip-link"
+              aria-label={`Remove filter: ${f.label}`}
+            >
+              {f.label} <span aria-hidden>✕</span>
+            </Link>
+          ))}
+        </div>
+      )}
 
       {/* Results header */}
       <div
@@ -359,7 +424,7 @@ export async function TenderBrowser({
           marginBottom: 12,
         }}
       >
-        <span style={{ fontSize: 13, color: "var(--muted)" }}>
+        <span style={{ fontSize: 15, color: "var(--muted)" }}>
           {total === 0
             ? "No tenders found"
             : `${status ? "" : "About "}${total.toLocaleString()} tender${total === 1 ? "" : "s"} · showing ${rangeStart.toLocaleString()}–${rangeEnd.toLocaleString()}`}
@@ -368,7 +433,7 @@ export async function TenderBrowser({
           <Link
             href="/sources"
             style={{
-              fontSize: 12,
+              fontSize: 14,
               color: "var(--accent)",
               textDecoration: "none",
             }}
@@ -383,13 +448,13 @@ export async function TenderBrowser({
         <div
           className="card card-pad"
           style={{
-            background: "#fef2f2",
+            background: "var(--danger-tint)",
             border: "1px solid #fca5a5",
             padding: "16px 20px",
             marginBottom: 16,
           }}
         >
-          <p style={{ fontSize: 13, color: "#dc2626" }}>
+          <p style={{ fontSize: 15, color: "var(--danger)" }}>
             Error loading tenders: {fetchError}
           </p>
         </div>
@@ -417,7 +482,7 @@ export async function TenderBrowser({
           </p>
           <p
             style={{
-              fontSize: 13,
+              fontSize: 15,
               color: "var(--muted)",
               lineHeight: 1.6,
               maxWidth: 440,
@@ -462,12 +527,9 @@ export async function TenderBrowser({
                       i < opportunities.length - 1
                         ? "1px solid var(--border)"
                         : "none",
-                    display: "flex",
-                    gap: 16,
-                    alignItems: "flex-start",
                   }}
                 >
-                  <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="row-main">
                     <div
                       style={{
                         display: "flex",
@@ -480,7 +542,7 @@ export async function TenderBrowser({
                       <span
                         style={{
                           fontWeight: 500,
-                          fontSize: 14,
+                          fontSize: 16,
                           color: "var(--ink)",
                           lineHeight: 1.3,
                         }}
@@ -490,11 +552,11 @@ export async function TenderBrowser({
                       {opp.framework_flag && (
                         <span
                           style={{
-                            fontSize: 10,
+                            fontSize: 13,
                             padding: "1px 6px",
                             borderRadius: 999,
-                            background: "#dbeafe",
-                            color: "#1d4ed8",
+                            background: "var(--accent-tint)",
+                            color: "var(--accent)",
                             fontWeight: 600,
                             flexShrink: 0,
                           }}
@@ -505,11 +567,11 @@ export async function TenderBrowser({
                       {note && (
                         <span
                           style={{
-                            fontSize: 10,
+                            fontSize: 13,
                             padding: "1px 6px",
                             borderRadius: 999,
-                            background: "#fef3c7",
-                            color: "#92400e",
+                            background: "var(--warn-tint)",
+                            color: "var(--warn)",
                             fontWeight: 600,
                             flexShrink: 0,
                           }}
@@ -518,66 +580,26 @@ export async function TenderBrowser({
                         </span>
                       )}
                     </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: 12,
-                        flexWrap: "wrap",
-                        fontSize: 12.5,
-                        color: "var(--muted)",
-                      }}
-                    >
-                      {opp.buyer_name && <span>{opp.buyer_name}</span>}
-                      {opp.region && (
-                        <>
-                          <span>·</span>
-                          <span>{placeLabel(opp)}</span>
-                        </>
-                      )}
-                      {opp.procurement_stage && (
-                        <>
-                          <span>·</span>
-                          <span>
-                            {STAGE_LABELS[opp.procurement_stage] ??
-                              opp.procurement_stage}
-                          </span>
-                        </>
-                      )}
+                    <div style={{ fontSize: 14, color: "var(--muted)" }}>
+                      {[
+                        opp.buyer_name,
+                        opp.region && placeLabel(opp),
+                        !roofingOnly &&
+                          opp.procurement_stage &&
+                          (STAGE_LABELS[opp.procurement_stage] ??
+                            opp.procurement_stage),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </div>
                   </div>
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "flex-end",
-                      gap: 4,
-                      flexShrink: 0,
-                    }}
-                  >
-                    {value && (
-                      <span
-                        style={{
-                          fontSize: 13,
-                          fontWeight: 500,
-                          color: "var(--ink)",
-                          fontFamily: "var(--font-mono)",
-                        }}
-                      >
-                        {value}
-                      </span>
-                    )}
-                    {deadline && (
-                      <span
-                        style={{
-                          fontSize: 11.5,
-                          color: deadline.urgent ? "#dc2626" : "var(--muted)",
-                          fontWeight: deadline.urgent ? 600 : 400,
-                        }}
-                      >
-                        {deadline.overdue ? "Closed · " : "Deadline · "}
-                        {deadline.label}
-                      </span>
-                    )}
+                  <div className="row-side">
+                    <b style={value ? undefined : { fontWeight: 400 }}>
+                      {value ?? "Value not given"}
+                    </b>
+                    <span className={deadline.urgent ? "urgent" : undefined}>
+                      {deadline.label}
+                    </span>
                   </div>
                 </div>
               </Link>
@@ -608,7 +630,7 @@ export async function TenderBrowser({
               ← Prev
             </span>
           )}
-          <span style={{ fontSize: 12.5, color: "var(--muted)" }}>
+          <span style={{ fontSize: 14, color: "var(--muted)" }}>
             Page {page.toLocaleString()} of {totalPages.toLocaleString()}
           </span>
           {page < totalPages ? (
@@ -624,6 +646,20 @@ export async function TenderBrowser({
             </span>
           )}
         </div>
+      )}
+
+      {roofingOnly && (
+        <p style={{ fontSize: 15, color: "var(--muted)", marginTop: 24 }}>
+          Want to look further? See{" "}
+          <Link href="/more-portals" style={{ color: "var(--accent)" }}>
+            other sites with roofing work
+          </Link>{" "}
+          or{" "}
+          <Link href="/all-tenders" style={{ color: "var(--accent)" }}>
+            tenders in other trades
+          </Link>
+          .
+        </p>
       )}
     </div>
   );

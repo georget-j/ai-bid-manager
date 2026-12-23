@@ -82,7 +82,7 @@ function SourceBadge({ source }: { source: ProfileProposal["source"] }) {
   return (
     <span
       style={{
-        fontSize: 11,
+        fontSize: 14,
         padding: "1px 8px",
         borderRadius: 999,
         background: "var(--accent-tint)",
@@ -100,7 +100,7 @@ function ConfidenceChip({ confidence }: { confidence: ProposalConfidence }) {
   return (
     <span
       style={{
-        fontSize: 11,
+        fontSize: 14,
         padding: "1px 8px",
         borderRadius: 999,
         background: c.tint,
@@ -124,10 +124,10 @@ function LoadingSteps() {
   }, []);
   return (
     <div>
-      <p style={{ fontSize: 13, color: "var(--ink)", marginBottom: 4 }}>
+      <p style={{ fontSize: 15, color: "var(--ink)", marginBottom: 4 }}>
         {LOADING_STEPS[step]}
       </p>
-      <p style={{ fontSize: 12, color: "var(--muted)" }}>
+      <p style={{ fontSize: 14, color: "var(--muted)" }}>
         This usually takes 15–30 seconds. Nothing is saved — you review every
         suggestion first.
       </p>
@@ -189,17 +189,17 @@ export function ProfileAiFill({ profile, onApply }: ProfileAiFillProps) {
   return (
     <div className="card card-pad" style={{ marginBottom: 16 }}>
       <div className="eyebrow" style={{ marginBottom: 4 }}>
-        Fill my profile with AI
+        Short of time?
       </div>
 
       {phase === "idle" && (
         <div>
-          <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>
-            Let AI draft your profile from your documents, website and public
-            registers — you review every field before it&rsquo;s saved.
+          <p style={{ fontSize: 15, color: "var(--muted)", marginBottom: 12 }}>
+            We can fill this in from your documents, your website and public
+            records. You check it before it&rsquo;s saved.
           </p>
           <button type="button" className="btn accent" onClick={run}>
-            Fill my profile with AI
+            Fill this in for me
           </button>
         </div>
       )}
@@ -208,7 +208,7 @@ export function ProfileAiFill({ profile, onApply }: ProfileAiFillProps) {
 
       {phase === "error" && (
         <div>
-          <p style={{ fontSize: 13, color: "var(--danger)", marginBottom: 12 }}>
+          <p style={{ fontSize: 15, color: "var(--danger)", marginBottom: 12 }}>
             {error}
           </p>
           <button type="button" className="btn ghost sm" onClick={run}>
@@ -220,17 +220,17 @@ export function ProfileAiFill({ profile, onApply }: ProfileAiFillProps) {
       {phase === "ready" && draft && (
         <div>
           {groups.length === 0 ? (
-            <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 8 }}>
+            <p style={{ fontSize: 15, color: "var(--muted)", marginBottom: 8 }}>
               We couldn&rsquo;t find anything new to suggest. Add documents to
               your evidence library — or your website address — and try again.
             </p>
           ) : (
             <p
-              style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}
+              style={{ fontSize: 15, color: "var(--muted)", marginBottom: 12 }}
             >
               {draft.proposals.length} suggestion
               {draft.proposals.length === 1 ? "" : "s"} found. Apply the ones
-              that look right, then press Save profile to keep them.
+              that look right, then press Save to keep them.
             </p>
           )}
 
@@ -257,7 +257,7 @@ export function ProfileAiFill({ profile, onApply }: ProfileAiFillProps) {
                 >
                   <div
                     style={{
-                      fontSize: 13,
+                      fontSize: 15,
                       fontWeight: 600,
                       color: "var(--ink)",
                     }}
@@ -265,8 +265,8 @@ export function ProfileAiFill({ profile, onApply }: ProfileAiFillProps) {
                     {group.label}
                   </div>
                   {applied ? (
-                    <span style={{ fontSize: 12, color: "var(--success)" }}>
-                      ✓ Added to the form — press Save profile to keep it
+                    <span style={{ fontSize: 14, color: "var(--success)" }}>
+                      ✓ Added to the form — press Save to keep it
                     </span>
                   ) : (
                     <button
@@ -299,7 +299,7 @@ export function ProfileAiFill({ profile, onApply }: ProfileAiFillProps) {
                     >
                       <span
                         style={{
-                          fontSize: 12,
+                          fontSize: 14,
                           fontWeight: 600,
                           color: "var(--ink)",
                         }}
@@ -309,12 +309,12 @@ export function ProfileAiFill({ profile, onApply }: ProfileAiFillProps) {
                       <SourceBadge source={p.source} />
                       <ConfidenceChip confidence={p.confidence} />
                     </div>
-                    <div style={{ fontSize: 13, color: "var(--ink)" }}>
+                    <div style={{ fontSize: 15, color: "var(--ink)" }}>
                       {p.display}
                     </div>
                     <div
                       style={{
-                        fontSize: 12,
+                        fontSize: 14,
                         color: "var(--muted)",
                         fontStyle: "italic",
                         marginTop: 2,
@@ -334,7 +334,7 @@ export function ProfileAiFill({ profile, onApply }: ProfileAiFillProps) {
                 <p
                   key={note}
                   style={{
-                    fontSize: 12,
+                    fontSize: 14,
                     color: "var(--muted)",
                     margin: "2px 0",
                   }}

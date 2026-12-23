@@ -659,7 +659,7 @@ export function RFPProcessor({
               <p className="text-sm text-gray-500">
                 {isGrant
                   ? "Reading the form and pulling out the questions…"
-                  : "Analysing RFP document…"}
+                  : "Reading the form…"}
               </p>
             </div>
           ) : (
@@ -668,7 +668,7 @@ export function RFPProcessor({
               <p className="text-sm font-medium text-gray-700 mb-1">
                 {isGrant
                   ? "Upload the funder's application form (PDF or Word) and I'll pull out the questions"
-                  : "Upload your RFP document"}
+                  : "Upload the buyer's form"}
               </p>
               <p className="text-xs text-gray-400">
                 {isGrant

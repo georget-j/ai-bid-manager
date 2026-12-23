@@ -1,4 +1,4 @@
-# AI Bid Manager
+# RoofTenders
 
 > Find, qualify, manage, and respond to UK public-sector tenders with AI — from opportunity discovery and bid/no-bid assessment through pipeline management, evidence-grounded drafting, review, and export.
 
@@ -98,7 +98,6 @@ flowchart LR
 - **Review queue** — low-confidence and high-risk answers route to reviewers with email/Slack notification and SLA escalation
 - **Word export** — export responses or full RFP batches to formatted `.docx`
 - **Compliance matrices** — generate a requirement-by-requirement matrix from extracted questions, track status (not started → drafted → needs evidence → approved)
-- **RFP Runs** — browse all past processing sessions from My Opportunities → RFP Runs tab
 - **Query history** — every Ask answer stored and expandable
 
 ### Organisation
@@ -111,11 +110,9 @@ flowchart LR
 
 ## Navigation
 
-| Section      | Pages                                                                                                     |
-| ------------ | --------------------------------------------------------------------------------------------------------- |
-| Intelligence | Opportunities · My Opportunities (+ RFP Runs tab) · Bid Pipeline · Buyers · Alerts · Organisation Profile |
-| Respond      | Dashboard · Ask · Knowledge Base · Review Queue · History                                                 |
-| Bottom       | Admin · Help                                                                                              |
+- **Main menu** (roofers): Home, Find work, My bids, My business, Supplier lists
+- **Foot of the menu**: Your plan, Everything else, Help
+- **Everything else**: other trades, grants and the wider bid tools, listed in `components/nav-items.tsx`
 
 ---
 

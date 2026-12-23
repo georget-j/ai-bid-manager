@@ -6,6 +6,7 @@ import {
   NAV_OPERATOR,
   NAV_PLAN,
   isExtraPath,
+  isItemActive,
   isNavActive,
 } from "@/components/nav-items";
 import { CRUMB_MAP, crumbLabelFor } from "@/components/AppTopbar";
@@ -23,15 +24,10 @@ describe("sidebar navigation structure", () => {
   it("the main menu is only the roofing journey", () => {
     expect(NAV_MAIN.map((i) => [i.label, i.href])).toEqual([
       ["Home", "/"],
-      ["Roofing tenders", "/opportunities"],
-      ["Matched to you", "/my-opportunities"],
+      ["Find work", "/opportunities"],
       ["My bids", "/pipeline"],
-      ["My responses", "/responses"],
-      ["My documents", "/documents"],
       ["My business", "/profile"],
-      ["Alerts", "/alerts"],
       ["Supplier lists", "/supplier-lists"],
-      ["More portals", "/more-portals"],
     ]);
   });
 
@@ -39,6 +35,7 @@ describe("sidebar navigation structure", () => {
     expect(EXTRA_ITEMS.map((i) => i.href)).toEqual([
       "/all-tenders",
       "/buyers",
+      "/alerts",
       "/grants",
       "/my-grants",
       "/my-applications",
@@ -85,6 +82,19 @@ describe("sidebar navigation structure", () => {
   });
 });
 
+describe("isItemActive", () => {
+  it("highlights the menu item that a page is reached from", () => {
+    const activeOn = (path: string) =>
+      NAV_MAIN.filter((i) => isItemActive(path, i)).map((i) => i.label);
+    expect(activeOn("/")).toEqual(["Home"]);
+    expect(activeOn("/opportunities/1/rfp")).toEqual(["Find work"]);
+    expect(activeOn("/my-opportunities")).toEqual(["Find work"]);
+    expect(activeOn("/more-portals")).toEqual(["Find work"]);
+    expect(activeOn("/responses")).toEqual(["My bids"]);
+    expect(activeOn("/documents")).toEqual(["My business"]);
+  });
+});
+
 describe("isNavActive", () => {
   it("Home is active only on the exact root path", () => {
     expect(isNavActive("/", "/", true)).toBe(true);
@@ -108,7 +118,7 @@ describe("isNavActive", () => {
 describe("crumbLabelFor", () => {
   it("labels the core pages in plain English", () => {
     expect(crumbLabelFor("/")).toBe("Home");
-    expect(crumbLabelFor("/opportunities")).toBe("Roofing tenders");
+    expect(crumbLabelFor("/opportunities")).toBe("Find work");
     expect(crumbLabelFor("/grants")).toBe("Find grants");
     expect(crumbLabelFor("/my-grants")).toBe("Grants matched to you");
     expect(crumbLabelFor("/my-applications")).toBe("My applications");
@@ -132,7 +142,7 @@ describe("crumbLabelFor", () => {
     expect(crumbLabelFor("/opportunities/abc123/gaps")).toBe("Evidence gaps");
     expect(crumbLabelFor("/clients/9f3/evidence")).toBe("Evidence vault");
     // sibling detail pages fall back to the section label
-    expect(crumbLabelFor("/opportunities/abc123")).toBe("Roofing tenders");
+    expect(crumbLabelFor("/opportunities/abc123")).toBe("Find work");
     expect(crumbLabelFor("/clients/9f3")).toBe("Clients");
   });
 

@@ -259,7 +259,7 @@ export function DocumentUpload({
             }}
           >
             <span
-              style={{ fontSize: 12.5, color: "var(--muted)", flexShrink: 0 }}
+              style={{ fontSize: 14, color: "var(--muted)", flexShrink: 0 }}
             >
               Use for:
             </span>
@@ -267,7 +267,7 @@ export function DocumentUpload({
               value={selectedClientId}
               onChange={(e) => setSelectedClientId(e.target.value)}
               style={{
-                fontSize: 12.5,
+                fontSize: 14,
                 padding: "4px 8px",
                 border: "1px solid var(--border)",
                 borderRadius: "var(--r-sm)",
@@ -283,9 +283,7 @@ export function DocumentUpload({
               ))}
             </select>
           </div>
-          <p
-            style={{ fontSize: 11.5, color: "var(--muted)", margin: "4px 0 0" }}
-          >
+          <p style={{ fontSize: 14, color: "var(--muted)", margin: "4px 0 0" }}>
             Pick a client to use these files only when answering for them —
             leave as shared and they help with every answer.
           </p>

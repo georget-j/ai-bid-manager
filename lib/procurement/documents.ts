@@ -35,7 +35,9 @@ export function collectTenderDocuments(opp: DocSource): NormalizedDocument[] {
   return [...base, ...extra].filter((d) => Boolean(d.url));
 }
 
-/** Count of de-duplicated, URL-bearing tender documents on an opportunity. */
-export function countTenderDocuments(opp: DocSource): number {
-  return collectTenderDocuments(opp).length;
+/** A readable name. Feeds often title a document with its type code, "tenderNotice". */
+export function documentLabel(title: string): string {
+  if (!/^[a-z]+([A-Z][a-z]+)+$/.test(title)) return title;
+  const words = title.replace(/([A-Z])/g, " $1").toLowerCase();
+  return words[0].toUpperCase() + words.slice(1);
 }
