@@ -91,8 +91,13 @@ vi.mock("resend", () => ({
 }));
 
 vi.mock("@/lib/procurement/data", () => ({
-  listOpportunities: async ({ offset }: { offset: number }) => ({
-    opportunities: db.tenders.slice(offset),
+  listOpportunities: async (o: {
+    offset: number;
+    anyOf: { heritage?: unknown };
+  }) => ({
+    opportunities: db.tenders
+      .filter((t) => o.anyOf.heritage || !t.heritage)
+      .slice(o.offset),
   }),
 }));
 
@@ -241,6 +246,49 @@ describe("the morning email", () => {
     expect(db.sent).toHaveLength(3);
   });
 
+  it("leaves out what each firm said it doesn't want", async () => {
+    const firm = (org_id: string, more: Row) => ({
+      org_id,
+      services: [],
+      min_contract_value: null,
+      max_contract_value: null,
+      excluded_keywords: [],
+      excluded_buyers: [],
+      ...more,
+    });
+    subscribe("small");
+    subscribe("any");
+    db.tables.organisation_profiles = [
+      firm("small", { max_contract_value: 30_000 }),
+    ];
+    db.tenders = [tender("1")];
+    await run();
+    expect(db.sent.map((m) => m.to)).toEqual(["any@example.com"]);
+    expect(db.sent[0].html).not.toContain("We leave out");
+
+    // It is sent later if the firm changes its mind.
+    db.tables.organisation_profiles[0].max_contract_value = 500_000;
+    await run(new Date("2027-01-11T06:00:00Z"));
+    expect(db.sent[1]).toMatchObject({ to: "small@example.com" });
+    expect(db.sent[1].html).toContain("We leave out");
+  });
+
+  it("sends church and listed building work only to firms that picked it", async () => {
+    subscribe("church");
+    subscribe("other");
+    db.tables.organisation_profiles = [
+      {
+        org_id: "church",
+        services: ["Churches and listed buildings"],
+        excluded_keywords: [],
+        excluded_buyers: [],
+      },
+    ];
+    db.tenders = [tender("1", { heritage: true })];
+    await run();
+    expect(db.sent.map((m) => m.to)).toEqual(["church@example.com"]);
+  });
+
   it("skips anyone waiting or off", async () => {
     subscribe("a", { status: "waiting", on_since: null });
     subscribe("b", { status: "off", on_since: null });
@@ -326,6 +374,7 @@ describe("what the email says", () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       tenders: tenders as any,
       regions: ["Wales"],
+      tailored: false,
       appUrl: "https://site.example",
       token: "t",
       now: NOW,

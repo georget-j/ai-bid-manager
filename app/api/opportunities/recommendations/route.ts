@@ -46,7 +46,7 @@ export async function GET() {
 
   // Score each; drop anything whose deadline has slipped past since the query, and
   // anything with no fit signal. Rank by fit, then by urgency (soonest deadline first).
-  const scored = opportunities
+  const suitable = opportunities
     .map((opp) => ({
       opp,
       result: scoreOpportunity(opp, profile),
@@ -57,7 +57,13 @@ export async function GET() {
         s.result.relevant &&
         s.result.fitScore > 0 &&
         daysUntil(s.opp.deadline_at) >= 0,
-    )
+    );
+
+  // Say how many were left out and why, so nothing goes missing without a word.
+  const leftOut = suitable.flatMap((s) => s.result.leftOut ?? []);
+
+  const scored = suitable
+    .filter((s) => s.result.leftOut === null)
     .sort((a, b) => {
       if (b.result.fitScore !== a.result.fitScore)
         return b.result.fitScore - a.result.fitScore;
@@ -81,10 +87,11 @@ export async function GET() {
     recommended_action: result.recommendedAction,
     reasons: result.reasons,
     risks: result.risks,
-    // Surfaced in the UI so the user can act to improve fit (e.g. add evidence).
-    missing: result.missingRequirements,
     saved,
   }));
 
-  return NextResponse.json({ recommendations });
+  return NextResponse.json({
+    recommendations,
+    leftOut: { count: leftOut.length, why: [...new Set(leftOut)] },
+  });
 }

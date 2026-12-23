@@ -1,6 +1,7 @@
 // Which tenders are new to someone. Kept free of the database so the rules can
 // be tested on their own.
 
+import { whyNot, type Firm } from "@/lib/firm-jobs";
 import { isInPlaces } from "@/lib/procurement/places";
 import type { OpportunityRow } from "@/lib/procurement/types";
 
@@ -13,11 +14,16 @@ export type AlertTender = Pick<
   OpportunityRow,
   | "id"
   | "title"
+  | "description"
+  | "lot_titles"
   | "buyer_name"
   | "region"
   | "buyer_region"
   | "source_name"
   | "value_amount"
+  | "contract_start_at"
+  | "contract_end_at"
+  | "framework_flag"
   | "deadline_at"
   | "published_at"
   | "created_at"
@@ -35,6 +41,8 @@ export interface OtherNotice {
 export interface Subscriber {
   regions: string[];
   on_since: string;
+  /** What the firm said on My business, or null if it hasn't. */
+  firm: Firm | null;
 }
 
 /**
@@ -76,6 +84,7 @@ export function newTendersFor(
     const same = others.filter((o) => o.replaced_by === t.id);
     if ([t, ...same].some((n) => alreadySent.has(n.id))) return false;
     if (firstAppeared(t, same) < since) return false;
+    if (subscriber.firm && whyNot(t, subscriber.firm)) return false;
     // A tender that doesn't say where still goes out. Missing work is worse.
     return (
       subscriber.regions.length === 0 ||

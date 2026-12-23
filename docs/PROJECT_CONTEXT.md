@@ -80,6 +80,7 @@ Pushing to `main` deploys to production.
 | Places: codes, regions, counties           | `lib/procurement/places.ts`                                  |
 | Trades: codes, services, keywords          | `lib/trades.ts`                                              |
 | The roofing focus                          | `lib/focus.ts`                                               |
+| Which jobs suit one firm                   | `lib/firm-jobs.ts`                                           |
 | Menu, and what is under "Everything else"  | `components/nav-items.tsx`                                   |
 | The £20 plan: price, who has paid, Stripe  | `lib/price.ts`, `lib/billing.ts`, `app/billing/`             |
 | Grant sources and applications             | `lib/grants/`                                                |
@@ -99,6 +100,11 @@ Pushing to `main` deploys to production.
 - The roofer's menu has five items: Home, Find work, My bids, My business and
   Supplier lists. Add to one of those pages, as a tab or a closed section, before
   adding a sixth. Related pages share tabs through `components/PageTabs.tsx`.
+- Every list of jobs asks `lib/firm-jobs.ts` what suits the firm: Find work, Best
+  for you, Home and the morning email. "All open jobs" marks the ones that don't
+  suit; the others leave them out. A job is only ruled out when its notice makes it
+  plain. The kinds of roof a firm picks are stored with its services.
+- Church and listed building work is only added for firms that pick it.
 - Write for a roofer. No "RFP", "knowledge base", "compliance matrix" or "pipeline"
   on their pages. Bid stages are worded in `lib/bid-stages.ts` and how well a job
   suits a firm in `lib/fit-labels.ts`; don't show percentage scores.

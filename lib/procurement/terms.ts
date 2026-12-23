@@ -25,6 +25,15 @@ export function titleSearchTerms(terms: string[]): string[] {
 }
 
 /**
+ * A PostgREST filter on a regular expression written for JavaScript. Postgres
+ * spells a word boundary \y. Quoting is the same as below.
+ */
+export function patternFilter(column: string, pattern: string): string {
+  const sql = pattern.replaceAll("\\b", "\\y");
+  return `${column}.imatch."${sql.replace(/[\\"]/g, "\\$&")}"`;
+}
+
+/**
  * The same rule as mentionsTerm, as a PostgREST filter on a column. \m is
  * Postgres's start-of-word. Inside PostgREST's quoted values, backslashes and
  * quotes are escaped with a backslash.

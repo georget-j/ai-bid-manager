@@ -110,6 +110,8 @@ function tidyTitle(title: string, max: number): string {
 export function newTendersMessage(o: {
   tenders: AlertTender[];
   regions: string[];
+  /** Were jobs left out because of what the firm said on My business? */
+  tailored: boolean;
   appUrl: string;
   token: string;
   now: Date;
@@ -131,7 +133,7 @@ export function newTendersMessage(o: {
   const manage = o.appUrl + managePath(o.token);
   const why = `You asked for new roofing tenders ${
     o.regions.length > 0 ? `in ${o.regions.join(", ")}` : "across the UK"
-  }.`;
+  }.${o.tailored ? " We leave out jobs that don't match what you told us in My business." : ""}`;
 
   const rows = listed
     .map(

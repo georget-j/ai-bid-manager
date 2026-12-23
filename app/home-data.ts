@@ -13,12 +13,13 @@ import {
   listCandidatesForProfile,
   listOpportunities,
 } from "@/lib/procurement/data";
+import { isInPlaces } from "@/lib/procurement/places";
 import { scoreOpportunity } from "@/lib/procurement/scoring";
 import type {
   OrganisationProfileRow,
   RecommendedAction,
 } from "@/lib/procurement/types";
-import { FOCUS_TENDER_FILTER } from "@/lib/focus";
+import { tenderFilterFor, whyNot } from "@/lib/firm-jobs";
 import { daysUntil } from "@/lib/dates";
 import {
   buildSetupFlow,
@@ -30,6 +31,8 @@ const RECS_SAMPLE = 150;
 const RECS_TOP = 3;
 const GRANT_DEADLINE_WINDOW_DAYS = 14;
 const CLOSING_MAX = 5;
+/** Enough to still find CLOSING_MAX after leaving out what doesn't suit the firm. */
+const CLOSING_SAMPLE = 60;
 const SECTION_TIMEOUT_MS = 5000;
 
 /** One tender in "Best for you". */
@@ -119,6 +122,7 @@ async function tenderRecommendations(
     .filter(
       (s) =>
         s.result.relevant &&
+        s.result.leftOut === null &&
         s.result.fitScore > 0 &&
         !inPipeline.has(s.opp.id) &&
         (s.opp.deadline_at == null || daysUntil(s.opp.deadline_at) >= 0),
@@ -178,20 +182,34 @@ async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
 
 // ── Closing soonest ───────────────────────────────────────────────────────────
 
-/** Open roofing tenders: how many, and the ones that close first. */
-async function openRoofingTenders(): Promise<{
+/**
+ * Open roofing tenders: how many are on Find work, and the ones that close first,
+ * without those that plainly don't suit the firm.
+ */
+async function openRoofingTenders(
+  profile: OrganisationProfileRow | null,
+): Promise<{
   total: number;
   items: ClosingItem[];
 }> {
   const { total, opportunities } = await listOpportunities({
     status: "active",
     deadline: "open",
-    anyOf: FOCUS_TENDER_FILTER,
-    limit: CLOSING_MAX,
+    anyOf: tenderFilterFor(profile),
+    limit: CLOSING_SAMPLE,
   });
+  const suitable = opportunities
+    .filter(
+      (t) =>
+        !profile ||
+        (!whyNot(t, profile) &&
+          (profile.regions.length === 0 ||
+            isInPlaces(t, profile.regions) !== false)),
+    )
+    .slice(0, CLOSING_MAX);
   return {
     total,
-    items: opportunities.flatMap((t) =>
+    items: suitable.flatMap((t) =>
       t.deadline_at
         ? [
             {
@@ -295,7 +313,7 @@ export async function getHomeData(): Promise<HomeData> {
     started,
     currentBids,
   ] = await Promise.all([
-    safe(openRoofingTenders()),
+    safe(openRoofingTenders(profile)),
     profile && orgId
       ? safe(tenderRecommendations(orgId, profile))
       : Promise.resolve([]),
