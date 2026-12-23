@@ -62,9 +62,12 @@ export async function listOpportunities(
   } = opts;
 
   const supabase = getServiceSupabase();
+  // Without a status or a trade, an exact count reads the whole table and times
+  // out. Finding the rows themselves is fast either way.
+  const count = status || opts.anyOf ? "exact" : "estimated";
   let query = supabase
     .from("opportunities")
-    .select(opts.full ? "*" : LIST_COLUMNS, { count: "exact" })
+    .select(opts.full ? "*" : LIST_COLUMNS, { count })
     .order("deadline_at", { ascending: true, nullsFirst: false })
     .range(offset, offset + limit - 1);
 
@@ -105,12 +108,12 @@ export async function listOpportunities(
     query = query.lt("deadline_at", new Date().toISOString());
   }
 
-  const { data, count, error } = await query;
+  const { data, count: total, error } = await query;
   if (error) throw new Error(`Failed to list opportunities: ${error.message}`);
 
   return {
     opportunities: (data ?? []) as unknown as OpportunityRow[],
-    total: count ?? 0,
+    total: total ?? 0,
   };
 }
 
