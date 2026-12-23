@@ -55,6 +55,7 @@ vi.mock("@/lib/procurement/alerts", () => ({
   matchAlertsForOpportunities: vi.fn(),
 }));
 
+import { fetchSell2WalesMonthBulk } from "@/lib/procurement/connectors/sell2wales-bulk";
 import { withoutContacts } from "@/lib/catalog/archive";
 import { fetchFeedJson, RateLimitedError } from "@/lib/catalog/feed";
 import { sourceState, type SourceHealth } from "@/lib/catalog/health";
@@ -248,6 +249,24 @@ describe("feeds", () => {
     await expect(
       fetchSince({ from: new Date(), to: new Date() }),
     ).rejects.toThrow("sell2wales");
+  });
+
+  it("reports a Welsh month that the backup download couldn't get either", async () => {
+    const form = `<option value="2026-12-01 00:00:00|2026-12-22 00:00:00">Dec</option>`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init?: RequestInit) =>
+        Promise.resolve(
+          new Response(init?.method === "POST" ? "<html>error</html>" : form),
+        ),
+      ),
+    );
+    await expect(fetchSell2WalesMonthBulk("12-2026")).rejects.toThrow(
+      "7 of 7 notice types",
+    );
+    await expect(fetchSell2WalesMonthBulk("11-2026")).rejects.toThrow(
+      "doesn't offer 11-2026",
+    );
   });
 });
 
