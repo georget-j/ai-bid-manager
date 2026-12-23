@@ -6,6 +6,7 @@ import type {
   OpportunityStatus,
   ProcurementSourceName,
 } from "../types";
+import { readAward } from "./award";
 import { isWholeCountry, regionOfPostcode, ukPlace } from "../places";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -167,12 +168,14 @@ export function normalizeOcdsRelease(
   const value: AnyRecord = tender.value ?? r.value ?? {};
 
   const deadlineAt: string | null = tenderPeriod.endDate ?? null;
+  const stage = mapOcdsStage(r.tag);
+  const award = stage === "award" ? readAward(r) : null;
 
   return {
     canonicalOcid: r.ocid ?? null,
     sourceName,
     sourceNoticeId: String(r.id ?? r.ocid ?? crypto.randomUUID()),
-    sourceUrl: r.links?.self ?? null,
+    sourceUrl: r.links?.self ?? award?.noticeUrl ?? null,
     submissionUrl: tender.submissionMethodDetails ?? null,
 
     title: tender.title ?? r.title ?? "Untitled opportunity",
@@ -183,20 +186,22 @@ export function normalizeOcdsRelease(
     buyerRegion: addressRegion(buyer?.address),
 
     noticeType: Array.isArray(r.tag) ? r.tag.join(", ") : null,
-    procurementStage: mapOcdsStage(r.tag),
+    procurementStage: stage,
     status: mapTenderStatus(tender.status, deadlineAt, r.tag),
 
     cpvCodes: extractCpvCodes(tender),
     region: workRegion(tender, buyer?.address),
 
-    valueAmount: value.amount ?? null,
+    // What was paid, rather than what the buyer first expected.
+    valueAmount: award?.value ?? value.amount ?? null,
     valueCurrency: value.currency ?? "GBP",
 
     publishedAt: r.date ?? null,
     updatedAt: r.date ?? null,
     deadlineAt,
-    contractStartAt: contractPeriod.startDate ?? null,
-    contractEndAt: contractPeriod.endDate ?? null,
+    contractStartAt: contractPeriod.startDate ?? award?.startsAt ?? null,
+    contractEndAt: contractPeriod.endDate ?? award?.endsAt ?? null,
+    ...(award && { winners: award.winners, howBought: award.howBought }),
 
     frameworkFlag: Boolean(tender.techniques?.hasFrameworkAgreement),
     lots: normalizeLots(tender.lots ?? []),

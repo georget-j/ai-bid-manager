@@ -27,6 +27,7 @@ export const publicContractsScotlandConnector: ProcurementSourceConnector = {
   sourceName: "public-contracts-scotland",
   displayName: "Public Contracts Scotland",
   baseUrl: BASE_URL,
+  parserVersion: "2", // who won, and what the contract is worth
 
   fetchSince,
 

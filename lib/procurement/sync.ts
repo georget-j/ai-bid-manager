@@ -24,11 +24,16 @@ export interface SyncResult {
   errors: string[];
   hasMore: boolean;
   nextCursor: string | null;
+  /** The whole window was read and stored. */
+  complete: boolean;
 }
 
 // How far back to read again after a parser change. Covers nearly every tender
 // that is still open.
 const REREAD_DAYS = 90;
+const DAY_MS = 24 * 60 * 60 * 1000;
+// A source that keeps failing part of the way through isn't read again for ever.
+const REREAD_GIVE_UP_DAYS = 3;
 const DEFAULT_CADENCE_MINUTES = 20 * 60;
 const LOOKBACK_HOURS = Number(
   process.env.PROCUREMENT_SYNC_LOOKBACK_HOURS ?? "24",
@@ -87,30 +92,25 @@ export async function syncSource(
 
   const now = new Date();
   const parserVersion = connector.parserVersion ?? "1";
-  // The stored notices were read by an older parser, so read them again.
-  const rereading =
+  // The stored notices were read by an older parser. New ones still come first:
+  // this only notes what to read again, and rereadOldNotices does it afterwards.
+  const parserChanged =
     !options.fromDate &&
     options.cursor === undefined &&
     Boolean(sourceRow) &&
     (sourceRow.parser_version ?? "1") !== parserVersion;
-  const rereadFrom = new Date(
-    now.getTime() - REREAD_DAYS * 24 * 60 * 60 * 1000,
-  );
   const from =
     options.fromDate ??
-    (rereading
-      ? rereadFrom
-      : sourceRow?.last_successful_sync_at
-        ? new Date(
-            new Date(sourceRow.last_successful_sync_at).getTime() -
-              OVERLAP_MINUTES * 60 * 1000,
-          )
-        : new Date(now.getTime() - LOOKBACK_HOURS * 60 * 60 * 1000));
+    (sourceRow?.last_successful_sync_at
+      ? new Date(
+          new Date(sourceRow.last_successful_sync_at).getTime() -
+            OVERLAP_MINUTES * 60 * 1000,
+        )
+      : new Date(now.getTime() - LOOKBACK_HOURS * 60 * 60 * 1000));
   // An unfinished walk keeps the end date it started with.
   const resuming =
     options.cursor === undefined &&
     !options.fromDate &&
-    !rereading &&
     Boolean(sourceRow?.last_cursor);
   const to =
     options.toDate ??
@@ -121,7 +121,7 @@ export async function syncSource(
   const startCursor: string | null =
     options.cursor !== undefined
       ? (options.cursor ?? null)
-      : options.fromDate || rereading
+      : options.fromDate
         ? null
         : (sourceRow?.last_cursor ?? null);
 
@@ -181,6 +181,7 @@ export async function syncSource(
           errors: [msg],
           hasMore: false,
           nextCursor: null,
+          complete: false,
         };
       }
       errors.push(`page ${totalPages + 1} fetch: ${msg}`);
@@ -375,10 +376,15 @@ export async function syncSource(
         // Everything up to `to` is stored only once the walk is finished.
         last_successful_sync_at: complete
           ? to.toISOString()
-          : rereading
-            ? from.toISOString() // if the walk breaks off, start it over
-            : sourceRow?.last_successful_sync_at,
-        ...(rereading && { parser_version: parserVersion }),
+          : sourceRow?.last_successful_sync_at,
+        ...(parserChanged && {
+          parser_version: parserVersion,
+          reread_from: new Date(
+            now.getTime() - REREAD_DAYS * DAY_MS,
+          ).toISOString(),
+          reread_to: now.toISOString(),
+          reread_cursor: null,
+        }),
         last_cursor: hasMoreAfterCap ? currentCursor : null,
         window_to: hasMoreAfterCap ? to.toISOString() : null,
         next_due_at: nextDueAt(
@@ -413,7 +419,52 @@ export async function syncSource(
     errors,
     hasMore: hasMoreAfterCap,
     nextCursor: hasMoreAfterCap ? currentCursor : null,
+    complete,
   };
+}
+
+/**
+ * Carry on reading a source's last 90 days again after a parser change, for as long
+ * as `timeBudgetMs` allows. Call it after the routine sync, so new notices never
+ * wait for old ones. Null when there is nothing to read again.
+ */
+export async function rereadOldNotices(
+  connector: ProcurementSourceConnector,
+  options: { maxPages: number; timeBudgetMs: number },
+): Promise<SyncResult | null> {
+  const supabase = getServiceSupabase();
+  const { data: row } = await supabase
+    .from("sources")
+    .select("*")
+    .eq("name", connector.sourceName)
+    .single();
+  if (!row?.reread_from || !row.reread_to) return null;
+
+  const result = await syncSource(connector, {
+    ...options,
+    fromDate: new Date(row.reread_from),
+    toDate: new Date(row.reread_to),
+    cursor: row.reread_cursor ?? null,
+    backfill: true,
+  });
+  const tooOld =
+    Date.now() - Date.parse(row.reread_to) > REREAD_GIVE_UP_DAYS * DAY_MS;
+  const over = result.complete || tooOld;
+  if (tooOld && !result.complete) {
+    console.error(
+      `[reread] ${connector.sourceName}: stopped early. ${result.errors[0] ?? ""}`,
+    );
+  }
+  await supabase
+    .from("sources")
+    .update({
+      // With no place to carry on from, the next call starts the window again.
+      // Notices already read are skipped.
+      reread_cursor: over ? null : result.nextCursor,
+      ...(over && { reread_from: null, reread_to: null }),
+    })
+    .eq("name", connector.sourceName);
+  return result;
 }
 
 function chunk<T>(arr: T[], size: number): T[][] {
@@ -447,6 +498,8 @@ function toOpportunityRow(opp: NormalizedOpportunity): Record<string, unknown> {
     deadline_at: opp.deadlineAt ?? null,
     contract_start_at: opp.contractStartAt ?? null,
     contract_end_at: opp.contractEndAt ?? null,
+    winners: opp.winners ?? null,
+    how_bought: opp.howBought ?? null,
     framework_flag: opp.frameworkFlag ?? false,
     lots: opp.lots ?? null,
     documents: opp.documents ?? null,

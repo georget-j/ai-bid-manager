@@ -11,6 +11,7 @@ export interface PageTab {
 export const FIND_WORK_TABS: PageTab[] = [
   { href: "/opportunities", label: "All open jobs" },
   { href: "/my-opportunities", label: "Best for you" },
+  { href: "/local-buyers", label: "Buyers" },
 ];
 
 export const BUSINESS_TABS: PageTab[] = [

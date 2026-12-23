@@ -77,6 +77,7 @@ export default async function BuyerDetailPage({
       "id, title, status, procurement_stage, value_amount, value_currency, deadline_at, published_at, created_at, cpv_codes, region",
     )
     .eq("buyer_name", buyerName)
+    .is("replaced_by", null)
     .order("published_at", { ascending: false, nullsFirst: false })
     .limit(1000);
 

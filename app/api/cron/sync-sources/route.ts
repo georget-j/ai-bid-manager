@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { syncSource } from "@/lib/procurement/sync";
+import { rereadOldNotices, syncSource } from "@/lib/procurement/sync";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { pruneRawReceipts } from "@/lib/catalog-retention";
 import { CONNECTORS } from "@/lib/procurement/connectors";
@@ -49,14 +49,6 @@ export async function GET(request: NextRequest) {
     return 0;
   });
 
-  if (enabled.length === 0) {
-    return NextResponse.json({
-      message: "Nothing is due",
-      results: [],
-      listPagesChecked: await listPages,
-    });
-  }
-
   // Pull as much as fits in the function's time budget rather than a tiny fixed
   // page cap (was 5 pages ≈ 500 notices/run). Higher cap + per-source wall-clock
   // budget under maxDuration; anything not reached resumes via the saved cursor.
@@ -95,8 +87,47 @@ export async function GET(request: NextRequest) {
           ],
           hasMore: false,
           nextCursor: null,
+          complete: false,
         },
   );
+
+  // ── Old notices to read again after a parser change ──────────────────────
+  // Only once the new ones are in, with whatever time is left.
+  const reread: Array<Record<string, unknown>> = [];
+  const { data: toReread } = await supabase
+    .from("sources")
+    .select("name")
+    .eq("enabled", true)
+    .not("reread_from", "is", null);
+  for (const { name } of toReread ?? []) {
+    const connector = CONNECTORS.find((c) => c.sourceName === name);
+    const remaining = OVERALL_BUDGET_MS - (Date.now() - startedAt);
+    if (!connector || remaining < 30_000) continue;
+    try {
+      const res = await rereadOldNotices(connector, {
+        maxPages: MAX_PAGES,
+        timeBudgetMs: remaining,
+      });
+      if (res) {
+        reread.push({
+          source: name,
+          fetched: res.fetched,
+          complete: res.complete,
+          errors: res.errors.slice(0, 3),
+        });
+      }
+    } catch (err) {
+      console.error(`[cron/sync-sources] reread ${name}:`, err);
+    }
+  }
+
+  if (enabled.length === 0 && reread.length === 0) {
+    return NextResponse.json({
+      message: "Nothing is due",
+      results: [],
+      listPagesChecked: await listPages,
+    });
+  }
 
   // ── Bounded rolling historical catch-up ──────────────────────────────────
   // If wall-clock budget remains, sweep ONE source one window further back into
@@ -196,6 +227,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     results,
+    reread,
     catchUp,
     copiesChanged,
     listPagesChecked: await listPages,
