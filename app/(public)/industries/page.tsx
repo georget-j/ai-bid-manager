@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CONTACT_EMAIL } from "@/lib/product";
 
 export const metadata = {
   title: "Industries — UK Bid Intelligence",
@@ -171,9 +172,11 @@ export default function IndustriesPage() {
           <Link href="/login" className="btn primary">
             Start free
           </Link>
-          <Link href="/contact" className="btn ghost">
-            Talk to us
-          </Link>
+          {CONTACT_EMAIL && (
+            <Link href="/contact" className="btn ghost">
+              Talk to us
+            </Link>
+          )}
         </div>
       </div>
     </>
