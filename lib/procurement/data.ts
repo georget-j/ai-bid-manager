@@ -65,56 +65,110 @@ export async function listOpportunities(
   // Without a status or a trade, an exact count reads the whole table and times
   // out. Finding the rows themselves is fast either way.
   const count = status || opts.anyOf ? "exact" : "estimated";
-  let query = supabase
-    .from("opportunities")
-    .select(opts.full ? "*" : LIST_COLUMNS, { count })
-    .order("deadline_at", { ascending: true, nullsFirst: false })
-    .range(offset, offset + limit - 1);
 
-  // One row per tender: leave out older versions and other sources' copies.
-  if (!status || status === "active" || status === "planned") {
-    query = query.is("replaced_by", null);
-  }
-  if (status) query = query.eq("status", status);
-  if (stage) query = query.eq("procurement_stage", stage);
-  if (region) query = query.ilike("region", `%${region}%`);
-  if (buyer) query = query.ilike("buyer_name", `%${buyer}%`);
-  if (search) query = query.ilike("title", `%${search}%`);
-  if (source) query = query.eq("source_name", source);
-  // CPV division prefix: cpv_search is space-padded so "% 72%" = a code starting with 72.
-  if (sector) query = query.ilike("cpv_search", `% ${sector}%`);
-  if (opts.anyOf) {
-    const filters = [
-      ...opts.anyOf.cpvPrefixes.map((p) => `cpv_search.ilike."% ${p}%"`),
-      ...opts.anyOf.titleTerms.map(titleTermFilter),
-    ];
-    if (filters.length > 0) query = query.or(filters.join(","));
-  }
-  if (valueMin != null) query = query.gte("value_amount", valueMin);
-  if (valueMax != null) query = query.lte("value_amount", valueMax);
+  function filtered(select: { count?: "exact" | "estimated"; head?: boolean }) {
+    let query = supabase
+      .from("opportunities")
+      .select(opts.full ? "*" : LIST_COLUMNS, select);
 
-  // Deadline status, computed against now.
+    // One row per tender: leave out older versions and other sources' copies.
+    if (!status || status === "active" || status === "planned") {
+      query = query.is("replaced_by", null);
+    }
+    if (status) query = query.eq("status", status);
+    if (stage) query = query.eq("procurement_stage", stage);
+    if (region) query = query.ilike("region", `%${region}%`);
+    if (buyer) query = query.ilike("buyer_name", `%${buyer}%`);
+    if (search) query = query.ilike("title", `%${search}%`);
+    if (source) query = query.eq("source_name", source);
+    // CPV division prefix: cpv_search is space-padded so "% 72%" = a code starting with 72.
+    if (sector) query = query.ilike("cpv_search", `% ${sector}%`);
+    if (opts.anyOf) {
+      const filters = [
+        ...opts.anyOf.cpvPrefixes.map((p) => `cpv_search.ilike."% ${p}%"`),
+        ...opts.anyOf.titleTerms.map(titleTermFilter),
+      ];
+      if (filters.length > 0) query = query.or(filters.join(","));
+    }
+    if (valueMin != null) query = query.gte("value_amount", valueMin);
+    if (valueMax != null) query = query.lte("value_amount", valueMax);
+    return query;
+  }
+
+  const now = new Date();
+
   if (deadline === "open") {
-    // Drop milliseconds: the dot in ".789Z" can confuse PostgREST's or-filter parser.
-    const nowIso = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-    query = query.or(`deadline_at.gte.${nowIso},deadline_at.is.null`);
-  } else if (deadline === "soon") {
-    const now = new Date();
+    // Open means a future deadline or none. Asked for together, the database walks
+    // every expired notice before it reaches the first open one, which can time
+    // out. Asked for separately, each half goes straight to its rows. Notices
+    // with no deadline come last, newest first.
+    const nowIso = now.toISOString();
+    const [dated, datedCount, undatedCount] = await Promise.all([
+      filtered({})
+        .gte("deadline_at", nowIso)
+        .order("deadline_at", { ascending: true })
+        .range(offset, offset + limit - 1),
+      filtered({ count, head: true }).gte("deadline_at", nowIso),
+      filtered({ count, head: true }).is("deadline_at", null),
+    ]);
+    const rows = rowsOrThrow(dated);
+    const datedTotal = countOrThrow(datedCount);
+    const undatedTotal = countOrThrow(undatedCount);
+
+    const missing = limit - rows.length;
+    if (missing > 0 && undatedTotal > 0) {
+      // An estimated count can be out, so rows found here outrank it.
+      const start = rows.length > 0 ? 0 : Math.max(0, offset - datedTotal);
+      rows.push(
+        ...rowsOrThrow(
+          await filtered({})
+            .is("deadline_at", null)
+            .order("published_at", { ascending: false, nullsFirst: false })
+            .order("id", { ascending: true })
+            .range(start, start + missing - 1),
+        ),
+      );
+    }
+    return { opportunities: rows, total: datedTotal + undatedTotal };
+  }
+
+  let query = filtered({ count });
+  if (deadline === "soon") {
     const soon = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     query = query
       .gte("deadline_at", now.toISOString())
       .lte("deadline_at", soon.toISOString());
   } else if (deadline === "closed") {
-    query = query.lt("deadline_at", new Date().toISOString());
+    query = query.lt("deadline_at", now.toISOString());
   }
 
-  const { data, count: total, error } = await query;
-  if (error) throw new Error(`Failed to list opportunities: ${error.message}`);
+  const result = await query
+    .order("deadline_at", { ascending: true, nullsFirst: false })
+    .range(offset, offset + limit - 1);
 
-  return {
-    opportunities: (data ?? []) as unknown as OpportunityRow[],
-    total: total ?? 0,
-  };
+  return { opportunities: rowsOrThrow(result), total: result.count ?? 0 };
+}
+
+type ListError = { message: string } | null;
+
+function rowsOrThrow(result: {
+  data: unknown;
+  error: ListError;
+}): OpportunityRow[] {
+  if (result.error)
+    throw new Error(`Failed to list opportunities: ${result.error.message}`);
+  return (result.data ?? []) as OpportunityRow[];
+}
+
+function countOrThrow(result: {
+  count: number | null;
+  error: ListError;
+}): number {
+  if (result.error)
+    throw new Error(
+      `Failed to count opportunities: ${result.error.message || "timed out"}`,
+    );
+  return result.count ?? 0;
 }
 
 /**
