@@ -13,7 +13,8 @@ taken on 22 December 2026.
 | Sell2Wales | API, a whole month at a time | not measured: the API was returning errors | Every 6 hours |
 | ProContract | Public web pages | about 11 a day, 600 open | Daily |
 | Grant sources | See `lib/grants/connectors/` | not measured | Daily |
-| Supplier lists and other portals | By hand, `manual_sources` table | | Every 30 days |
+| Supplier lists | From the notices above, and buyers' own pages. See below | | Hourly, and weekly |
+| Other portals | By hand, `manual_sources` table | | Every 30 days |
 
 About three quarters of the tender notices are awards, not work to bid for.
 
@@ -38,6 +39,38 @@ again. For Find a Tender that takes most of a day, and new tenders can arrive la
 while it runs.
 
 Every run is a row in `source_runs`. The sources page shows the current state.
+
+## How supplier lists stay current
+
+The rows of `manual_sources` with the kind `supplier-list` are looked after in two
+ways, both from the same timer.
+
+**From official notices** (`lib/catalog/list-notices.ts`), on every new notice from
+Find a Tender and Public Contracts Scotland:
+
+- A notice that sets up a dynamic market, a dynamic purchasing system or an approved
+  list, is for building work, and names roofing or a roofing code becomes a new row
+  with `found_automatically` set. The page says nobody has read it yet. To adopt
+  one, read it, fill in the rules, and set `found_automatically` to false and
+  `checked_on` to the day.
+- `notice_keys` holds what a list is known by: its ocid, and its title and buyer, so
+  the copy on another site isn't added twice. **Fill it in when you add a list by
+  hand**, or the site may add the same list again.
+- When the buyer ends a list, it closes. A new end date is copied over. A change we
+  can't read sets `page_changed_on`.
+- Contracts Finder isn't used to find lists, because its lists are nearly all copies.
+  A list that is only there won't be found.
+
+**From the buyer's page** (`lib/catalog/list-pages.ts`), once a week, three pages a
+run. It keeps a fingerprint of the lines about joining. If they differ on two looks a
+day apart, or the page has gone, it sets `page_changed_on`. It never changes what we
+say about the list. It keeps to robots.txt and leaves alone sites that refuse
+robots or are shared by many buyers.
+
+`page_changed_on` later than `checked_on` shows a warning on the page, and puts the
+list under "Due a check by hand" on the sources page. Reading it again and setting
+`checked_on` clears both. A list with neither a notice nor a readable page is due a
+check every 30 days, as before.
 
 ## Turning it on
 

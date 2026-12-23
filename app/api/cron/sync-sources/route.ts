@@ -4,6 +4,7 @@ import { getServiceSupabase } from "@/lib/supabase-service";
 import { pruneRawReceipts } from "@/lib/catalog-retention";
 import { CONNECTORS } from "@/lib/procurement/connectors";
 import { markDuplicates } from "@/lib/procurement/duplicates";
+import { checkListPages } from "@/lib/catalog/list-pages";
 import { warnAboutFailingSources } from "@/lib/catalog/warnings";
 
 export const dynamic = "force-dynamic";
@@ -42,8 +43,18 @@ export async function GET(request: NextRequest) {
   );
   const enabled = CONNECTORS.filter((c) => dueNames.has(c.sourceName));
 
+  // A few buyers' pages each time, alongside the sources.
+  const listPages = checkListPages(supabase).catch((err) => {
+    console.error("[cron/sync-sources]", err);
+    return 0;
+  });
+
   if (enabled.length === 0) {
-    return NextResponse.json({ message: "Nothing is due", results: [] });
+    return NextResponse.json({
+      message: "Nothing is due",
+      results: [],
+      listPagesChecked: await listPages,
+    });
   }
 
   // Pull as much as fits in the function's time budget rather than a tiny fixed
@@ -182,5 +193,11 @@ export async function GET(request: NextRequest) {
   await warnAboutFailingSources(supabase, [...dueNames]);
   await pruneRawReceipts("raw_notices");
 
-  return NextResponse.json({ ok: true, results, catchUp, copiesChanged });
+  return NextResponse.json({
+    ok: true,
+    results,
+    catchUp,
+    copiesChanged,
+    listPagesChecked: await listPages,
+  });
 }

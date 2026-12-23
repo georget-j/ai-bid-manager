@@ -230,7 +230,36 @@ const rowStyle = {
   borderBottom: "1px solid var(--border)",
 } as const;
 
+/** Something changed after the facts were read, so the firm should look for itself. */
+function ChangedNote({ list }: { list: Portal }) {
+  if (!list.page_changed_on || list.page_changed_on <= list.checked_on) {
+    return null;
+  }
+  return (
+    <p style={{ ...small, color: "var(--warn)" }}>
+      The buyer’s page or notice changed around {day(list.page_changed_on)},
+      after we last read it. Check the details before you apply.
+    </p>
+  );
+}
+
 function Facts({ list }: { list: Portal }) {
+  if (list.found_automatically && list.source_url) {
+    return (
+      <p style={{ ...small, fontSize: 12.5, color: "var(--muted)" }}>
+        Added automatically from{" "}
+        <a
+          href={list.source_url}
+          target="_blank"
+          rel="noreferrer"
+          style={{ color: "var(--accent)" }}
+        >
+          the buyer’s notice ↗
+        </a>{" "}
+        of {day(list.checked_on)}. Nobody has read it through yet.
+      </p>
+    );
+  }
   return (
     <p style={{ ...small, fontSize: 12.5, color: "var(--muted)" }}>
       {list.source_url && (
@@ -320,6 +349,7 @@ function ListRow({
           {list.needs}
         </p>
       )}
+      <ChangedNote list={list} />
       <p style={{ ...small, color: "var(--ink-2)" }}>
         <strong>Cost:</strong> {list.fee ?? "not stated where we looked."}
       </p>
@@ -413,6 +443,7 @@ function ClosedRow({ list }: { list: Portal }) {
           {list.needs} {list.fee && `Cost: ${list.fee}`}
         </p>
       )}
+      <ChangedNote list={list} />
       <Facts list={list} />
     </div>
   );

@@ -1,7 +1,7 @@
 // Fetching from the government feeds, which stop answering for a while when asked
 // too quickly.
 
-const USER_AGENT =
+export const FEED_USER_AGENT =
   process.env.PROCUREMENT_USER_AGENT ??
   "Mozilla/5.0 (compatible; AIBidManager/1.0; +https://ai-bid-manager.vercel.app)";
 
@@ -30,7 +30,7 @@ export async function fetchFeedJson(
   let waited = 0;
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, {
-      headers: { Accept: "application/json", "User-Agent": USER_AGENT },
+      headers: { Accept: "application/json", "User-Agent": FEED_USER_AGENT },
       signal: AbortSignal.timeout(30_000),
     });
     if (res.ok) return (await res.json()) as Record<string, unknown>;
