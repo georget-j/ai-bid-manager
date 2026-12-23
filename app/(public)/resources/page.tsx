@@ -156,7 +156,7 @@ export default function ResourcesPage() {
           <Link href="/login" className="btn primary">
             Get started
           </Link>
-          <Link href="/how-it-works" className="btn ghost">
+          <Link href="/platform" className="btn ghost">
             How it works
           </Link>
         </div>

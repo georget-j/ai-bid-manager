@@ -3,12 +3,21 @@
 import { useState } from "react";
 import { LoadingDots } from "./LoadingState";
 import { ErrorAlert } from "./ErrorAlert";
+import type { SampleSet } from "@/lib/sample-data";
+
+const DESCRIPTIONS: Record<SampleSet, string> = {
+  roofing:
+    "Load 4 documents from a made-up roofing firm and try drafting answers before you add your own. Delete them before you write a real response, because answers can quote them.",
+  technology:
+    "Load 8 documents from a made-up software company: case studies, security notes and past answers. Delete them before you write a real response, because answers can quote them.",
+};
 
 interface SampleDataLoaderProps {
+  set: SampleSet;
   onSuccess?: () => void;
 }
 
-export function SampleDataLoader({ onSuccess }: SampleDataLoaderProps) {
+export function SampleDataLoader({ set, onSuccess }: SampleDataLoaderProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{
@@ -22,7 +31,11 @@ export function SampleDataLoader({ onSuccess }: SampleDataLoaderProps) {
     setResult(null);
 
     try {
-      const res = await fetch("/api/documents/seed", { method: "POST" });
+      const res = await fetch("/api/documents/seed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ set }),
+      });
       const data = await res.json();
       if (!res.ok)
         throw new Error(
@@ -48,11 +61,7 @@ export function SampleDataLoader({ onSuccess }: SampleDataLoaderProps) {
         <h3 className="text-sm font-semibold text-blue-900 mb-1">
           Just exploring?
         </h3>
-        <p className="text-xs text-blue-700 mb-3">
-          Load 8 sample documents — case studies, security notes and a past
-          answer library — and try drafting answers before you add your own
-          files.
-        </p>
+        <p className="text-xs text-blue-700 mb-3">{DESCRIPTIONS[set]}</p>
         <button
           onClick={handleLoad}
           disabled={loading}

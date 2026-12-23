@@ -119,7 +119,7 @@ export default function CompliancePage() {
             Generate a compliance matrix from any opportunity detail page to
             track tender requirements and draft responses.
           </p>
-          <Link href="/opportunities" className="btn primary">
+          <Link href="/all-tenders" className="btn primary">
             Browse opportunities
           </Link>
         </div>

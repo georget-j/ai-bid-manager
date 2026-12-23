@@ -7,11 +7,11 @@ import { DocumentUpload } from "@/components/DocumentUpload";
 import { SampleDataLoader } from "@/components/SampleDataLoader";
 
 const STARTER_CHECKLIST = [
-  "Your capability statement or company overview",
-  "2–3 case studies of work you're proud of",
-  "Certifications and accreditations (ISO 27001, Cyber Essentials…)",
-  "Key policies — security, quality, environmental",
-  "A past bid you won",
+  "A short overview of your firm",
+  "2 or 3 roofing jobs you're proud of, with the value and the result",
+  "Insurance certificates and accreditations, such as CHAS or Constructionline",
+  "Your health and safety, quality and environmental policies",
+  "A past tender response, if you have one",
 ];
 
 export default function DocumentsPage() {
@@ -35,16 +35,11 @@ export default function DocumentsPage() {
     <div>
       <div className="page-head">
         <div className="title-block">
-          <div className="eyebrow" style={{ marginBottom: 6 }}>
-            Evidence
-          </div>
-          <h1>
-            Evidence <em>library</em>
-          </h1>
+          <h1>My documents</h1>
           <p className="subtitle">
-            Everything here is what the AI quotes when drafting your tender and
-            grant answers — the more you add, the stronger and better-evidenced
-            your answers get.
+            Your past jobs, policies and certificates. Your tender answers are
+            drafted from these and your business details, so the more you add,
+            the better they get.
           </p>
         </div>
       </div>
@@ -77,7 +72,7 @@ export default function DocumentsPage() {
         /* Teaching first-run state: what to upload, the dropzone, and sample data */
         <div className="card card-pad" style={{ marginBottom: 36 }}>
           <div className="eyebrow" style={{ marginBottom: 8 }}>
-            Start your library
+            Start here
           </div>
           <h2 style={{ fontSize: 17, margin: "0 0 6px" }}>
             Add the documents you already have
@@ -89,7 +84,7 @@ export default function DocumentsPage() {
               margin: "0 0 10px",
             }}
           >
-            Most teams start with:
+            Most firms start with:
           </p>
           <ul
             style={{
@@ -124,13 +119,13 @@ export default function DocumentsPage() {
           </ul>
           <DocumentUpload onSuccess={handleNewDoc} />
           <div style={{ marginTop: 18 }}>
-            <SampleDataLoader onSuccess={handleNewDoc} />
+            <SampleDataLoader set="roofing" onSuccess={handleNewDoc} />
           </div>
         </div>
       ) : (
         <div className="card card-pad" style={{ marginBottom: 36 }}>
           <div className="eyebrow" style={{ marginBottom: 10 }}>
-            Add to your library
+            Add a document
           </div>
           <DocumentUpload onSuccess={handleNewDoc} />
         </div>

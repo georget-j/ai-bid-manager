@@ -39,8 +39,7 @@ export interface SetupFlowInput {
   /** 0–100 — see profileCompletenessPct below. */
   profileCompletenessPct: number;
   kbDocCount: number;
-  tenderMatchCount: number;
-  grantMatchCount: number;
+  matchCount: number;
   hasAnyDraft: boolean;
 }
 
@@ -52,12 +51,9 @@ export function buildSetupFlow(input: SetupFlowInput): SetupFlow {
     profileExists,
     profileCompletenessPct: pct,
     kbDocCount,
-    tenderMatchCount,
-    grantMatchCount,
+    matchCount,
     hasAnyDraft,
   } = input;
-
-  const matchCount = tenderMatchCount + grantMatchCount;
 
   const steps: SetupStep[] = [];
 
@@ -66,8 +62,8 @@ export function buildSetupFlow(input: SetupFlowInput): SetupFlow {
   steps.push({
     key: "profile",
     number: 1,
-    label: "Add your organisation profile",
-    help: "Tell us what you do, where you work, and who you help — it powers every match.",
+    label: "Tell us about your business",
+    help: "Where you work, the size of job you want, your insurance and accreditations.",
     href: "/profile",
     status: profileExists ? "done" : "todo",
     detail: !profileExists
@@ -83,8 +79,8 @@ export function buildSetupFlow(input: SetupFlowInput): SetupFlow {
   steps.push({
     key: "evidence",
     number: 2,
-    label: "Upload 2–3 evidence documents",
-    help: "Case studies, policies and past answers — your drafts are built from these.",
+    label: "Upload 2 or 3 documents",
+    help: "Past jobs, policies and certificates. Your answers are drafted from these.",
     href: "/documents",
     status: evidenceDone ? "done" : "todo",
     detail: evidenceDone
@@ -95,34 +91,20 @@ export function buildSetupFlow(input: SetupFlowInput): SetupFlow {
   });
 
   // 3 — matches. Derived, not clicked: it completes the moment matching finds
-  // anything. Link to whichever side actually has results.
+  // anything.
   const matchesDone = matchCount > 0;
-  const matchesHref =
-    tenderMatchCount === 0 && grantMatchCount > 0
-      ? "/my-grants"
-      : "/my-opportunities";
   steps.push({
     key: "matches",
     number: 3,
     label: "See your matches",
-    help: "Open tenders and grants that look like a fit for your organisation.",
-    href: matchesHref,
+    help: "Open tenders that suit your business.",
+    href: "/my-opportunities",
     status: matchesDone ? "done" : "todo",
     detail: matchesDone
-      ? [
-          tenderMatchCount > 0
-            ? `${tenderMatchCount} tender${tenderMatchCount === 1 ? "" : "s"}`
-            : null,
-          grantMatchCount > 0
-            ? `${grantMatchCount} grant${grantMatchCount === 1 ? "" : "s"}`
-            : null,
-        ]
-          .filter(Boolean)
-          .join(" and ") +
-        (matchCount === 1 ? " looks like a fit" : " look like a fit")
+      ? `${matchCount} tender${matchCount === 1 ? " looks" : "s look"} like a fit`
       : profileExists
-        ? "No matches yet — they appear as new tenders and grants arrive"
-        : "Add your profile first and we'll find them",
+        ? "No matches yet — they appear as new tenders arrive"
+        : "Add your business first and we'll find them",
   });
 
   // 4 — first response.
@@ -131,7 +113,7 @@ export function buildSetupFlow(input: SetupFlowInput): SetupFlow {
     number: 4,
     label: "Start your first response",
     help: "Pick a match and we'll guide you through it question by question.",
-    href: grantMatchCount > 0 ? "/my-grants" : "/my-opportunities",
+    href: "/my-opportunities",
     status: hasAnyDraft ? "done" : "todo",
     detail: hasAnyDraft
       ? "First response started — keep going"
@@ -388,7 +370,8 @@ export function computeProfileSections(
 }
 
 /**
- * 0–100 weighted completeness across every section. Computed from the stored
+ * 0–100 weighted completeness across every section except grants, which most
+ * firms here never apply for. Computed from the stored
  * row shape (arrays, not comma-separated form strings) so the server can
  * reuse it.
  */
@@ -396,7 +379,7 @@ export function profileCompletenessPct(
   p: ProfileCompletenessFields | null,
 ): number {
   if (!p) return 0;
-  const defs = sectionDefs(p);
+  const defs = sectionDefs(p).filter((def) => def.id !== "grant-readiness");
   const totalWeight = defs.reduce((sum, def) => sum + def.weight, 0);
   const score = defs.reduce(
     (sum, def) =>

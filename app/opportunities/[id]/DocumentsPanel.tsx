@@ -210,7 +210,7 @@ function DocRow({
               href={`/opportunities/${opportunityId}/rfp`}
               style={{ color: "var(--accent)" }}
             >
-              RFP Response tab
+              &ldquo;Your response&rdquo; tab
             </a>
             .
           </p>
@@ -231,7 +231,7 @@ function DocRow({
               href={`/opportunities/${opportunityId}/rfp`}
               style={{ color: "#b45309", textDecoration: "underline" }}
             >
-              RFP Response tab
+              &ldquo;Your response&rdquo; tab
             </a>
             .
           </p>

@@ -159,7 +159,7 @@ export default async function BuyersPage() {
             <Link href="/sources" className="btn primary">
               Connect a source
             </Link>
-            <Link href="/opportunities" className="btn ghost">
+            <Link href="/all-tenders" className="btn ghost">
               Browse opportunities
             </Link>
           </div>
