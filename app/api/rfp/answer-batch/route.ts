@@ -7,12 +7,15 @@ import { streamRFPResponse, createDeltaThrottle } from "@/lib/generation";
 import { verifyCitations } from "@/lib/citations";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { getOrgProfile } from "@/lib/procurement/data";
+import { getSupplierPack } from "@/lib/supplier-pack/data";
+import { firmChunk } from "@/lib/supplier-pack/facts";
 import { computeRoutingCandidates } from "@/lib/review-routing";
 import { getRequestOrgId } from "@/lib/org";
 import { withWordLimit } from "@/lib/prompts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AnswerBatchQuestionSchema } from "@/lib/schema";
-import type { RFPContext, RFPResponse } from "@/lib/schema";
+import type { RetrievedChunk, RFPContext, RFPResponse } from "@/lib/schema";
 
 const BatchRequestSchema = z.object({
   rfp_title: z.string().optional(),
@@ -71,12 +74,13 @@ async function processQuestion(
   completed: CompletedAnswer[],
   orgId: string | null,
   collection: string | null,
+  firm: RetrievedChunk | null,
   rfpContext: RFPContext | undefined,
   signal: AbortSignal,
 ): Promise<"ok" | "failed" | "aborted"> {
   emit("start", { question_id: question.id });
   try {
-    const [{ data: queryRecord }, retrievedChunks] = await Promise.all([
+    const [{ data: queryRecord }, found] = await Promise.all([
       supabase
         .from("queries")
         .insert({
@@ -108,6 +112,8 @@ async function processQuestion(
       }),
     ]);
 
+    const retrievedChunks = firm ? [firm, ...found] : found;
+
     // Stream the draft as it is written so the user sees progress instead of
     // a 12–25s blank wait. 'delta' carries the FULL text so far (not a diff).
     const throttle = createDeltaThrottle(DELTA_INTERVAL_MS);
@@ -133,7 +139,8 @@ async function processQuestion(
       await supabase.from("query_results").insert({
         query_id: queryRecord.id,
         answer: response,
-        retrieved_chunk_ids: [...retrievedIds],
+        // A uuid column, so the firm's own details can't be listed in it.
+        retrieved_chunk_ids: found.map((c) => c.id),
       });
 
       completed.push({
@@ -322,6 +329,16 @@ export async function POST(request: NextRequest) {
           .map((q, index) => ({ q, index }))
           .filter(({ index }) => !completedIndexes.has(index));
 
+        // A form uploaded on its own, such as a supplier list's questionnaire,
+        // is about the firm, so its own details are a source for every answer.
+        const firm =
+          orgId && !collection && !opportunityId
+            ? firmChunk(
+                await getOrgProfile(orgId),
+                await getSupplierPack(orgId),
+              )
+            : null;
+
         // Sliding-window worker pool: each worker pulls the next question as
         // soon as it finishes its current one, so one slow question never
         // holds up an entire wave of five.
@@ -347,6 +364,7 @@ export async function POST(request: NextRequest) {
                 completed,
                 orgId,
                 collection,
+                firm,
                 rfpContext,
                 abort.signal,
               );

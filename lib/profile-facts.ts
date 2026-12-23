@@ -8,7 +8,7 @@ import {
   type InsuranceLine,
   type OrganisationProfileRow,
 } from "@/lib/procurement/types";
-import type { CoverFact } from "@/lib/export-response-docx";
+import type { CoverFact } from "@/lib/docx-kit";
 import type { RetrievedChunk } from "@/lib/schema";
 
 /** Stands in for a chunk id, so citations to the profile pass verifyCitations. */
@@ -125,6 +125,29 @@ export function profileFacts(
   );
 
   return facts.filter((f): f is string => f !== null);
+}
+
+/** Current cover as table rows: type, amount, insurer and policy, expiry. */
+export function insuranceRows(
+  profile: OrganisationProfileRow,
+  now: Date = new Date(),
+): string[][] {
+  const today = now.toISOString().slice(0, 10);
+  const insurance = normaliseInsurance(profile.insurance);
+  return (Object.keys(INSURANCE_LABELS) as InsuranceLine[]).flatMap((line) => {
+    const cover = insurance?.[line];
+    if (!cover?.amount) return [];
+    if (cover.expires_at && cover.expires_at.slice(0, 10) < today) return [];
+    return [
+      [
+        INSURANCE_LABELS[line].replace(" insurance", ""),
+        money(cover.amount),
+        [cover.insurer, cover.policy_number].filter(Boolean).join(", ") ||
+          "On the certificate",
+        cover.expires_at ? date(cover.expires_at) : "On the certificate",
+      ],
+    ];
+  });
 }
 
 export function profileChunk(

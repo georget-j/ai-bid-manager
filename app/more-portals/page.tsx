@@ -79,7 +79,7 @@ function PortalList({
 }
 
 export default async function MorePortalsPage() {
-  const { supplierLists, portals, checkedOn } = await listPortals();
+  const { portals, checkedOn } = await listPortals();
   const checked = new Date(checkedOn).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
@@ -103,11 +103,18 @@ export default async function MorePortalsPage() {
           search for you.
         </p>
       </div>
-      <PortalList
-        title="Supplier lists to join"
-        intro="Many buyers only invite firms on a list. You apply once, then compete for jobs as they come up. Joining doesn't guarantee work."
-        portals={supplierLists}
-      />
+      <Link
+        href="/supplier-lists"
+        className="card card-pad"
+        style={{ display: "block", marginBottom: 36, color: "inherit" }}
+      >
+        <strong style={{ color: "var(--accent)" }}>
+          Looking for supplier lists to join?
+        </strong>
+        <p style={{ fontSize: 13, color: "var(--ink-2)", margin: "4px 0 0" }}>
+          They have their own page now, with help on the paperwork.
+        </p>
+      </Link>
       <PortalList
         title="Sites to search"
         intro="Some of the work here never appears on the national sites."

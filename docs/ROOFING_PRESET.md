@@ -38,7 +38,7 @@ A response has to read as if the owner wrote it, and look like a good company se
   away from roofing.
 - Answers use a few marks (`###`, `-`, `>`, `**`, and tables). `lib/answer-format.ts`
   reads them for both the page and the Word file.
-- `lib/export-response-docx.ts` builds the Word file. Line spacing needs its rule spelled
+- `lib/export-response-docx.ts` builds the Word file from `lib/docx-kit.ts`. Line spacing needs its rule spelled
   out and the ZIP must not list folders, or some viewers overlap lines or refuse the file.
 
 ## Limits

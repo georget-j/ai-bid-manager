@@ -6,7 +6,8 @@ import { generateRFPResponse } from "@/lib/generation";
 import { verifyCitations } from "@/lib/citations";
 import { withWordLimit } from "@/lib/prompts";
 import { getOpportunity, getOrgProfile } from "@/lib/procurement/data";
-import { profileChunk } from "@/lib/profile-facts";
+import { getSupplierPack } from "@/lib/supplier-pack/data";
+import { firmChunk } from "@/lib/supplier-pack/facts";
 import { answerFields } from "@/lib/opportunity-answers";
 import {
   answerGuide,
@@ -103,7 +104,9 @@ export async function POST(request: NextRequest, { params }: Params) {
 
   // The firm's own details are a source for every answer. When the bid is for a
   // client, the profile describes someone else, so leave it out.
-  const profile = clientId ? null : profileChunk(await getOrgProfile(orgId));
+  const profile = clientId
+    ? null
+    : firmChunk(await getOrgProfile(orgId), await getSupplierPack(orgId));
 
   const opp = await getOpportunity(id);
   const roofingTender = opp && isRoofingTender(opp) ? opp : null;

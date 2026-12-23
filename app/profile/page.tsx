@@ -218,6 +218,19 @@ export default function ProfilePage() {
         )}
       </div>
 
+      <Link
+        href="/supplier-lists#branding"
+        className="card card-pad"
+        style={{ display: "block", marginBottom: 16, color: "inherit" }}
+      >
+        <strong style={{ color: "var(--accent)" }}>
+          Add your logo and colour
+        </strong>
+        <p style={{ fontSize: 13, color: "var(--ink-2)", margin: "4px 0 0" }}>
+          They go on your tender responses and your supplier pack.
+        </p>
+      </Link>
+
       {/* Draft-only AI fill: applies into the form below; Save still decides. */}
       <ProfileAiFill
         profile={form as unknown as Record<string, unknown>}

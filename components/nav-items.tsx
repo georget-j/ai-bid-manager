@@ -351,6 +351,11 @@ export const NAV_MAIN: NavItem[] = [
   { href: "/documents", label: "My documents", icon: ICONS.file },
   { href: "/profile", label: "My business", icon: ICONS.person },
   { href: "/alerts", label: "Alerts", icon: ICONS.bell },
+  {
+    href: "/supplier-lists",
+    label: "Supplier lists",
+    icon: ICONS.checklist,
+  },
   { href: "/more-portals", label: "More portals", icon: ICONS.nodes },
 ];
 

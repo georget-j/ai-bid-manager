@@ -110,6 +110,7 @@ function makeSupabase(
     checkpointRows?: unknown[];
     rpcRows?: RetrievedChunk[];
     fromThrows?: boolean;
+    profile?: Record<string, unknown>;
   } = {},
 ) {
   const calls: ChainCall[] = [];
@@ -127,6 +128,7 @@ function makeSupabase(
       "upsert",
       "eq",
       "single",
+      "maybeSingle",
       "abortSignal",
     ]) {
       chain[m] = (...args: unknown[]) => {
@@ -144,6 +146,10 @@ function makeSupabase(
         result = { data: { id: `query-${++queryN}` }, error: null };
       else if (table === "rfp_run_questions" && local.includes("select"))
         result = { data: opts.checkpointRows ?? [], error: null };
+      else if (table === "organisation_profiles")
+        result = opts.profile
+          ? { data: opts.profile, error: null }
+          : { data: null, error: { message: "no rows" } };
       return Promise.resolve(result).then(onF, onR);
     };
     return chain;
@@ -296,6 +302,38 @@ describe("POST /api/rfp/answer-batch — success", () => {
     // 8 candidates came back from hybrid search (> FINAL_COUNT), yet no
     // gpt-4o-mini rerank call was made.
     expect(mocks.parse).not.toHaveBeenCalled();
+  });
+
+  it("answers a form uploaded on its own from the firm's details too", async () => {
+    const profile = {
+      name: "Hartwell Flat Roofing Ltd",
+      services: ["Roofing"],
+    };
+    const run = async (extra: object) => {
+      const stub = makeSupabase({ profile });
+      mocks.getServiceSupabase.mockReturnValue(stub.client);
+      mocks.streamObject.mockClear();
+      await readSse(
+        await POST(makeRequest({ questions: [question(1, "Q")], ...extra })),
+      );
+      const saved = stub.calls.find(
+        (c) => c.table === "query_results" && c.method === "insert",
+      )!.args[0] as { retrieved_chunk_ids: string[] };
+      return {
+        prompt: JSON.stringify(mocks.streamObject.mock.calls[0]),
+        ids: saved.retrieved_chunk_ids,
+      };
+    };
+
+    const alone = await run({});
+    expect(alone.prompt).toContain("Hartwell Flat Roofing Ltd");
+    // The column holds uuids, and the firm's details don't have one.
+    expect(alone.ids).not.toContain("business-profile");
+
+    const grant = await run({
+      grant_id: "8d9c1f7e-4b2a-4c3d-9e8f-1a2b3c4d5e6f",
+    });
+    expect(grant.prompt).not.toContain("Hartwell Flat Roofing Ltd");
   });
 
   it("replays checkpointed answers and leaves them out of unanswered_ids", async () => {
