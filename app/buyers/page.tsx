@@ -1,3 +1,4 @@
+import { placeLabel } from "@/lib/procurement/places";
 import Link from "next/link";
 import { getServiceSupabase } from "@/lib/supabase";
 
@@ -38,7 +39,7 @@ async function getBuyerStats(): Promise<BuyerRow[]> {
     }>
   ).map((r) => ({
     buyer_name: r.buyer_name,
-    buyer_region: r.buyer_region,
+    buyer_region: placeLabel({ region: r.buyer_region }),
     opp_count: Number(r.opp_count),
     open_count: Number(r.open_count),
     award_count: Number(r.award_count),

@@ -119,6 +119,8 @@ export interface OpportunityRow {
   contract_end_at: string | null;
   framework_flag: boolean;
   lots: NormalizedLot[] | null;
+  /** The lots' names, kept by the database so lists can search them. */
+  lot_titles?: string | null;
   documents: NormalizedDocument[] | null;
   raw_json: unknown | null;
   /** The notice to show instead: a newer version, the award, or another source's copy. */
@@ -150,6 +152,8 @@ export interface SourceRow {
   last_successful_sync_at: string | null;
   last_cursor: string | null;
   last_error: string | null;
+  /** The parser its stored notices were read with. */
+  parser_version?: string;
   created_at: string;
   updated_at: string;
 }
@@ -383,6 +387,11 @@ export interface ProcurementSourceConnector {
    * only open notices, so there is no history to backfill.
    */
   overlapsNational?: boolean;
+  /**
+   * Raise this when a change to normalize() matters for tenders already stored.
+   * The next sync then reads the last 90 days again. Default "1".
+   */
+  parserVersion?: string;
   fetchSince(params: FetchSinceParams): Promise<SourceFetchResult>;
   normalize(raw: unknown): Promise<NormalizedOpportunity[]>;
 }

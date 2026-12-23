@@ -1,3 +1,4 @@
+import { placeLabel } from "@/lib/procurement/places";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOpportunity } from "@/lib/procurement/data";
@@ -100,6 +101,10 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
   ]);
 
   if (!opp) notFound();
+  const buyerPlace = placeLabel({
+    region: opp.buyer_region,
+    source_name: opp.source_name,
+  });
 
   // Fetch question counts for the response status card
   let qCounts = { requirements: 0, questions: 0, total: 0 };
@@ -194,7 +199,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
             {opp.buyer_name && (
               <p style={{ fontSize: 14, color: "var(--ink-2)" }}>
                 {opp.buyer_name}
-                {opp.buyer_region ? ` · ${opp.buyer_region}` : ""}
+                {buyerPlace ? ` · ${buyerPlace}` : ""}
               </p>
             )}
           </div>
@@ -343,7 +348,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
         <div>
           <Row label="Buyer" value={opp.buyer_name} />
           <Row label="Buyer identifier" value={opp.buyer_identifier} />
-          <Row label="Region" value={opp.region ?? opp.buyer_region} />
+          <Row label="Where" value={placeLabel(opp)} />
           <Row
             label="Stage"
             value={STAGE_LABELS[opp.procurement_stage] ?? opp.procurement_stage}

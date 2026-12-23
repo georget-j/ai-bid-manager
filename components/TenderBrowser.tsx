@@ -6,7 +6,8 @@ import Link from "next/link";
 import { listOpportunities } from "@/lib/procurement/data";
 import { getIsOperator } from "@/lib/admin-auth";
 import type { OpportunityRow } from "@/lib/procurement/types";
-import { FOCUS_TENDER_FILTER } from "@/lib/focus";
+import { FOCUS_TENDER_FILTER, focusNote } from "@/lib/focus";
+import { placeLabel } from "@/lib/procurement/places";
 
 function formatValue(amount: number | null | undefined, _currency = "GBP") {
   if (!amount) return null;
@@ -315,9 +316,10 @@ export async function TenderBrowser({
           <input
             name="region"
             defaultValue={region}
-            placeholder="Location…"
+            placeholder="Area, county or city…"
+            aria-label="Area, county or city"
             className="input"
-            style={{ flex: "0 0 130px" }}
+            style={{ flex: "0 0 180px" }}
           />
           <input
             name="valueMin"
@@ -445,6 +447,7 @@ export async function TenderBrowser({
               Number(opp.value_amount) || null,
               opp.value_currency ?? "GBP",
             );
+            const note = roofingOnly ? focusNote(opp) : null;
             return (
               <Link
                 key={opp.id}
@@ -499,6 +502,21 @@ export async function TenderBrowser({
                           Framework
                         </span>
                       )}
+                      {note && (
+                        <span
+                          style={{
+                            fontSize: 10,
+                            padding: "1px 6px",
+                            borderRadius: 999,
+                            background: "#fef3c7",
+                            color: "#92400e",
+                            fontWeight: 600,
+                            flexShrink: 0,
+                          }}
+                        >
+                          {note}
+                        </span>
+                      )}
                     </div>
                     <div
                       style={{
@@ -513,7 +531,7 @@ export async function TenderBrowser({
                       {opp.region && (
                         <>
                           <span>·</span>
-                          <span>{opp.region}</span>
+                          <span>{placeLabel(opp)}</span>
                         </>
                       )}
                       {opp.procurement_stage && (

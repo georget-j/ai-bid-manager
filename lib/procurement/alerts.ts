@@ -1,5 +1,6 @@
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { matchCpvCodes } from "./cpv";
+import { isInPlaces } from "./places";
 import type { OpportunityRow } from "./types";
 
 export interface AlertRule {
@@ -30,7 +31,8 @@ export interface AlertMatch {
 
 /** Returns true if the opportunity matches the alert rule criteria. */
 export function matchesRule(opp: OpportunityRow, rule: AlertRule): boolean {
-  const text = `${opp.title} ${opp.description ?? ""}`.toLowerCase();
+  const text =
+    `${opp.title} ${opp.lot_titles ?? ""} ${opp.description ?? ""}`.toLowerCase();
 
   // Keywords: any match
   if (rule.keywords.length > 0) {
@@ -47,9 +49,8 @@ export function matchesRule(opp: OpportunityRow, rule: AlertRule): boolean {
 
   // Regions: any match
   if (rule.regions.length > 0) {
-    const oppRegion = (opp.region ?? opp.buyer_region ?? "").toLowerCase();
-    const hit = rule.regions.some((r) => oppRegion.includes(r.toLowerCase()));
-    if (!hit) return false;
+    // A notice that doesn't say where still counts. Missing work is worse.
+    if (isInPlaces(opp, rule.regions) === false) return false;
   }
 
   // Buyers: any match (substring)

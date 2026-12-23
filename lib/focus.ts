@@ -6,7 +6,7 @@
 // public pages and the roofing sample documents.
 
 import { cpvPrefix } from "@/lib/procurement/cpv";
-import { titleSearchTerms } from "@/lib/procurement/terms";
+import { mentionsTerm, titleSearchTerms } from "@/lib/procurement/terms";
 import { TRADES } from "@/lib/trades";
 
 const FOCUS_TRADE_ID = "roofing";
@@ -25,3 +25,16 @@ export const FOCUS_TENDER_FILTER = {
   cpvPrefixes: FOCUS_TRADE.cpvCodes.map(cpvPrefix),
   titleTerms: titleSearchTerms(FOCUS_TRADE.keywords),
 };
+
+/** Why a tender is on the list when its title doesn't name the trade. */
+export function focusNote(tender: {
+  title: string;
+  lot_titles?: string | null;
+}): string | null {
+  const names = (text: string) =>
+    FOCUS_TENDER_FILTER.titleTerms.some((t) => mentionsTerm(text, t));
+  if (names(tender.title)) return null;
+  return names(tender.lot_titles ?? "")
+    ? "Roofing is one part"
+    : "May include roofing";
+}

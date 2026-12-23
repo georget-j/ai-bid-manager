@@ -25,11 +25,14 @@ export function titleSearchTerms(terms: string[]): string[] {
 }
 
 /**
- * The same rule as mentionsTerm, as a PostgREST filter on title. \m is
+ * The same rule as mentionsTerm, as a PostgREST filter on a column. \m is
  * Postgres's start-of-word. Inside PostgREST's quoted values, backslashes and
  * quotes are escaped with a backslash.
  */
-export function titleTermFilter(term: string): string {
+export function titleTermFilter(
+  term: string,
+  column: "title" | "lot_titles" = "title",
+): string {
   const pattern = `\\m${escapeRegExp(term)}`;
-  return `title.imatch."${pattern.replace(/[\\"]/g, "\\$&")}"`;
+  return `${column}.imatch."${pattern.replace(/[\\"]/g, "\\$&")}"`;
 }

@@ -1,3 +1,4 @@
+import { placeLabel } from "@/lib/procurement/places";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -74,7 +75,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
     buyer: {
       name: opp.buyer_name,
       identifier: opp.buyer_identifier,
-      region: opp.buyer_region,
+      region: placeLabel({ region: opp.buyer_region }),
       source_url: opp.source_url,
       cpv_codes: opp.cpv_codes,
     },

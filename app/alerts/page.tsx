@@ -1,5 +1,6 @@
 "use client";
 
+import { placeLabel } from "@/lib/procurement/places";
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 
@@ -415,7 +416,7 @@ export default function AlertsPage() {
                                 {opp.region && (
                                   <>
                                     <span>·</span>
-                                    <span>{opp.region}</span>
+                                    <span>{placeLabel(opp)}</span>
                                   </>
                                 )}
                                 {opp.value_amount && (

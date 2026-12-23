@@ -6,6 +6,7 @@ import type {
   OpportunityStatus,
   ProcurementSourceName,
 } from "../types";
+import { isWholeCountry, regionOfPostcode, ukPlace } from "../places";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRecord = Record<string, any>;
@@ -58,27 +59,20 @@ function mapTenderStatus(
   return "unknown";
 }
 
+// A big contract can list dozens of codes, and the one that matters to a trade
+// may be near the end.
+const MAX_CPV_CODES = 50;
+
+/**
+ * Every code on the notice. Under the Procurement Act they are only in each
+ * item's additionalClassifications, with nothing on the tender itself.
+ */
 function extractCpvCodes(tender: AnyRecord): string[] {
-  const codes: string[] = [];
-
-  // Main CPV
-  const main = tender.classification ?? tender.additionalClassifications?.[0];
-  if (main?.id) codes.push(String(main.id));
-
-  // Additional classifications
-  const additional: AnyRecord[] = tender.additionalClassifications ?? [];
-  for (const c of additional) {
-    if (c?.id && !codes.includes(String(c.id))) codes.push(String(c.id));
-  }
-
-  // Items classifications
-  const items: AnyRecord[] = tender.items ?? [];
-  for (const item of items) {
-    const cls = item.classification;
-    if (cls?.id && !codes.includes(String(cls.id))) codes.push(String(cls.id));
-  }
-
-  return codes.slice(0, 10);
+  const codes = [tender, ...((tender.items ?? []) as AnyRecord[])]
+    .flatMap((x) => [x.classification, ...(x.additionalClassifications ?? [])])
+    .filter((c) => c?.id)
+    .map((c) => String(c.id));
+  return [...new Set(codes)].slice(0, MAX_CPV_CODES);
 }
 
 function normalizeLots(lots: unknown[]): NormalizedLot[] {
@@ -132,6 +126,34 @@ function addressRegion(address: AnyRecord | undefined): string | null {
   return address.region ?? address.locality ?? address.countryName ?? null;
 }
 
+/**
+ * Where the work is. Buyers give this per item; the buyer's own office can be the
+ * other end of the country. When they only say "UK", their office is the better
+ * clue.
+ */
+function workRegion(
+  tender: AnyRecord,
+  buyerAddress: AnyRecord | undefined,
+): string | null {
+  const addresses = ((tender.items ?? []) as AnyRecord[]).flatMap(
+    (i) => (i.deliveryAddresses ?? []) as AnyRecord[],
+  );
+  const places = addresses
+    .map((a) => ukPlace(a.region) ?? regionOfPostcode(a.postalCode))
+    .filter((p) => p !== null);
+  const exact = [...new Set(places)].filter((p) => !isWholeCountry(p));
+  if (exact.length > 0) return exact.join(", ");
+  return buyerPlace(buyerAddress) ?? places[0] ?? null;
+}
+
+/** The buyer's place, with its region added when only a town is given. */
+function buyerPlace(address: AnyRecord | undefined): string | null {
+  const given = addressRegion(address);
+  if (!given || ukPlace(given)) return given;
+  const region = regionOfPostcode(address?.postalCode);
+  return region ? `${given.trim()}, ${region}` : given;
+}
+
 export function normalizeOcdsRelease(
   release: unknown,
   sourceName: ProcurementSourceName,
@@ -165,7 +187,7 @@ export function normalizeOcdsRelease(
     status: mapTenderStatus(tender.status, deadlineAt, r.tag),
 
     cpvCodes: extractCpvCodes(tender),
-    region: addressRegion(buyer?.address),
+    region: workRegion(tender, buyer?.address),
 
     valueAmount: value.amount ?? null,
     valueCurrency: value.currency ?? "GBP",

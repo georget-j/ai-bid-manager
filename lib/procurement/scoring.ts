@@ -5,6 +5,7 @@ import type {
   RecommendedAction,
 } from "./types";
 import { matchCpvCodes } from "./cpv";
+import { isInPlaces, placeLabel } from "./places";
 import { mentionsTerm } from "./terms";
 
 export interface ScoringResult {
@@ -52,7 +53,8 @@ export function scoreOpportunity(
   const missingRequirements: string[] = [];
   let score = 0;
 
-  const text = `${opp.title} ${opp.description ?? ""}`.toLowerCase();
+  const text =
+    `${opp.title} ${opp.lot_titles ?? ""} ${opp.description ?? ""}`.toLowerCase();
 
   // CPV match — 20 pts for the same or more specific work, 10 pts when the
   // notice only names a wider category that includes it.
@@ -89,21 +91,19 @@ export function scoreOpportunity(
   }
 
   // Region match — 10 pts
-  const oppRegion = opp.region ?? opp.buyer_region;
-  if (oppRegion && profile.regions.length > 0) {
-    if (
-      profile.regions.some((r) =>
-        oppRegion.toLowerCase().includes(r.toLowerCase()),
-      )
-    ) {
+  if (profile.regions.length > 0) {
+    const inArea = isInPlaces(opp, profile.regions);
+    const where = placeLabel(opp);
+    if (inArea) {
       score += 10;
-      reasons.push(`Matches target region: ${oppRegion}`);
+      reasons.push(`In your area: ${where}`);
+    } else if (inArea === false) {
+      risks.push(`Outside the areas you picked (${where}).`);
     } else {
-      risks.push(
-        `Opportunity region (${oppRegion}) is outside your target regions.`,
-      );
+      score += 5;
+      risks.push("Check where the work is: the notice doesn't say exactly.");
     }
-  } else if (profile.regions.length === 0) {
+  } else {
     score += 5;
     reasons.push(
       "No region restriction set — opportunity is geographically eligible.",

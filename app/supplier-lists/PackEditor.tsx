@@ -300,6 +300,31 @@ function ListRow({
         {list.what} {list.how}{" "}
         <span style={{ color: "var(--muted)" }}>{list.area}.</span>
       </p>
+      <p
+        style={{
+          fontSize: 13,
+          color: "var(--ink-2)",
+          lineHeight: 1.6,
+          margin: "4px 0 0",
+        }}
+      >
+        {list.needs && (
+          <>
+            <strong>You need:</strong> {list.needs}{" "}
+          </>
+        )}
+        {list.fee && (
+          <>
+            <strong>Fee:</strong> {list.fee}
+          </>
+        )}
+        {!list.needs && !list.fee && (
+          <span style={{ color: "var(--muted)" }}>
+            We haven&apos;t read this list&apos;s entry rules or fees yet. Check
+            them before you apply.
+          </span>
+        )}
+      </p>
     </div>
   );
 }

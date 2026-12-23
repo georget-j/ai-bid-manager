@@ -1,3 +1,4 @@
+import { placeLabel } from "@/lib/procurement/places";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const prompt = `You are a UK public procurement intelligence analyst helping a supplier prepare a bid response.
 
 Buyer: ${opp.buyer_name ?? "Unknown"}
-Region: ${opp.buyer_region ?? "Unknown"}
+Region: ${placeLabel({ region: opp.buyer_region }) ?? "Unknown"}
 Current tender: ${opp.title}
 Value: ${opp.value_amount ? `£${opp.value_amount.toLocaleString()} ${opp.value_currency ?? "GBP"}` : "Not specified"}
 Stage: ${opp.procurement_stage}

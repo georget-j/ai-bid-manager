@@ -32,6 +32,11 @@ About three quarters of the tender notices are awards, not work to bid for.
    retried after 30 minutes, doubling to 12 hours, and admins are emailed at the
    third in a row.
 
+Each connector has a `parserVersion`. Raise it when a change to how notices are read
+matters for tenders already stored: the next check then reads the last 90 days
+again. For Find a Tender that takes most of a day, and new tenders can arrive late
+while it runs.
+
 Every run is a row in `source_runs`. The sources page shows the current state.
 
 ## Turning it on
