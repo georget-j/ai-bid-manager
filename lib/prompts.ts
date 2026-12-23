@@ -84,6 +84,7 @@ export function buildUserPrompt(
   query: string,
   chunks: RetrievedChunk[],
   rfpContext?: RFPContext,
+  answerGuide?: string,
 ): string {
   const grant = isGrantContext(rfpContext);
   const contextLines: string[] = [];
@@ -113,7 +114,7 @@ export function buildUserPrompt(
       : "No relevant source chunks were found.";
 
   return `Question: ${query}
-${contextSection}
+${contextSection}${answerGuide ? `\n${answerGuide}\n` : ""}
 Source material (answer only from these chunks — do not invent information):
 
 ${chunksSection}

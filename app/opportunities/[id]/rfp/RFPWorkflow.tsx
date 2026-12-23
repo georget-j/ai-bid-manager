@@ -6,6 +6,7 @@ import { RequirementsSection } from "./RequirementsSection";
 import { QuestionsSection, ExportSection } from "./QuestionsSection";
 import { WinFeePanel } from "./WinFeePanel";
 import { RfpReevaluationSection } from "./RfpReevaluationSection";
+import { isRoofingTender } from "@/lib/response-preset";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -159,6 +160,10 @@ export function RFPWorkflow({
     (QuestionCounts & { sources: string[]; warnings: string[] }) | null
   >(null);
 
+  const roofing = isRoofingTender(opp);
+  const [addingPreset, setAddingPreset] = useState(false);
+  const [presetNote, setPresetNote] = useState<string | null>(null);
+
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -253,6 +258,41 @@ export function RFPWorkflow({
       setDetailsError("Network error — please try again.");
     } finally {
       setGettingDetails(false);
+    }
+  }
+
+  // ── Roofing preset ────────────────────────────────────────────────────────────
+
+  async function addPreset() {
+    setAddingPreset(true);
+    setPresetNote(null);
+    try {
+      const res = await fetch(`/api/opportunities/${opp.id}/preset`, {
+        method: "POST",
+      });
+      const data = (await res.json()) as {
+        added?: number;
+        counts?: QuestionCounts;
+        error?: string;
+      };
+      if (!res.ok || !data.counts) {
+        setPresetNote(data.error ?? "That didn't work. Please try again.");
+        return;
+      }
+      setCounts(data.counts);
+      setDetailsResult(null);
+      setDetailsError(null);
+      setPresetNote(
+        data.added
+          ? `Added ${data.added} heading${data.added === 1 ? "" : "s"} to "Questions to answer" below.`
+          : "Your response already covers every heading in the preset.",
+      );
+      setApprovalKey((k) => k + 1);
+      setExtractionKey((k) => k + 1);
+    } catch {
+      setPresetNote("Network error. Please try again.");
+    } finally {
+      setAddingPreset(false);
     }
   }
 
@@ -919,6 +959,63 @@ export function RFPWorkflow({
           questions. Use PDF, Word (.docx), Excel (.xlsx) or text. Open an older
           .doc file and save it as .docx or PDF first.
         </p>
+
+        {roofing && (
+          <div
+            style={{
+              marginTop: 14,
+              paddingTop: 14,
+              borderTop: "1px solid var(--border)",
+            }}
+          >
+            <p
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: "var(--ink)",
+                margin: "0 0 4px",
+              }}
+            >
+              Roofing preset
+            </p>
+            <p
+              style={{
+                fontSize: 12.5,
+                color: "var(--ink-2)",
+                lineHeight: 1.6,
+                margin: "0 0 10px",
+              }}
+            >
+              {counts.questions > 0
+                ? "This tender already has questions. Answer those first, and add these headings only if the buyer lets you send extra information."
+                : "No questions from the buyer? Start with the headings that roofing buyers usually ask about, then draft each one from your details. Check the tender first: if it does set questions, answer those instead."}
+            </p>
+            <button
+              className="btn"
+              onClick={addPreset}
+              disabled={addingPreset || gettingDetails}
+              style={{ fontSize: 12, padding: "5px 14px" }}
+            >
+              {addingPreset
+                ? "Adding…"
+                : counts.questions > 0
+                  ? "Add the missing headings"
+                  : "Start from the roofing preset"}
+            </button>
+            {presetNote && (
+              <p
+                role="status"
+                style={{
+                  fontSize: 12.5,
+                  color: "var(--ink-2)",
+                  margin: "8px 0 0",
+                }}
+              >
+                {presetNote}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ── Step 4: Requirements compliance statements ── */}
@@ -951,6 +1048,7 @@ export function RFPWorkflow({
             opportunityId={opp.id}
             initialTotal={counts.questions}
             onApproval={() => setApprovalKey((k) => k + 1)}
+            roofing={roofing}
           />
         </div>
       )}

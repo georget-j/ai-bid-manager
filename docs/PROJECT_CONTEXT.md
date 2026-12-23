@@ -114,6 +114,10 @@ Pushing to `main` deploys to production.
   through `saveQuestions`, which never deletes a question that has an answer.
 - A tender's own files are shared between firms. A file a firm uploads is private
   to it (`org_tender_documents`), so read both with `getOpportunityTenderTexts`.
+- The roofing preset (`lib/response-preset.ts`) is a set of headings with what a
+  good answer covers. A firm can start from it, and it also guides the draft when
+  a roofing buyer asks about the same thing. After changing it, draft a real
+  tender and read the answers. `docs/ROOFING_PRESET.md` says where it came from.
 - "Approved only" is the Word file for the buyer. Notes, counts and labels go in
   the working copy only.
 - Compare CPV codes with `matchCpvCodes`, never `===`. They are a hierarchy.

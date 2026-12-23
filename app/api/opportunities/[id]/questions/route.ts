@@ -20,6 +20,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
     .select("*")
     .eq("opportunity_id", id)
     .eq("org_id", orgId)
+    .order("sort_order", { ascending: true, nullsFirst: false })
     .order("created_at", { ascending: true });
 
   if (error) {

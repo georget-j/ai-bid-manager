@@ -340,6 +340,42 @@ describe("reading long tender documents", () => {
     ]);
     expect(found.map((q) => q.id)).toEqual([1, 2, 3]);
   });
+
+  it("doesn't list 'nothing found' as a question", async () => {
+    const { extractRFPQuestions } = await import("@/lib/rfp-extract");
+    const item = (text: string) => ({
+      id: 1,
+      section: "",
+      text,
+      topic: "general",
+      risk_level: "low",
+      question_class: "guidance",
+      word_limit: null,
+      mandatory: false,
+      priority: "low",
+    });
+    llm.parse.mockResolvedValue({
+      choices: [
+        {
+          message: {
+            parsed: {
+              questions: [
+                "No specific questions, evaluation criteria or requirements are stated.",
+                "There are no scored questions in this notice.",
+                "No smoking is allowed on site. Confirm you accept this.",
+                "Note: no more than 500 words.",
+              ].map(item),
+            },
+          },
+        },
+      ],
+    });
+    const found = await extractRFPQuestions("An early notice");
+    expect(found.map((q) => q.text)).toEqual([
+      "No smoking is allowed on site. Confirm you accept this.",
+      "Note: no more than 500 words.",
+    ]);
+  });
 });
 
 describe("the Word file", () => {
