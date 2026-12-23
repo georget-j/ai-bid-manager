@@ -65,6 +65,7 @@
 }
 html,
 body {
+  overflow-wrap: break-word; /* buyers paste long web addresses */
   margin: 0;
   padding: 0;
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CONTACT_EMAIL, PRODUCT_NAME } from "@/lib/product";
 export const metadata = {
   title: `Contact | ${PRODUCT_NAME}`,
@@ -6,6 +7,31 @@ export const metadata = {
 };
 
 export default function ContactPage() {
+  if (!CONTACT_EMAIL) {
+    return (
+      <>
+        <h1 style={{ fontSize: 36, lineHeight: 1.2, marginBottom: 16 }}>
+          Our inbox isn&apos;t open yet.
+        </h1>
+        <p
+          style={{
+            fontSize: 16,
+            color: "var(--ink-2)",
+            lineHeight: 1.7,
+            maxWidth: 480,
+            marginBottom: 24,
+          }}
+        >
+          We&apos;re setting up a new email address and will put it here once it
+          works. You can still look for roofing tenders in the meantime.
+        </p>
+        <Link href="/opportunities" className="btn primary">
+          Find work
+        </Link>
+      </>
+    );
+  }
+
   return (
     <>
       <div style={{ marginBottom: 40 }}>

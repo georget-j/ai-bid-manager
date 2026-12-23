@@ -1,4 +1,5 @@
 import { Logo } from "@/components/Logo";
+import { CONTACT_EMAIL } from "@/lib/product";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -6,7 +7,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
   const links = [
     { href: "/how-it-works", label: "How it works" },
     { href: "/pricing", label: "Pricing" },
-    { href: "/contact", label: "Contact" },
+    ...(CONTACT_EMAIL ? [{ href: "/contact", label: "Contact" }] : []),
   ];
   return (
     <div
