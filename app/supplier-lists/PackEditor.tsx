@@ -225,7 +225,7 @@ export function PackEditor({
         <p style={{ fontSize: 13, color: "var(--muted)", margin: "14px 0 0" }}>
           Does the list have its own form?{" "}
           <Link href="/responses" style={{ color: "var(--accent)" }}>
-            Upload it in My responses
+            Upload it in Answer a buyer’s form
           </Link>{" "}
           and we’ll draft the answers from what you’ve entered here.
         </p>
