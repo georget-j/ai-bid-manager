@@ -23,6 +23,7 @@ describe("sidebar navigation structure", () => {
       ["My documents", "/documents"],
       ["My business", "/profile"],
       ["Alerts", "/alerts"],
+      ["Supplier lists", "/supplier-lists"],
       ["More portals", "/more-portals"],
     ]);
   });

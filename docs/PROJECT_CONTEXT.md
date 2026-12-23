@@ -88,6 +88,8 @@ Pushing to `main` deploys to production.
 | Grant sources and applications             | `lib/grants/`                                                |
 | Business profile                           | `app/profile/`, scored by `lib/setup-flow.ts`                |
 | Tender response (questions, answers, DOCX) | `app/opportunities/[id]/rfp/`, `lib/export-response-docx.ts` |
+| Supplier lists: checklist, policies, pack  | `app/supplier-lists/`, `lib/supplier-pack/`                  |
+| Look of every Word file, and branding      | `lib/docx-kit.ts`, `lib/brand.ts`                            |
 | Drafting answers from evidence             | `lib/retrieval.ts`, `lib/generation.ts`                      |
 | AI model names                             | `lib/openai.ts`                                              |
 | Database                                   | `supabase/migrations/`, numbered, applied by hand            |
@@ -118,6 +120,11 @@ Pushing to `main` deploys to production.
   good answer covers. A firm can start from it, and it also guides the draft when
   a roofing buyer asks about the same thing. After changing it, draft a real
   tender and read the answers. `docs/ROOFING_PRESET.md` says where it came from.
+- A firm's policies (`lib/supplier-pack/policies.ts`) hold only what it ticked.
+  Nothing is ticked for it and no AI writes them, because it signs them. Never
+  reuse or rename a statement's id. `docs/SUPPLIER_PACK.md` has the sources.
+- A firm's logo and colour go on its pack and its tender responses, but not on a
+  bid it writes for a client.
 - "Approved only" is the Word file for the buyer. Notes, counts and labels go in
   the working copy only.
 - Compare CPV codes with `matchCpvCodes`, never `===`. They are a hierarchy.

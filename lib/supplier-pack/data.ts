@@ -1,0 +1,50 @@
+import { brandTheme, readPng, type DocTheme } from "@/lib/brand";
+import { getServiceSupabase } from "@/lib/supabase-service";
+import { EMPTY_PACK, type SupplierPack } from "./types";
+
+// Every query filters by org: the service role bypasses row-level security.
+
+const COLUMNS = Object.keys(EMPTY_PACK).join(", ");
+
+export async function getSupplierPack(orgId: string): Promise<SupplierPack> {
+  const { data, error } = await getServiceSupabase()
+    .from("supplier_packs")
+    .select(COLUMNS)
+    .eq("org_id", orgId)
+    .maybeSingle();
+  if (error) throw new Error(`Failed to load supplier pack: ${error.message}`);
+  return (data as SupplierPack | null) ?? EMPTY_PACK;
+}
+
+/** Saves only the fields given, and creates the row the first time. */
+export async function saveSupplierPack(
+  orgId: string,
+  fields: Partial<SupplierPack> & { logo_png?: string | null },
+): Promise<void> {
+  const { error } = await getServiceSupabase()
+    .from("supplier_packs")
+    .upsert(
+      { ...fields, org_id: orgId, updated_at: new Date().toISOString() },
+      { onConflict: "org_id" },
+    );
+  if (error) throw new Error(`Failed to save supplier pack: ${error.message}`);
+}
+
+export async function getLogoPng(orgId: string): Promise<Buffer | null> {
+  const { data, error } = await getServiceSupabase()
+    .from("supplier_packs")
+    .select("logo_png")
+    .eq("org_id", orgId)
+    .maybeSingle();
+  if (error) throw new Error(`Failed to load logo: ${error.message}`);
+  return data?.logo_png ? Buffer.from(data.logo_png, "base64") : null;
+}
+
+/** The firm's look for its Word files. */
+export async function getDocTheme(orgId: string): Promise<DocTheme> {
+  const [pack, png] = await Promise.all([
+    getSupplierPack(orgId),
+    getLogoPng(orgId),
+  ]);
+  return brandTheme(pack.brand_colour, png ? readPng(png) : null);
+}

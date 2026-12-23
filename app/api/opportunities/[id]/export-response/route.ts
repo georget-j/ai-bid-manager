@@ -9,6 +9,7 @@ import {
 import { getOrgProfile } from "@/lib/procurement/data";
 import { analyseGaps } from "@/lib/evidence-gap";
 import { coverFacts } from "@/lib/profile-facts";
+import { getDocTheme } from "@/lib/supplier-pack/data";
 import { isWinFeeEnabled } from "@/lib/win-fee";
 
 interface Params {
@@ -186,6 +187,8 @@ export async function GET(request: NextRequest, { params }: Params) {
     gapReport,
     approvedOnly,
     clientId ? [] : coverFacts(profile),
+    // A bid for a client goes out as the client's, so it doesn't get our look.
+    clientId ? undefined : await getDocTheme(orgId),
   );
 
   const slug = (opp.title ?? "response")
