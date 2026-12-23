@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useSearchParams, useRouter } from "next/navigation";
-import type { BidPipelineStatus } from "@/lib/procurement/types";
+import { FIND_WORK_TABS, PageTabs } from "@/components/PageTabs";
+import { fitLabel } from "@/lib/fit-labels";
 import { daysUntil } from "@/lib/dates";
 import {
-  profileCompletenessPct,
+  missingBasics,
   type ProfileCompletenessFields,
 } from "@/lib/setup-flow";
 
@@ -28,25 +28,12 @@ interface Recommendation {
   saved: boolean;
 }
 
-const ACTION_CHIP: Record<
-  string,
-  { label: string; color: string; bg: string }
-> = {
-  bid: { label: "Strong fit", color: "#059669", bg: "#d1fae5" },
-  maybe: { label: "Worth a look", color: "#3b82f6", bg: "#dbeafe" },
-  "needs-review": { label: "Review", color: "#d97706", bg: "#fef3c7" },
-  "do-not-bid": { label: "Low fit", color: "#dc2626", bg: "#fee2e2" },
-};
-
 // Session-scoped: dismissing the chip hides it until the browser tab is closed.
 const PROFILE_CHIP_DISMISS_KEY = "profile-strength-chip-dismissed";
 
-/**
- * Quiet nudge shown when a profile exists but is under 80% complete — the more
- * of it that's filled in, the better the matches on this page get.
- */
-function ProfileStrengthChip() {
-  const [pct, setPct] = useState<number | null>(null);
+/** Shown while any of the basics on My business are empty. */
+function MissingBasics() {
+  const [missing, setMissing] = useState<string[]>([]);
   const [hidden, setHidden] = useState(false);
 
   useEffect(() => {
@@ -54,12 +41,12 @@ function ProfileStrengthChip() {
     fetch("/api/profile")
       .then((r) => r.json())
       .then((d: { profile?: ProfileCompletenessFields | null }) => {
-        if (d.profile) setPct(profileCompletenessPct(d.profile));
+        if (d.profile) setMissing(missingBasics(d.profile));
       })
       .catch(() => {});
   }, []);
 
-  if (hidden || pct === null || pct >= 80) return null;
+  if (hidden || missing.length === 0) return null;
 
   return (
     <div
@@ -73,16 +60,13 @@ function ProfileStrengthChip() {
         border: "1px solid var(--border)",
         borderRadius: 999,
         padding: "4px 12px",
+        marginBottom: 16,
       }}
     >
       <span>
-        Profile strength {pct}% — the more complete it is, the better your
-        matches.{" "}
-        <Link
-          href="/profile"
-          style={{ color: "var(--accent)", textDecoration: "none" }}
-        >
-          Improve it →
+        For better matches, add: {missing.join(", ").toLowerCase()}.{" "}
+        <Link href="/profile" style={{ color: "var(--accent)" }}>
+          Add details
         </Link>
       </span>
       <button
@@ -112,32 +96,6 @@ function isEvidenceLimited(rec: Recommendation): boolean {
   return rec.missing.some((m) => /knowledge base|readiness|evidence/i.test(m));
 }
 
-interface PipelineItem {
-  id: string;
-  opportunity_id: string;
-  status: BidPipelineStatus;
-  opportunity: {
-    id: string;
-    title: string;
-    buyer_name: string | null;
-    region: string | null;
-    deadline_at: string | null;
-    value_amount: string | number | null;
-    value_currency: string | null;
-    procurement_stage: string;
-    status: string;
-  } | null;
-}
-
-interface RFPRunSummary {
-  run_id: string;
-  rfp_title: string;
-  created_at: string;
-  question_count: number;
-  answered_count: number;
-  confidence_distribution: { high: number; medium: number; low: number };
-}
-
 function formatValue(amount: string | number | null) {
   if (!amount) return null;
   const n = Number(amount);
@@ -157,103 +115,26 @@ function formatDeadline(iso: string | null) {
   return { label, urgent: days >= 0 && days <= 7, overdue: days < 0 };
 }
 
-function ScoreBadge({ score }: { score: number }) {
-  const color =
-    score >= 75 ? "#059669" : score >= 50 ? "#d97706" : "var(--muted)";
-  const bg =
-    score >= 75 ? "#d1fae5" : score >= 50 ? "#fef3c7" : "var(--bg-tint)";
-  return (
-    <span
-      style={{
-        fontSize: 11,
-        fontWeight: 600,
-        padding: "2px 8px",
-        borderRadius: 999,
-        background: bg,
-        color,
-        fontFamily: "var(--font-mono)",
-        flexShrink: 0,
-      }}
-    >
-      {score}% fit
-    </span>
-  );
-}
-
-export default function MyOpportunitiesPage() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const activeTab = searchParams.get("tab") === "rfp" ? "rfp" : "opportunities";
-
+export default function BestForYouPage() {
   const [recs, setRecs] = useState<Recommendation[]>([]);
-  const [pipeline, setPipeline] = useState<PipelineItem[]>([]);
-  const [rfpRuns, setRfpRuns] = useState<RFPRunSummary[]>([]);
   const [loadingRecs, setLoadingRecs] = useState(true);
-  const [loadingPipeline, setLoadingPipeline] = useState(true);
-  const [loadingRfp, setLoadingRfp] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [noProfile, setNoProfile] = useState(false);
 
-  // Fetch-only loaders: `loadingRecs`/`loadingPipeline` start true, so the
-  // mount effect needs no synchronous setState. Event handlers re-arm the
-  // loading flag (see `loadPipeline`) before refetching.
-  const fetchRecs = useCallback(() => {
+  useEffect(() => {
     fetch("/api/opportunities/recommendations")
-      .then((r) => r.json())
-      .then(
-        (d: {
-          recommendations?: Recommendation[];
-          reason?: string;
-          error?: string;
-        }) => {
-          if (d.reason === "no-profile") {
-            setNoProfile(true);
-          } else {
-            setRecs(d.recommendations ?? []);
-          }
-        },
-      )
-      .catch(() => {})
+      .then((r) => {
+        if (!r.ok) throw new Error();
+        return r.json();
+      })
+      .then((d: { recommendations?: Recommendation[]; reason?: string }) => {
+        if (d.reason === "no-profile") setNoProfile(true);
+        else setRecs(d.recommendations ?? []);
+      })
+      .catch(() => setFailed(true))
       .finally(() => setLoadingRecs(false));
   }, []);
-
-  const fetchPipeline = useCallback(() => {
-    fetch("/api/pipeline")
-      .then((r) => r.json())
-      .then((d: { items?: PipelineItem[] }) => setPipeline(d.items ?? []))
-      .catch(() => {})
-      .finally(() => setLoadingPipeline(false));
-  }, []);
-
-  function loadPipeline() {
-    setLoadingPipeline(true);
-    fetchPipeline();
-  }
-
-  useEffect(() => {
-    fetchRecs();
-    fetchPipeline();
-  }, [fetchRecs, fetchPipeline]);
-
-  // Arm the RFP loading flag during render when the tab changes (the
-  // documented "adjust state when props change" pattern) so the effect body
-  // only performs async work.
-  const [prevTab, setPrevTab] = useState<string | null>(null);
-  if (prevTab !== activeTab) {
-    setPrevTab(activeTab);
-    if (activeTab === "rfp") setLoadingRfp(true);
-  }
-
-  useEffect(() => {
-    if (activeTab !== "rfp") return;
-    fetch("/api/rfp/runs")
-      .then((r) => r.json())
-      .then((d: unknown) => {
-        if (Array.isArray(d)) setRfpRuns(d as RFPRunSummary[]);
-      })
-      .catch(() => {})
-      .finally(() => setLoadingRfp(false));
-  }, [activeTab]);
 
   async function saveOpportunity(opportunityId: string) {
     setSavingId(opportunityId);
@@ -263,545 +144,216 @@ export default function MyOpportunitiesPage() {
         { method: "POST" },
       );
       if (res.ok) {
-        loadPipeline();
-        setRecs((prev) => prev.filter((r) => r.id !== opportunityId));
+        setRecs((prev) =>
+          prev.map((r) => (r.id === opportunityId ? { ...r, saved: true } : r)),
+        );
       }
     } finally {
       setSavingId(null);
     }
   }
 
-  const activeStatuses: BidPipelineStatus[] = [
-    "new-match",
-    "reviewing",
-    "bid",
-    "in-progress",
-    "awaiting-review",
-  ];
-  const activePipeline = pipeline.filter((p) =>
-    activeStatuses.includes(p.status),
-  );
-
   return (
-    <div style={{ maxWidth: 900 }}>
+    <div style={{ maxWidth: 960 }}>
       <div
         className="page-head"
         style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}
       >
-        <h1>Matched to you</h1>
+        <h1>Find work</h1>
         <p className="subtitle">
-          Open tenders that suit your business, and the ones you have saved.
+          Open jobs that suit your areas and job size, best fit first.
         </p>
-        <ProfileStrengthChip />
       </div>
+      <PageTabs tabs={FIND_WORK_TABS} />
+      <MissingBasics />
 
-      {/* Tab bar */}
-      <div
-        style={{
-          display: "flex",
-          borderBottom: "1px solid var(--border)",
-          marginBottom: 24,
-        }}
-      >
-        {(
-          [
-            { key: "opportunities", label: "Tenders" },
-            { key: "rfp", label: "Past question sets" },
-          ] as const
-        ).map(({ key, label }) => (
-          <button
-            key={key}
-            onClick={() =>
-              router.push(
-                key === "opportunities"
-                  ? "/my-opportunities"
-                  : "/my-opportunities?tab=rfp",
-              )
-            }
+      {noProfile && (
+        <div
+          className="card card-pad"
+          style={{
+            background: "var(--accent-tint)",
+            padding: "20px 24px",
+          }}
+        >
+          <p
             style={{
-              background: "none",
-              border: "none",
-              cursor: "pointer",
-              fontSize: 13.5,
-              fontWeight: activeTab === key ? 600 : 400,
-              padding: "8px 18px",
-              color: activeTab === key ? "var(--ink)" : "var(--muted)",
-              borderBottom:
-                activeTab === key
-                  ? "2px solid var(--ink)"
-                  : "2px solid transparent",
-              marginBottom: -1,
+              fontSize: 13,
+              color: "var(--ink-2)",
+              lineHeight: 1.6,
             }}
           >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Past question sets tab ── */}
-      {activeTab === "rfp" && (
-        <section>
-          {loadingRfp ? (
-            <div className="card card-pad" style={{ padding: "24px 20px" }}>
-              <p style={{ fontSize: 13, color: "var(--muted)" }}>Loading…</p>
-            </div>
-          ) : rfpRuns.length === 0 ? (
-            <div
-              className="card card-pad"
-              style={{ padding: "28px 24px", textAlign: "center" }}
-            >
-              <p
-                style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.6 }}
-              >
-                Nothing here yet. Open a tender and go to{" "}
-                <strong>Your response</strong> to start.
-              </p>
-            </div>
-          ) : (
-            <div className="card" style={{ overflow: "hidden" }}>
-              {rfpRuns.map((run, i) => (
-                <Link
-                  key={run.run_id}
-                  href={`/rfp/${run.run_id}`}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    padding: "14px 20px",
-                    borderBottom:
-                      i < rfpRuns.length - 1
-                        ? "1px solid var(--border)"
-                        : "none",
-                    textDecoration: "none",
-                    color: "inherit",
-                  }}
-                >
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p
-                      style={{
-                        fontSize: 13.5,
-                        fontWeight: 500,
-                        color: "var(--ink)",
-                        marginBottom: 3,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {run.rfp_title}
-                    </p>
-                    <p style={{ fontSize: 12, color: "var(--muted)" }}>
-                      {new Date(run.created_at).toLocaleDateString("en-GB", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}{" "}
-                      · {run.question_count} questions · {run.answered_count}{" "}
-                      answered
-                    </p>
-                  </div>
-                  <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-                    {run.confidence_distribution.high > 0 && (
-                      <span
-                        style={{
-                          fontSize: 11,
-                          padding: "2px 8px",
-                          borderRadius: 999,
-                          background: "#d1fae5",
-                          color: "#059669",
-                          fontWeight: 600,
-                        }}
-                      >
-                        {run.confidence_distribution.high} high
-                      </span>
-                    )}
-                    {run.confidence_distribution.low > 0 && (
-                      <span
-                        style={{
-                          fontSize: 11,
-                          padding: "2px 8px",
-                          borderRadius: 999,
-                          background: "#fee2e2",
-                          color: "#dc2626",
-                          fontWeight: 600,
-                        }}
-                      >
-                        {run.confidence_distribution.low} low
-                      </span>
-                    )}
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
+            <Link href="/profile" style={{ color: "var(--accent)" }}>
+              Tell us about your business
+            </Link>{" "}
+            to see the tenders that suit you.
+          </p>
+        </div>
       )}
 
-      {/* ── Opportunities tab ── */}
-      {activeTab === "opportunities" && (
-        <>
-          {/* Saved / active pipeline */}
-          <section style={{ marginBottom: 32 }}>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginBottom: 12,
-              }}
-            >
-              <h2
-                style={{
-                  fontSize: 15,
-                  fontWeight: 600,
-                  color: "var(--ink)",
-                  margin: 0,
-                }}
-              >
-                Saved tenders
-              </h2>
-              <Link
-                href="/pipeline"
-                style={{
-                  fontSize: 12,
-                  color: "var(--accent)",
-                  textDecoration: "none",
-                }}
-              >
-                My bids →
-              </Link>
-            </div>
+      {failed && (
+        <p role="alert" style={{ fontSize: 13, color: "#dc2626" }}>
+          We couldn&apos;t load your matches. Refresh the page to try again.
+        </p>
+      )}
 
-            {loadingPipeline ? (
-              <div className="card card-pad" style={{ padding: "24px 20px" }}>
-                <p style={{ fontSize: 13, color: "var(--muted)" }}>Loading…</p>
-              </div>
-            ) : activePipeline.length === 0 ? (
+      {!noProfile && loadingRecs && (
+        <div className="card card-pad" style={{ padding: "24px 20px" }}>
+          <p style={{ fontSize: 13, color: "var(--muted)" }}>
+            Finding tenders…
+          </p>
+        </div>
+      )}
+
+      {!noProfile && !failed && !loadingRecs && recs.length === 0 && (
+        <div className="card card-pad" style={{ padding: "24px 20px" }}>
+          <p style={{ fontSize: 13, color: "var(--muted)" }}>
+            Nothing matches right now. Add more areas or services to your
+            business, or check back as new tenders arrive.
+          </p>
+        </div>
+      )}
+
+      {!noProfile && recs.length > 0 && (
+        <div className="card" style={{ overflow: "hidden" }}>
+          {recs.map((rec, i) => {
+            const deadline = formatDeadline(rec.deadline_at);
+            const value = formatValue(rec.value_amount);
+            const isSaving = savingId === rec.id;
+            const fit = fitLabel(rec.recommended_action);
+            return (
               <div
-                className="card card-pad"
-                style={{ padding: "28px 24px", textAlign: "center" }}
+                key={rec.id}
+                style={{
+                  padding: "16px 20px",
+                  borderBottom:
+                    i < recs.length - 1 ? "1px solid var(--border)" : "none",
+                  display: "flex",
+                  gap: 16,
+                  alignItems: "flex-start",
+                  opacity: isSaving ? 0.6 : 1,
+                }}
               >
-                <p
-                  style={{
-                    fontSize: 13,
-                    color: "var(--muted)",
-                    lineHeight: 1.6,
-                  }}
-                >
-                  No saved tenders yet. Save one below, or find one in{" "}
-                  <Link
-                    href="/opportunities"
-                    style={{ color: "var(--accent)" }}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      marginBottom: 4,
+                      flexWrap: "wrap",
+                    }}
                   >
-                    Roofing tenders
-                  </Link>
-                  .
-                </p>
-              </div>
-            ) : (
-              <div className="card" style={{ overflow: "hidden" }}>
-                {activePipeline.map((item, i) => {
-                  const opp = item.opportunity;
-                  const deadline = formatDeadline(opp?.deadline_at ?? null);
-                  const value = formatValue(opp?.value_amount ?? null);
-                  return (
-                    <div
-                      key={item.id}
+                    <Link
+                      href={`/opportunities/${rec.id}`}
                       style={{
-                        padding: "14px 20px",
-                        borderBottom:
-                          i < activePipeline.length - 1
-                            ? "1px solid var(--border)"
-                            : "none",
-                        display: "flex",
-                        gap: 12,
-                        alignItems: "center",
+                        fontWeight: 500,
+                        fontSize: 13.5,
+                        color: "var(--ink)",
+                        textDecoration: "none",
                       }}
                     >
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <Link
-                          href={`/opportunities/${item.opportunity_id}`}
-                          style={{
-                            fontWeight: 500,
-                            fontSize: 13.5,
-                            color: "var(--ink)",
-                            textDecoration: "none",
-                            display: "block",
-                            marginBottom: 3,
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {opp?.title ?? "Unknown tender"}
-                        </Link>
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: 10,
-                            fontSize: 12,
-                            color: "var(--muted)",
-                            flexWrap: "wrap",
-                          }}
-                        >
-                          {opp?.buyer_name && <span>{opp.buyer_name}</span>}
-                          {value && (
-                            <>
-                              <span>·</span>
-                              <span style={{ fontFamily: "var(--font-mono)" }}>
-                                {value}
-                              </span>
-                            </>
-                          )}
-                          {deadline && (
-                            <>
-                              <span>·</span>
-                              <span
-                                style={{
-                                  color: deadline.urgent
-                                    ? "#dc2626"
-                                    : "var(--muted)",
-                                  fontWeight: deadline.urgent ? 600 : 400,
-                                }}
-                              >
-                                {deadline.overdue
-                                  ? "Closed"
-                                  : `Due ${deadline.label}`}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
+                      {rec.title}
+                    </Link>
+                    {fit && (
                       <span
                         style={{
                           fontSize: 11,
-                          padding: "2px 8px",
+                          fontWeight: 600,
+                          padding: "1px 8px",
                           borderRadius: 999,
-                          background: "var(--accent-tint)",
-                          color: "var(--accent)",
-                          flexShrink: 0,
+                          color: fit.color,
+                          background: fit.bg,
                         }}
                       >
-                        {item.status.replace(/-/g, " ")}
+                        {fit.label}
                       </span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+                    )}
+                  </div>
 
-          {/* Recommendations */}
-          <section>
-            <div style={{ marginBottom: 12 }}>
-              <h2
-                style={{
-                  fontSize: 15,
-                  fontWeight: 600,
-                  color: "var(--ink)",
-                  margin: 0,
-                }}
-              >
-                Recommended for you
-              </h2>
-              <p
-                style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}
-              >
-                Open tenders that suit your trade, areas and job size, best fit
-                first.
-              </p>
-            </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: 10,
+                      fontSize: 12,
+                      color: "var(--muted)",
+                      flexWrap: "wrap",
+                      marginBottom: rec.reasons.length > 0 ? 6 : 0,
+                    }}
+                  >
+                    {rec.buyer_name && <span>{rec.buyer_name}</span>}
+                    {value && (
+                      <>
+                        <span>·</span>
+                        <span style={{ fontFamily: "var(--font-mono)" }}>
+                          {value}
+                        </span>
+                      </>
+                    )}
+                    {deadline && (
+                      <>
+                        <span>·</span>
+                        <span
+                          style={{
+                            color: deadline.urgent ? "#dc2626" : "var(--muted)",
+                            fontWeight: deadline.urgent ? 600 : 400,
+                          }}
+                        >
+                          {deadline.overdue
+                            ? "Closed"
+                            : `Due ${deadline.label}`}
+                        </span>
+                      </>
+                    )}
+                  </div>
 
-            {noProfile && (
-              <div
-                className="card card-pad"
-                style={{
-                  background: "var(--accent-tint)",
-                  padding: "20px 24px",
-                }}
-              >
-                <p
-                  style={{
-                    fontSize: 13,
-                    color: "var(--ink-2)",
-                    lineHeight: 1.6,
-                  }}
-                >
-                  <Link href="/profile" style={{ color: "var(--accent)" }}>
-                    Tell us about your business
-                  </Link>{" "}
-                  to see the tenders that suit you.
-                </p>
-              </div>
-            )}
-
-            {!noProfile && loadingRecs && (
-              <div className="card card-pad" style={{ padding: "24px 20px" }}>
-                <p style={{ fontSize: 13, color: "var(--muted)" }}>
-                  Finding tenders…
-                </p>
-              </div>
-            )}
-
-            {!noProfile && !loadingRecs && recs.length === 0 && (
-              <div className="card card-pad" style={{ padding: "24px 20px" }}>
-                <p style={{ fontSize: 13, color: "var(--muted)" }}>
-                  Nothing matches right now. Add more areas or services to your
-                  business, or check back as new tenders arrive.
-                </p>
-              </div>
-            )}
-
-            {!noProfile && recs.length > 0 && (
-              <div className="card" style={{ overflow: "hidden" }}>
-                {recs.map((rec, i) => {
-                  const deadline = formatDeadline(rec.deadline_at);
-                  const value = formatValue(rec.value_amount);
-                  const isSaving = savingId === rec.id;
-                  return (
+                  {rec.reasons.length > 0 && (
                     <div
-                      key={rec.id}
                       style={{
-                        padding: "16px 20px",
-                        borderBottom:
-                          i < recs.length - 1
-                            ? "1px solid var(--border)"
-                            : "none",
-                        display: "flex",
-                        gap: 16,
-                        alignItems: "flex-start",
-                        opacity: isSaving ? 0.6 : 1,
+                        fontSize: 11.5,
+                        color: "var(--ink-2)",
+                        lineHeight: 1.5,
                       }}
                     >
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 8,
-                            marginBottom: 4,
-                            flexWrap: "wrap",
-                          }}
-                        >
-                          <Link
-                            href={`/opportunities/${rec.id}`}
-                            style={{
-                              fontWeight: 500,
-                              fontSize: 13.5,
-                              color: "var(--ink)",
-                              textDecoration: "none",
-                            }}
-                          >
-                            {rec.title}
-                          </Link>
-                          <ScoreBadge score={rec.fit_score} />
-                          {ACTION_CHIP[rec.recommended_action] && (
-                            <span
-                              style={{
-                                fontSize: 10,
-                                fontWeight: 600,
-                                padding: "1px 7px",
-                                borderRadius: 999,
-                                color:
-                                  ACTION_CHIP[rec.recommended_action].color,
-                                background:
-                                  ACTION_CHIP[rec.recommended_action].bg,
-                              }}
-                            >
-                              {ACTION_CHIP[rec.recommended_action].label}
-                            </span>
-                          )}
-                        </div>
-
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: 10,
-                            fontSize: 12,
-                            color: "var(--muted)",
-                            flexWrap: "wrap",
-                            marginBottom: rec.reasons.length > 0 ? 6 : 0,
-                          }}
-                        >
-                          {rec.buyer_name && <span>{rec.buyer_name}</span>}
-                          {value && (
-                            <>
-                              <span>·</span>
-                              <span style={{ fontFamily: "var(--font-mono)" }}>
-                                {value}
-                              </span>
-                            </>
-                          )}
-                          {deadline && (
-                            <>
-                              <span>·</span>
-                              <span
-                                style={{
-                                  color: deadline.urgent
-                                    ? "#dc2626"
-                                    : "var(--muted)",
-                                  fontWeight: deadline.urgent ? 600 : 400,
-                                }}
-                              >
-                                {deadline.overdue
-                                  ? "Closed"
-                                  : `Due ${deadline.label}`}
-                              </span>
-                            </>
-                          )}
-                        </div>
-
-                        {rec.reasons.length > 0 && (
-                          <div
-                            style={{
-                              fontSize: 11.5,
-                              color: "var(--ink-2)",
-                              lineHeight: 1.5,
-                            }}
-                          >
-                            {rec.reasons.slice(0, 2).join(" · ")}
-                          </div>
-                        )}
-
-                        {isEvidenceLimited(rec) && (
-                          <div
-                            style={{
-                              fontSize: 11,
-                              color: "#92400e",
-                              marginTop: 4,
-                            }}
-                          >
-                            💡{" "}
-                            <Link
-                              href="/documents"
-                              style={{ color: "#92400e", fontWeight: 600 }}
-                            >
-                              Add documents
-                            </Link>{" "}
-                            to improve your fit on this tender.
-                          </div>
-                        )}
-                      </div>
-
-                      <button
-                        className="btn accent"
-                        onClick={() => saveOpportunity(rec.id)}
-                        disabled={isSaving}
-                        style={{
-                          fontSize: 12,
-                          padding: "5px 14px",
-                          flexShrink: 0,
-                        }}
-                      >
-                        {isSaving ? "Saving…" : "Save"}
-                      </button>
+                      {rec.reasons.slice(0, 2).join(" · ")}
                     </div>
-                  );
-                })}
+                  )}
+
+                  {isEvidenceLimited(rec) && (
+                    <div
+                      style={{
+                        fontSize: 11,
+                        color: "#92400e",
+                        marginTop: 4,
+                      }}
+                    >
+                      💡{" "}
+                      <Link
+                        href="/documents"
+                        style={{ color: "#92400e", fontWeight: 600 }}
+                      >
+                        Add documents
+                      </Link>{" "}
+                      to improve your fit on this tender.
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  className="btn"
+                  onClick={() => saveOpportunity(rec.id)}
+                  disabled={isSaving || rec.saved}
+                  style={{
+                    fontSize: 12,
+                    padding: "5px 14px",
+                    flexShrink: 0,
+                  }}
+                >
+                  {rec.saved ? "✓ Saved" : isSaving ? "Saving…" : "Save"}
+                </button>
               </div>
-            )}
-          </section>
-        </>
+            );
+          })}
+        </div>
       )}
     </div>
   );

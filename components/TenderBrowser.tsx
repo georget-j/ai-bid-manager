@@ -3,6 +3,7 @@
 
 import { TRADES, tradeSearchPrefix } from "@/lib/trades";
 import Link from "next/link";
+import { FIND_WORK_TABS, PageTabs } from "@/components/PageTabs";
 import { listOpportunities } from "@/lib/procurement/data";
 import { getIsOperator } from "@/lib/admin-auth";
 import type { OpportunityRow } from "@/lib/procurement/types";
@@ -185,35 +186,65 @@ export async function TenderBrowser({
     (deadline && deadline !== "open")
   );
 
+  const buyerField = (
+    <input
+      name="buyer"
+      defaultValue={buyer}
+      placeholder="Buyer…"
+      className="input"
+      style={{ flex: "0 0 150px" }}
+    />
+  );
+  const valueFields = (
+    <>
+      <input
+        name="valueMin"
+        defaultValue={valueMin}
+        type="number"
+        min="0"
+        placeholder="Min £"
+        className="input"
+        style={{ flex: "0 0 100px" }}
+      />
+      <input
+        name="valueMax"
+        defaultValue={valueMax}
+        type="number"
+        min="0"
+        placeholder="Max £"
+        className="input"
+        style={{ flex: "0 0 100px" }}
+      />
+    </>
+  );
+
   return (
     <div style={{ maxWidth: 960 }}>
       <div
         className="page-head"
         style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}
       >
-        <h1>{roofingOnly ? "Roofing tenders" : "All tenders"}</h1>
+        <h1>{roofingOnly ? "Find work" : "All tenders"}</h1>
         <p className="subtitle">
           {roofingOnly ? (
             <>
-              Open roofing work from councils and other public buyers across the
-              UK, soonest deadline first. Looking for something else?{" "}
-              <Link href="/all-tenders" style={{ color: "var(--accent)" }}>
-                See all tenders
-              </Link>
-              .
+              Open roofing jobs from councils and other public buyers, soonest
+              deadline first.
             </>
           ) : (
             <>
               Public tenders in every trade and sector. For roofing work only,
               go to{" "}
               <Link href="/opportunities" style={{ color: "var(--accent)" }}>
-                Roofing tenders
+                Find work
               </Link>
               .
             </>
           )}
         </p>
       </div>
+
+      {roofingOnly && <PageTabs tabs={FIND_WORK_TABS} />}
 
       {/* Filters */}
       <form method="GET" style={{ marginBottom: 20 }}>
@@ -306,13 +337,7 @@ export async function TenderBrowser({
               </select>
             </>
           )}
-          <input
-            name="buyer"
-            defaultValue={buyer}
-            placeholder="Buyer…"
-            className="input"
-            style={{ flex: "0 0 150px" }}
-          />
+          {!roofingOnly && buyerField}
           <input
             name="region"
             defaultValue={region}
@@ -321,26 +346,9 @@ export async function TenderBrowser({
             className="input"
             style={{ flex: "0 0 180px" }}
           />
-          <input
-            name="valueMin"
-            defaultValue={valueMin}
-            type="number"
-            min="0"
-            placeholder="Min £"
-            className="input"
-            style={{ flex: "0 0 100px" }}
-          />
-          <input
-            name="valueMax"
-            defaultValue={valueMax}
-            type="number"
-            min="0"
-            placeholder="Max £"
-            className="input"
-            style={{ flex: "0 0 100px" }}
-          />
+          {!roofingOnly && valueFields}
           <button type="submit" className="btn primary">
-            Filter
+            {roofingOnly ? "Search" : "Filter"}
           </button>
           {hasFilters && (
             <Link href={basePath} className="btn ghost">
@@ -348,6 +356,27 @@ export async function TenderBrowser({
             </Link>
           )}
         </div>
+        {roofingOnly && (
+          <details
+            open={!!(buyer || valueMin || valueMax)}
+            style={{ marginTop: 10, fontSize: 13 }}
+          >
+            <summary style={{ cursor: "pointer", color: "var(--accent)" }}>
+              Filter by buyer or value
+            </summary>
+            <div
+              style={{
+                display: "flex",
+                gap: 10,
+                flexWrap: "wrap",
+                marginTop: 10,
+              }}
+            >
+              {buyerField}
+              {valueFields}
+            </div>
+          </details>
+        )}
       </form>
 
       {/* Results header */}
@@ -518,31 +547,17 @@ export async function TenderBrowser({
                         </span>
                       )}
                     </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: 12,
-                        flexWrap: "wrap",
-                        fontSize: 12.5,
-                        color: "var(--muted)",
-                      }}
-                    >
-                      {opp.buyer_name && <span>{opp.buyer_name}</span>}
-                      {opp.region && (
-                        <>
-                          <span>·</span>
-                          <span>{placeLabel(opp)}</span>
-                        </>
-                      )}
-                      {opp.procurement_stage && (
-                        <>
-                          <span>·</span>
-                          <span>
-                            {STAGE_LABELS[opp.procurement_stage] ??
-                              opp.procurement_stage}
-                          </span>
-                        </>
-                      )}
+                    <div style={{ fontSize: 12.5, color: "var(--muted)" }}>
+                      {[
+                        opp.buyer_name,
+                        opp.region && placeLabel(opp),
+                        !roofingOnly &&
+                          opp.procurement_stage &&
+                          (STAGE_LABELS[opp.procurement_stage] ??
+                            opp.procurement_stage),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </div>
                   </div>
                   <div
@@ -624,6 +639,20 @@ export async function TenderBrowser({
             </span>
           )}
         </div>
+      )}
+
+      {roofingOnly && (
+        <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 24 }}>
+          Want to look further? See{" "}
+          <Link href="/more-portals" style={{ color: "var(--accent)" }}>
+            other sites with roofing work
+          </Link>{" "}
+          or{" "}
+          <Link href="/all-tenders" style={{ color: "var(--accent)" }}>
+            tenders in other trades
+          </Link>
+          .
+        </p>
       )}
     </div>
   );

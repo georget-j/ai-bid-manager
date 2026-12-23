@@ -61,7 +61,7 @@ export function OpportunityInsights({
         }}
       >
         <div className="eyebrow" style={{ margin: 0 }}>
-          AI tender brief
+          In plain English
         </div>
         {!loading && (
           <button
@@ -71,10 +71,10 @@ export function OpportunityInsights({
             style={{ fontSize: 11.5, padding: "4px 12px" }}
           >
             {running
-              ? "Generating…"
+              ? "Reading…"
               : insight
-                ? "Regenerate"
-                : "Generate brief"}
+                ? "Do it again"
+                : "Explain this tender"}
           </button>
         )}
       </div>
@@ -87,9 +87,8 @@ export function OpportunityInsights({
 
       {!loading && !insight && !error && (
         <p style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.6 }}>
-          Generate a plain-English executive summary, feasibility read, and the
-          key things a bidder must address — drawn from the description and any
-          tender documents.
+          Get a short summary of what the buyer wants and what you&apos;ll need
+          to show them.
         </p>
       )}
 

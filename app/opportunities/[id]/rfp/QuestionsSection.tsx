@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { PlanPrompt } from "@/components/PlanPrompt";
 import { draftAnswers } from "@/lib/draft-answers-client";
 import { AnswerText } from "@/components/AnswerText";
@@ -756,22 +757,6 @@ export function QuestionsSection({
           flexWrap: "wrap",
         }}
       >
-        <div>
-          <h2
-            style={{
-              fontSize: 16,
-              fontWeight: 700,
-              color: "var(--ink)",
-              margin: "0 0 4px",
-            }}
-          >
-            Questions to answer
-          </h2>
-          <p style={{ fontSize: 12.5, color: "var(--muted)", margin: 0 }}>
-            AI drafts each answer from your profile and documents. Review, edit,
-            and approve before exporting.
-          </p>
-        </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {highConfDrafted > 0 && (
             <button
@@ -782,7 +767,7 @@ export function QuestionsSection({
             >
               {approvingAll
                 ? "Approving…"
-                : `Approve high-confidence (${highConfDrafted})`}
+                : `Approve the ${highConfDrafted} strongest`}
             </button>
           )}
           {unanswered > 0 && (
@@ -793,8 +778,8 @@ export function QuestionsSection({
               style={{ fontSize: 12.5, padding: "6px 14px" }}
             >
               {answeringAll
-                ? `Answering… (${answerProgress?.answered ?? 0}/${answerProgress?.total ?? unanswered})`
-                : `Answer all (${unanswered})`}
+                ? `Drafting… (${answerProgress?.answered ?? 0}/${answerProgress?.total ?? unanswered})`
+                : `Draft all ${unanswered} answers`}
             </button>
           )}
         </div>
@@ -953,6 +938,7 @@ export function ExportSection({
   questions,
   approvalKey,
   locked,
+  submissionUrl,
 }: {
   opportunityId: string;
   requirements: number;
@@ -960,6 +946,8 @@ export function ExportSection({
   approvalKey: number;
   /** True until the company has a plan. */
   locked: boolean;
+  /** Where the buyer takes responses. */
+  submissionUrl: string | null;
 }) {
   const [reqApproved, setReqApproved] = useState(0);
   const [qApproved, setQApproved] = useState(0);
@@ -1026,7 +1014,7 @@ export function ExportSection({
           margin: "0 0 6px",
         }}
       >
-        Review & export
+        Download and send
       </h2>
 
       {loaded && (
@@ -1077,7 +1065,7 @@ export function ExportSection({
                   margin: "0 0 6px",
                 }}
               >
-                ⚠ {mandatoryUnapproved.length} mandatory item
+                ⚠ {mandatoryUnapproved.length} must-have item
                 {mandatoryUnapproved.length !== 1 ? "s" : ""} not yet approved —
                 approve {mandatoryUnapproved.length !== 1 ? "these" : "this"} to
                 export the approved response:
@@ -1135,7 +1123,7 @@ export function ExportSection({
               <span
                 className="btn primary"
                 aria-disabled="true"
-                title="Approve all mandatory items first"
+                title="Approve the must-have items first"
                 style={{
                   fontSize: 13,
                   padding: "7px 18px",
@@ -1144,7 +1132,7 @@ export function ExportSection({
                   pointerEvents: "none",
                 }}
               >
-                Export approved only
+                Download to send
               </span>
             ) : (
               <a
@@ -1152,7 +1140,7 @@ export function ExportSection({
                 className="btn primary"
                 style={{ fontSize: 13, padding: "7px 18px" }}
               >
-                Export approved only
+                Download to send
               </a>
             )}
             <a
@@ -1160,7 +1148,7 @@ export function ExportSection({
               className="btn"
               style={{ fontSize: 13, padding: "7px 18px" }}
             >
-              Export all answered
+              Download a working copy
             </a>
           </div>
           <p
@@ -1170,15 +1158,31 @@ export function ExportSection({
               marginTop: 10,
             }}
           >
-            “Approved only” is the Word document to send to the buyer. “All
-            answered” is a working copy with drafts and notes in it. The
-            approved one leaves out drafts and flagged items
-            {mandatoryUnapproved.length > 0
-              ? " and is locked until every mandatory item is approved."
-              : "."}
+            Only approved answers go in the document to send. The working copy
+            has your drafts and notes in it too.
           </p>
         </>
       )}
+      <p style={{ fontSize: 13, color: "var(--ink-2)", margin: "14px 0 0" }}>
+        You send it on the buyer&apos;s own site.{" "}
+        {submissionUrl && (
+          <>
+            <a
+              href={submissionUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: "var(--accent)" }}
+            >
+              Go there now ↗
+            </a>{" "}
+          </>
+        )}
+        Then mark it as sent in{" "}
+        <Link href="/pipeline" style={{ color: "var(--accent)" }}>
+          My bids
+        </Link>
+        .
+      </p>
     </div>
   );
 }

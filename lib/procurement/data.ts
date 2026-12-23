@@ -269,6 +269,34 @@ export async function addToPipeline(
   return data as BidPipelineRow;
 }
 
+/**
+ * Starting a response puts the tender on My bids as "Writing". It never moves a
+ * bid backwards, so one that was sent, won or dropped stays as it is.
+ */
+export async function markBidStarted(
+  opportunityId: string,
+  orgId: string,
+): Promise<void> {
+  const supabase = getServiceSupabase();
+  const { error: addError } = await supabase.from("bid_pipeline").upsert(
+    {
+      opportunity_id: opportunityId,
+      org_id: orgId,
+      status: "in-progress",
+    },
+    { onConflict: "opportunity_id,org_id", ignoreDuplicates: true },
+  );
+  const { error: moveError } = await supabase
+    .from("bid_pipeline")
+    .update({ status: "in-progress", updated_at: new Date().toISOString() })
+    .eq("opportunity_id", opportunityId)
+    .eq("org_id", orgId)
+    .in("status", ["new-match", "reviewing", "bid"]);
+  // The questions are already saved, so a failure here mustn't fail the request.
+  const error = addError ?? moveError;
+  if (error) console.error("[bids] could not mark as started:", error.message);
+}
+
 // ── Organisation profiles ─────────────────────────────────────────────────────
 
 /**

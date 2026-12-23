@@ -30,6 +30,7 @@ costs £20 a month for each company.
 | £20 a month for each company, one fee. Replaces the 3% win fee | 2026-12-23 |
 | Search more portals than the original four tender feeds        | 2026-12-22 |
 | The site is for roofers. Everything else has its own section   | 2026-12-22 |
+| It must be clear and easy to use, with as little as possible   | 2026-12-23 |
 
 ## Built on an assumption, easy to change
 
@@ -75,7 +76,7 @@ Pushing to `main` deploys to production.
 | Tender sources, sync, matching             | `lib/procurement/` (`connectors/` has one per portal)        |
 | Source schedule, archive, health           | `lib/catalog/`, see `docs/SOURCE_CATALOG.md`                 |
 | CPV code comparison                        | `lib/procurement/cpv.ts`                                     |
-| Places: codes, regions, counties          | `lib/procurement/places.ts`                                  |
+| Places: codes, regions, counties           | `lib/procurement/places.ts`                                  |
 | Trades: codes, services, keywords          | `lib/trades.ts`                                              |
 | The roofing focus                          | `lib/focus.ts`                                               |
 | Menu, and what is under "Everything else"  | `components/nav-items.tsx`                                   |
@@ -94,6 +95,16 @@ Pushing to `main` deploys to production.
 - The main menu is only the roofing journey. A page for anything else goes in
   `NAV_EXTRA_GROUPS`. `/opportunities` lists roofing tenders and `/all-tenders`
   lists every trade; both use `components/TenderBrowser.tsx`.
+- The roofer's menu has five items: Home, Find work, My bids, My business and
+  Supplier lists. Add to one of those pages, as a tab or a closed section, before
+  adding a sixth. Related pages share tabs through `components/PageTabs.tsx`.
+- Write for a roofer. No "RFP", "knowledge base", "compliance matrix" or "pipeline"
+  on their pages. Bid stages are worded in `lib/bid-stages.ts` and how well a job
+  suits a firm in `lib/fit-labels.ts`; don't show percentage scores.
+- Getting a buyer's questions puts the tender on My bids (`markBidStarted`). It
+  never moves a bid backwards.
+- Answers draw only on the firm's own documents. `hybrid_search_chunks` leaves out
+  documents with no owner when it is given an `org_id`.
 - Stripe is the record of who has paid. We store only the customer id and ask
   Stripe each time, so there is no webhook. A new download route must call
   `requirePlan`.

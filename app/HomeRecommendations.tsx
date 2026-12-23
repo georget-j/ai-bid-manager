@@ -1,27 +1,18 @@
-// The "Matched to you" list on the home page: name, buyer, deadline, NN/100
-// match and one reason.
+// The "Best for you" list on the home page: name, buyer, deadline, how well it
+// fits and one reason.
 // Server component; the data is assembled in app/home-data.ts.
 
 import Link from "next/link";
 import type { RecommendedItem } from "./home-data";
 import { daysUntil, formatDaysLeft } from "@/lib/dates";
-import { matchColor } from "@/lib/grants/copy";
+import { fitLabel } from "@/lib/fit-labels";
 
+/** Only shown once the firm has a profile, because matching needs one. */
 export function HomeRecommendations({
-  heading,
   items,
-  hasProfile,
-  seeAllHref,
-  browseHref,
-  browseLabel,
 }: {
-  heading: string;
-  /** null = the query failed; [] = nothing matched (or no profile yet). */
+  /** null = the query failed; [] = nothing matched. */
   items: RecommendedItem[] | null;
-  hasProfile: boolean;
-  seeAllHref: string;
-  browseHref: string;
-  browseLabel: string;
 }) {
   return (
     <div>
@@ -33,9 +24,9 @@ export function HomeRecommendations({
           alignItems: "center",
         }}
       >
-        <span>{heading}</span>
+        <span>Best for you</span>
         <Link
-          href={seeAllHref}
+          href="/my-opportunities"
           style={{
             fontSize: 12,
             color: "var(--accent)",
@@ -47,23 +38,7 @@ export function HomeRecommendations({
         </Link>
       </div>
 
-      {!hasProfile ? (
-        <div className="card card-pad">
-          <p style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.5 }}>
-            We match these to your business, so tell us about it first.
-          </p>
-          <Link
-            href="/profile"
-            style={{
-              fontSize: 13,
-              color: "var(--accent)",
-              textDecoration: "none",
-            }}
-          >
-            Tell us about your business →
-          </Link>
-        </div>
-      ) : items === null ? (
+      {items === null ? (
         <div className="card card-pad">
           <p style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.5 }}>
             We couldn&apos;t load these just now — refresh the page to try
@@ -73,17 +48,17 @@ export function HomeRecommendations({
       ) : items.length === 0 ? (
         <div className="card card-pad">
           <p style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.5 }}>
-            No strong matches right now — new ones arrive as sources update.
+            Nothing suits you right now. New jobs arrive every day.
           </p>
           <Link
-            href={browseHref}
+            href="/opportunities"
             style={{
               fontSize: 13,
               color: "var(--accent)",
               textDecoration: "none",
             }}
           >
-            {browseLabel} →
+            See all open jobs →
           </Link>
         </div>
       ) : (
@@ -91,6 +66,7 @@ export function HomeRecommendations({
           {items.map((item, i) => {
             const days =
               item.deadlineAt != null ? daysUntil(item.deadlineAt) : null;
+            const fit = fitLabel(item.action);
             return (
               <div
                 key={item.id}
@@ -124,18 +100,19 @@ export function HomeRecommendations({
                   >
                     {item.title}
                   </Link>
-                  <span
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 600,
-                      fontFamily: "var(--font-mono)",
-                      color: matchColor(item.score),
-                      whiteSpace: "nowrap",
-                      flexShrink: 0,
-                    }}
-                  >
-                    {item.score}/100 match
-                  </span>
+                  {fit && (
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: fit.color,
+                        whiteSpace: "nowrap",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {fit.label}
+                    </span>
+                  )}
                 </div>
                 <div
                   style={{

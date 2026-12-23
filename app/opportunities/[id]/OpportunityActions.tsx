@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { fitLabel } from "@/lib/fit-labels";
 import type { RecommendedAction } from "@/lib/procurement/types";
 
 interface Client {
@@ -19,29 +20,18 @@ interface ScoringResult {
   missingRequirements: string[];
 }
 
-const ACTION_STYLES: Record<
-  RecommendedAction,
-  { label: string; color: string; bg: string }
-> = {
-  bid: { label: "Bid", color: "#059669", bg: "#d1fae5" },
-  maybe: { label: "Maybe", color: "#d97706", bg: "#fef3c7" },
-  "needs-review": { label: "Needs review", color: "#7c3aed", bg: "#ede9fe" },
-  "do-not-bid": { label: "Do not bid", color: "#dc2626", bg: "#fee2e2" },
-};
-
 export function OpportunityActions({
   opportunityId,
-  opportunityTitle,
+  started,
   sourceUrl,
 }: {
   opportunityId: string;
-  opportunityTitle: string;
+  /** The firm already has questions to answer for this tender. */
+  started: boolean;
   sourceUrl: string | null;
 }) {
   const [analysing, setAnalysing] = useState(false);
   const [addingPipeline, setAddingPipeline] = useState(false);
-  const [generatingMatrix, setGeneratingMatrix] = useState(false);
-  const [matrixId, setMatrixId] = useState<string | null>(null);
   const [score, setScore] = useState<ScoringResult | null>(null);
   const [pipelineAdded, setPipelineAdded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +69,7 @@ export function OpportunityActions({
         setError(
           data.profileRequired
             ? "profile-required"
-            : (data.error ?? "Analysis failed"),
+            : (data.error ?? "We couldn't check that. Try again."),
         );
       } else {
         setScore(data);
@@ -109,7 +99,7 @@ export function OpportunityActions({
         setPipelineAdded(true);
       } else {
         const data = (await res.json()) as { error?: string };
-        setError(data.error ?? "Failed to add to pipeline");
+        setError(data.error ?? "That didn't save. Try again.");
       }
     } catch {
       setError("Network error — please try again.");
@@ -118,62 +108,7 @@ export function OpportunityActions({
     }
   }
 
-  async function generateMatrix() {
-    setGeneratingMatrix(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/compliance-matrix", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          opportunity_id: opportunityId,
-          title: opportunityTitle,
-          requirements: [
-            {
-              requirement_text:
-                "Describe your organisation's relevant experience and track record delivering similar projects.",
-              section_reference: "Experience",
-              mandatory: true,
-            },
-            {
-              requirement_text:
-                "Provide evidence of relevant certifications, accreditations, and compliance frameworks held.",
-              section_reference: "Certifications",
-              mandatory: true,
-            },
-            {
-              requirement_text:
-                "Describe your approach to social value and how you will deliver measurable community benefits.",
-              section_reference: "Social Value",
-              mandatory: true,
-            },
-            {
-              requirement_text:
-                "Provide details of your cyber security posture, controls, and any relevant certifications.",
-              section_reference: "Cyber Security",
-              mandatory: false,
-            },
-            {
-              requirement_text:
-                "Describe your data protection and GDPR compliance arrangements.",
-              section_reference: "Data Protection",
-              mandatory: true,
-            },
-          ],
-        }),
-      });
-      const data = (await res.json()) as { matrix_id?: string; error?: string };
-      if (!res.ok) {
-        setError(data.error ?? "Failed to generate matrix");
-      } else if (data.matrix_id) {
-        setMatrixId(data.matrix_id);
-      }
-    } catch {
-      setError("Network error — please try again.");
-    } finally {
-      setGeneratingMatrix(false);
-    }
-  }
+  const fit = fitLabel(score?.recommendedAction);
 
   return (
     <div>
@@ -226,9 +161,12 @@ export function OpportunityActions({
 
       {/* Action buttons */}
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        <button className="btn primary" onClick={analyse} disabled={analysing}>
-          {analysing ? "Analysing…" : score ? "Re-analyse fit" : "Analyse fit"}
-        </button>
+        <Link
+          href={`/opportunities/${opportunityId}/rfp`}
+          className="btn primary"
+        >
+          {started ? "Carry on with your answer" : "Start your answer"}
+        </Link>
         <button
           className="btn"
           onClick={addToPipeline}
@@ -240,30 +178,14 @@ export function OpportunityActions({
           }
         >
           {pipelineAdded
-            ? "✓ Saved"
+            ? "✓ In My bids"
             : addingPipeline
               ? "Saving…"
-              : "Save opportunity"}
+              : "Save for later"}
         </button>
-        {matrixId ? (
-          <Link href={`/compliance/${matrixId}`} className="btn">
-            ✓ View matrix
-          </Link>
-        ) : (
-          <button
-            className="btn"
-            onClick={generateMatrix}
-            disabled={generatingMatrix}
-          >
-            {generatingMatrix ? "Generating…" : "Generate compliance matrix"}
-          </button>
-        )}
-        <Link
-          href={`/opportunities/${opportunityId}/rfp`}
-          className="btn ghost"
-        >
-          Start your response
-        </Link>
+        <button className="btn" onClick={analyse} disabled={analysing}>
+          {analysing ? "Checking…" : "Does it suit us?"}
+        </button>
         {sourceUrl && (
           <a
             href={sourceUrl}
@@ -271,34 +193,10 @@ export function OpportunityActions({
             rel="noopener noreferrer"
             className="btn ghost"
           >
-            View source notice ↗
+            See the buyer&apos;s notice ↗
           </a>
         )}
       </div>
-
-      {pipelineAdded && (
-        <div
-          style={{
-            marginTop: 10,
-            padding: "8px 12px",
-            borderRadius: "var(--r-sm)",
-            background: "#d1fae5",
-            color: "#059669",
-            fontSize: 12.5,
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 8,
-          }}
-        >
-          Saved to My Opportunities.{" "}
-          <Link
-            href="/my-opportunities"
-            style={{ color: "#059669", fontWeight: 500 }}
-          >
-            View →
-          </Link>
-        </div>
-      )}
 
       {error && (
         <div
@@ -317,12 +215,12 @@ export function OpportunityActions({
         >
           {error === "profile-required" ? (
             <>
-              No organisation profile set up.{" "}
+              We need to know about your business first.{" "}
               <Link
                 href="/profile"
                 style={{ color: "#dc2626", fontWeight: 600 }}
               >
-                Set up your profile →
+                Add your details
               </Link>
             </>
           ) : (
@@ -344,72 +242,18 @@ export function OpportunityActions({
               flexWrap: "wrap",
             }}
           >
-            <div className="eyebrow">AI fit analysis</div>
-            <div style={{ display: "flex", gap: 10, marginLeft: "auto" }}>
-              <div style={{ textAlign: "center" }}>
-                <div
-                  style={{
-                    fontSize: 22,
-                    fontWeight: 700,
-                    fontFamily: "var(--font-mono)",
-                    color: "var(--ink)",
-                  }}
-                >
-                  {score.fitScore}
-                </div>
-                <div
-                  style={{
-                    fontSize: 10,
-                    color: "var(--muted)",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.06em",
-                  }}
-                >
-                  Fit
-                </div>
-              </div>
-              <div style={{ textAlign: "center" }}>
-                <div
-                  style={{
-                    fontSize: 22,
-                    fontWeight: 700,
-                    fontFamily: "var(--font-mono)",
-                    color: "var(--ink)",
-                  }}
-                >
-                  {score.readinessScore}
-                </div>
-                <div
-                  style={{
-                    fontSize: 10,
-                    color: "var(--muted)",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.06em",
-                  }}
-                >
-                  Readiness
-                </div>
-              </div>
-              <div style={{ display: "flex", alignItems: "center" }}>
-                <span
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    padding: "4px 12px",
-                    borderRadius: 999,
-                    background:
-                      ACTION_STYLES[score.recommendedAction]?.bg ??
-                      "var(--bg-tint)",
-                    color:
-                      ACTION_STYLES[score.recommendedAction]?.color ??
-                      "var(--muted)",
-                  }}
-                >
-                  {ACTION_STYLES[score.recommendedAction]?.label ??
-                    score.recommendedAction}
-                </span>
-              </div>
-            </div>
+            <span
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                padding: "4px 12px",
+                borderRadius: 999,
+                background: fit?.bg,
+                color: fit?.color,
+              }}
+            >
+              {fit?.label}
+            </span>
           </div>
 
           {score.reasons.length > 0 && (
@@ -429,7 +273,7 @@ export function OpportunityActions({
                   marginBottom: 8,
                 }}
               >
-                Reasons
+                Why it suits you
               </div>
               {score.reasons.map((r) => (
                 <div
@@ -469,7 +313,7 @@ export function OpportunityActions({
                   marginBottom: 8,
                 }}
               >
-                Risks
+                Watch out for
               </div>
               {score.risks.map((r) => (
                 <div
@@ -501,7 +345,7 @@ export function OpportunityActions({
                   marginBottom: 8,
                 }}
               >
-                Missing evidence
+                What to add
               </div>
               {score.missingRequirements.map((r) => (
                 <div

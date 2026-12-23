@@ -6,7 +6,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Roofing tenders | AI Bid Manager" };
+export const metadata = { title: "Find work | AI Bid Manager" };
 
 // Filters that only exist on /all-tenders. Older saved links use them here.
 const ALL_TENDERS_FILTERS = ["sector", "source", "stage", "status"];

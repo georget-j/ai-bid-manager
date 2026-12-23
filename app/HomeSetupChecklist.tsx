@@ -83,7 +83,7 @@ export function HomeSetupChecklist({ setup }: { setup: SetupFlow }) {
                 >
                   {done ? step.detail : step.help}
                 </div>
-                {!done && step.detail && (
+                {!done && isNext && step.detail && (
                   <div
                     style={{
                       fontSize: 11.5,

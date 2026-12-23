@@ -14,30 +14,33 @@ import {
   listOpportunities,
 } from "@/lib/procurement/data";
 import { scoreOpportunity } from "@/lib/procurement/scoring";
-import type { OrganisationProfileRow } from "@/lib/procurement/types";
+import type {
+  OrganisationProfileRow,
+  RecommendedAction,
+} from "@/lib/procurement/types";
 import { FOCUS_TENDER_FILTER } from "@/lib/focus";
 import { daysUntil } from "@/lib/dates";
 import {
   buildSetupFlow,
-  profileCompletenessPct,
+  missingBasics,
   type SetupFlow,
 } from "@/lib/setup-flow";
 
 const RECS_SAMPLE = 150;
 const RECS_TOP = 3;
 const GRANT_DEADLINE_WINDOW_DAYS = 14;
-const CLOSING_MAX = 6;
+const CLOSING_MAX = 5;
 const SECTION_TIMEOUT_MS = 5000;
 
-/** One tender in "Matched to you". */
+/** One tender in "Best for you". */
 export interface RecommendedItem {
   id: string;
   title: string;
   /** The buyer. */
   from: string | null;
   deadlineAt: string | null;
-  /** 0–100 match score. */
-  score: number;
+  /** How well it suits the firm. */
+  action: RecommendedAction;
   /** One plain-English reason it matched. */
   reason: string | null;
   href: string;
@@ -53,13 +56,6 @@ export interface ClosingItem {
   href: string;
 }
 
-export interface HomeCounts {
-  /** null = the count query failed (render "—"). */
-  openTenders: number | null;
-  evidenceDocs: number | null;
-  matchesThisWeek: number | null;
-}
-
 export interface SourceStatus {
   name: string;
   display_name: string;
@@ -72,7 +68,8 @@ export interface HomeData {
   isOperator: boolean;
   hasProfile: boolean;
   setup: SetupFlow;
-  counts: HomeCounts;
+  /** null = the count failed. */
+  openTenders: number | null;
   /** null = section query failed; [] = profile exists but nothing matched. */
   recommendations: RecommendedItem[] | null;
   closing: ClosingItem[] | null;
@@ -129,7 +126,7 @@ async function tenderRecommendations(
       title: opp.title,
       from: opp.buyer_name,
       deadlineAt: opp.deadline_at,
-      score: result.fitScore,
+      action: result.recommendedAction,
       reason: result.reasons[0] ?? null,
       href: `/opportunities/${opp.id}`,
     }));
@@ -199,41 +196,27 @@ async function grantDeadlines(orgId: string): Promise<ClosingItem[]> {
   return items;
 }
 
-// ── Counts ────────────────────────────────────────────────────────────────────
+// ── Setup steps ───────────────────────────────────────────────────────────────
 
-/** Cheap head-only counts for this org; each one degrades to null on its own. */
-async function orgCounts(
-  orgId: string | null,
-): Promise<Omit<HomeCounts, "openTenders">> {
-  if (!orgId) return { evidenceDocs: 0, matchesThisWeek: 0 };
-  const supabase = getServiceSupabase();
-  const weekAgoIso = new Date(Date.now() - 7 * 86_400_000).toISOString();
+async function countRows(
+  table: "documents" | "opportunity_questions" | "response_drafts",
+  orgId: string,
+): Promise<number> {
+  const { count, error } = await getServiceSupabase()
+    .from(table)
+    .select("id", { count: "exact", head: true })
+    .eq("org_id", orgId);
+  if (error) throw new Error(`Failed to count ${table}: ${error.message}`);
+  return count ?? 0;
+}
 
-  const count = async (q: PromiseLike<{ count: number | null }>) => {
-    const { count: n } = await q;
-    return n ?? 0;
-  };
-
-  const [evidenceDocs, matchesThisWeek] = await Promise.all([
-    safe(
-      count(
-        supabase
-          .from("documents")
-          .select("id", { count: "exact", head: true })
-          .eq("org_id", orgId),
-      ),
-    ),
-    safe(
-      count(
-        supabase
-          .from("alert_matches")
-          .select("id", { count: "exact", head: true })
-          .eq("org_id", orgId)
-          .gte("matched_at", weekAgoIso),
-      ),
-    ),
+/** A response is either questions on a tender, or a form the firm uploaded. */
+async function hasStartedResponse(orgId: string): Promise<boolean> {
+  const [questions, drafts] = await Promise.all([
+    countRows("opportunity_questions", orgId),
+    countRows("response_drafts", orgId),
   ]);
-  return { evidenceDocs, matchesThisWeek };
+  return questions + drafts > 0;
 }
 
 // ── Operator: source sync status ──────────────────────────────────────────────
@@ -259,42 +242,31 @@ export async function getHomeData(): Promise<HomeData> {
   // The profile gates the recommendations, so resolve it first.
   const profile = orgId ? await safe(getOrgProfile(orgId)) : null;
 
-  const [counts, open, recommendations, grantsDue, sources, draftCount] =
+  const [open, recommendations, grantsDue, sources, docCount, started] =
     await Promise.all([
-      orgCounts(orgId),
       safe(openRoofingTenders()),
       profile && orgId
         ? safe(tenderRecommendations(orgId, profile))
         : Promise.resolve([]),
       orgId ? safe(grantDeadlines(orgId)) : Promise.resolve([]),
       isOperator ? safe(sourceStatuses()) : Promise.resolve(null),
-      orgId
-        ? safe(
-            (async () => {
-              const { count } = await getServiceSupabase()
-                .from("response_drafts")
-                .select("id", { count: "exact", head: true })
-                .eq("org_id", orgId)
-                .neq("status", "archived");
-              return count ?? 0;
-            })(),
-          )
-        : Promise.resolve(0),
+      orgId ? safe(countRows("documents", orgId)) : null,
+      orgId ? safe(hasStartedResponse(orgId)) : null,
     ]);
 
   const setup = buildSetupFlow({
     profileExists: !!profile,
-    profileCompletenessPct: profileCompletenessPct(profile),
-    kbDocCount: counts.evidenceDocs ?? 0,
+    missingBasics: missingBasics(profile),
+    kbDocCount: docCount ?? 0,
     matchCount: recommendations?.length ?? 0,
-    hasAnyDraft: (draftCount ?? 0) > 0,
+    hasAnyDraft: started ?? false,
   });
 
   return {
     isOperator,
     hasProfile: !!profile,
     setup,
-    counts: { ...counts, openTenders: open?.total ?? null },
+    openTenders: open?.total ?? null,
     // No profile → empty arrays read as the "add your profile" teach state, not failure.
     recommendations,
     closing:

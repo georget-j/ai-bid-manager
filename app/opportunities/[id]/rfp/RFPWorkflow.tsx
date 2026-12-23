@@ -5,6 +5,8 @@ import type { NormalizedDocument } from "@/lib/procurement/types";
 import { RequirementsSection } from "./RequirementsSection";
 import { QuestionsSection, ExportSection } from "./QuestionsSection";
 import { RfpReevaluationSection } from "./RfpReevaluationSection";
+import { daysUntil, formatDaysLeft } from "@/lib/dates";
+import { documentLabel } from "@/lib/procurement/documents";
 import { isRoofingTender } from "@/lib/response-preset";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -38,15 +40,6 @@ interface QuestionCounts {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function formatValue(amount: number | null | undefined, currency = "GBP") {
-  if (!amount) return null;
-  return new Intl.NumberFormat("en-GB", {
-    style: "currency",
-    currency: currency || "GBP",
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
-
 function formatDate(iso: string | null | undefined) {
   if (!iso) return null;
   return new Date(iso).toLocaleDateString("en-GB", {
@@ -54,13 +47,6 @@ function formatDate(iso: string | null | undefined) {
     month: "short",
     year: "numeric",
   });
-}
-
-function daysUntil(iso: string | null | undefined): number | null {
-  if (!iso) return null;
-  return Math.ceil(
-    (new Date(iso).getTime() - Date.now()) / (1000 * 60 * 60 * 24),
-  );
 }
 
 // ── Section heading ───────────────────────────────────────────────────────────
@@ -140,10 +126,6 @@ export function RFPWorkflow({
   initialCounts: QuestionCounts;
   canDownload: boolean;
 }) {
-  const [summary, setSummary] = useState("");
-  const [summarising, setSummarising] = useState(false);
-  const [showFullDescription, setShowFullDescription] = useState(false);
-
   const [docs, setDocs] = useState<NormalizedDocument[]>(initialDocs);
   const [fetchingDocs, setFetchingDocs] = useState(false);
   const [fetchDocsError, setFetchDocsError] = useState<string | null>(null);
@@ -166,37 +148,8 @@ export function RFPWorkflow({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  const days = daysUntil(opp.deadline_at);
+  const days = opp.deadline_at ? daysUntil(opp.deadline_at) : null;
   const accessibleDocs = docs.filter((d) => d.url);
-
-  // ── AI summary ──────────────────────────────────────────────────────────────
-
-  async function generateSummary() {
-    setSummarising(true);
-    setSummary("");
-    try {
-      const res = await fetch(`/api/opportunities/${opp.id}/summarise`, {
-        method: "POST",
-      });
-      if (!res.ok || !res.body) {
-        setSummary("• Summary unavailable — please try again.");
-        return;
-      }
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let text = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        text += decoder.decode(value, { stream: true });
-        setSummary(text);
-      }
-    } catch {
-      setSummary("• Summary unavailable — please try again.");
-    } finally {
-      setSummarising(false);
-    }
-  }
 
   // ── Fetch documents (discovery) ───────────────────────────────────────────────
 
@@ -326,375 +279,55 @@ export function RFPWorkflow({
 
   // ── Render ────────────────────────────────────────────────────────────────────
 
-  const description = opp.description ?? "";
-  const DESCRIPTION_PREVIEW = 500;
-  const descriptionTruncated =
-    description.length > DESCRIPTION_PREVIEW && !showFullDescription;
+  // Steps are numbered by what this tender has, so there are never gaps.
+  const requirementsStep = 2;
+  const questionsStep = counts.requirements > 0 ? 3 : 2;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      {/* ── Step 1: Tender Overview ── */}
-      <div className="card card-pad">
-        <SectionHeading step="1" title="Tender overview" />
+      <header>
+        <h1
+          style={{
+            fontSize: 24,
+            fontFamily: "var(--font-serif)",
+            lineHeight: 1.25,
+            margin: "0 0 6px",
+          }}
+        >
+          {opp.title}
+        </h1>
+        <p style={{ fontSize: 14, color: "var(--ink-2)", margin: 0 }}>
+          {opp.buyer_name}
+          {days !== null && (
+            <span
+              style={{
+                color: days >= 0 && days <= 7 ? "#dc2626" : undefined,
+                fontWeight: days >= 0 && days <= 7 ? 600 : undefined,
+              }}
+            >
+              {opp.buyer_name && " · "}
+              {formatDaysLeft(days)} ({formatDate(opp.deadline_at)})
+            </span>
+          )}
+        </p>
+      </header>
 
-        {/* Header row */}
+      {/* ── Step 1: Get the questions ── */}
+      <div className="card card-pad">
         <div
           style={{
             display: "flex",
-            justifyContent: "space-between",
             alignItems: "flex-start",
-            gap: 16,
+            justifyContent: "space-between",
             flexWrap: "wrap",
-            marginBottom: 16,
-          }}
-        >
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <h3
-              style={{
-                fontSize: 18,
-                fontFamily: "var(--font-serif)",
-                lineHeight: 1.3,
-                margin: "0 0 6px",
-              }}
-            >
-              {opp.title}
-            </h3>
-            {opp.buyer_name && (
-              <p style={{ fontSize: 13.5, color: "var(--ink-2)", margin: 0 }}>
-                {opp.buyer_name}
-                {opp.buyer_region ? ` · ${opp.buyer_region}` : ""}
-              </p>
-            )}
-          </div>
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "flex-end",
-              gap: 6,
-              flexShrink: 0,
-            }}
-          >
-            {opp.value_amount && (
-              <span
-                style={{
-                  fontSize: 18,
-                  fontWeight: 700,
-                  fontFamily: "var(--font-mono)",
-                  color: "var(--ink)",
-                }}
-              >
-                {formatValue(
-                  Number(opp.value_amount),
-                  opp.value_currency ?? "GBP",
-                )}
-              </span>
-            )}
-            {opp.framework_flag && (
-              <span
-                style={{
-                  fontSize: 11,
-                  padding: "2px 8px",
-                  borderRadius: 999,
-                  background: "#dbeafe",
-                  color: "#1d4ed8",
-                  fontWeight: 600,
-                }}
-              >
-                Framework
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Deadline banner */}
-        {days !== null && (
-          <div
-            style={{
-              padding: "8px 14px",
-              borderRadius: "var(--r-sm)",
-              background:
-                days <= 0
-                  ? "#f3f4f6"
-                  : days <= 7
-                    ? "#fee2e2"
-                    : days <= 21
-                      ? "#fef3c7"
-                      : "var(--surface-2)",
-              color:
-                days <= 0
-                  ? "#6b7280"
-                  : days <= 7
-                    ? "#dc2626"
-                    : days <= 21
-                      ? "#b45309"
-                      : "var(--ink-2)",
-              fontSize: 13,
-              fontWeight: days > 0 && days <= 7 ? 600 : 400,
-              marginBottom: 14,
-            }}
-          >
-            {days < 0
-              ? `Deadline passed · ${formatDate(opp.deadline_at)}`
-              : days === 0
-                ? `Deadline today · ${formatDate(opp.deadline_at)}`
-                : `${days} day${days === 1 ? "" : "s"} until deadline · ${formatDate(opp.deadline_at)}`}
-          </div>
-        )}
-
-        {/* Key details grid */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
-            gap: "8px 16px",
-            marginBottom: 14,
-          }}
-        >
-          {opp.notice_type && (
-            <div>
-              <span
-                style={{
-                  fontSize: 11,
-                  color: "var(--muted)",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                }}
-              >
-                Notice type
-              </span>
-              <p
-                style={{ fontSize: 13, color: "var(--ink)", margin: "2px 0 0" }}
-              >
-                {opp.notice_type}
-              </p>
-            </div>
-          )}
-          {opp.procurement_stage && opp.procurement_stage !== "unknown" && (
-            <div>
-              <span
-                style={{
-                  fontSize: 11,
-                  color: "var(--muted)",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                }}
-              >
-                Stage
-              </span>
-              <p
-                style={{ fontSize: 13, color: "var(--ink)", margin: "2px 0 0" }}
-              >
-                {opp.procurement_stage}
-              </p>
-            </div>
-          )}
-          {opp.contract_start_at && (
-            <div>
-              <span
-                style={{
-                  fontSize: 11,
-                  color: "var(--muted)",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                }}
-              >
-                Contract start
-              </span>
-              <p
-                style={{ fontSize: 13, color: "var(--ink)", margin: "2px 0 0" }}
-              >
-                {formatDate(opp.contract_start_at)}
-              </p>
-            </div>
-          )}
-          {opp.contract_end_at && (
-            <div>
-              <span
-                style={{
-                  fontSize: 11,
-                  color: "var(--muted)",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                }}
-              >
-                Contract end
-              </span>
-              <p
-                style={{ fontSize: 13, color: "var(--ink)", margin: "2px 0 0" }}
-              >
-                {formatDate(opp.contract_end_at)}
-              </p>
-            </div>
-          )}
-          {opp.cpv_codes?.length > 0 && (
-            <div style={{ gridColumn: "1 / -1" }}>
-              <span
-                style={{
-                  fontSize: 11,
-                  color: "var(--muted)",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                }}
-              >
-                CPV codes
-              </span>
-              <p
-                style={{
-                  fontSize: 12.5,
-                  color: "var(--ink)",
-                  margin: "2px 0 0",
-                  fontFamily: "var(--font-mono)",
-                }}
-              >
-                {opp.cpv_codes.join(" · ")}
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Links */}
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          {opp.source_url && (
-            <a
-              href={opp.source_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn ghost"
-              style={{ fontSize: 12, padding: "4px 12px" }}
-            >
-              View source notice ↗
-            </a>
-          )}
-          {opp.submission_url && (
-            <a
-              href={opp.submission_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn ghost"
-              style={{ fontSize: 12, padding: "4px 12px" }}
-            >
-              Submit here ↗
-            </a>
-          )}
-        </div>
-      </div>
-
-      {/* ── Step 2: What this tender wants ── */}
-      <div className="card card-pad">
-        <SectionHeading
-          step="2"
-          title="What this tender wants"
-          subtitle="Read the summary to understand the buyer's needs before pulling out the questions."
-        />
-
-        {description ? (
-          <>
-            <p
-              style={{
-                fontSize: 13.5,
-                lineHeight: 1.7,
-                color: "var(--ink-2)",
-                whiteSpace: "pre-wrap",
-                marginBottom: 8,
-              }}
-            >
-              {descriptionTruncated
-                ? description.slice(0, DESCRIPTION_PREVIEW) + "…"
-                : description}
-            </p>
-            {description.length > DESCRIPTION_PREVIEW && (
-              <button
-                className="btn ghost"
-                onClick={() => setShowFullDescription((v) => !v)}
-                style={{ fontSize: 12, padding: "3px 10px", marginBottom: 14 }}
-              >
-                {showFullDescription ? "Show less" : "Show more"}
-              </button>
-            )}
-          </>
-        ) : (
-          <p
-            style={{
-              fontSize: 13,
-              color: "var(--muted)",
-              marginBottom: 14,
-            }}
-          >
-            No description available for this opportunity.
-          </p>
-        )}
-
-        {/* AI Summary */}
-        {summary ? (
-          <div
-            style={{
-              padding: "12px 16px",
-              background: "var(--surface-2)",
-              borderRadius: "var(--r-sm)",
-              border: "1px solid var(--border)",
-              marginTop: 4,
-            }}
-          >
-            <div
-              style={{
-                fontSize: 11,
-                fontWeight: 600,
-                color: "var(--muted)",
-                textTransform: "uppercase",
-                letterSpacing: "0.06em",
-                marginBottom: 8,
-              }}
-            >
-              AI summary
-            </div>
-            <p
-              style={{
-                fontSize: 13.5,
-                lineHeight: 1.75,
-                color: "var(--ink)",
-                margin: 0,
-                whiteSpace: "pre-wrap",
-              }}
-            >
-              {summary}
-            </p>
-            <button
-              className="btn ghost"
-              onClick={generateSummary}
-              disabled={summarising}
-              style={{ fontSize: 11, padding: "2px 8px", marginTop: 10 }}
-            >
-              Regenerate
-            </button>
-          </div>
-        ) : (
-          <button
-            className="btn"
-            onClick={generateSummary}
-            disabled={summarising || !description}
-            style={{ fontSize: 13, padding: "6px 16px" }}
-          >
-            {summarising ? "Summarising…" : "Summarise with AI"}
-          </button>
-        )}
-      </div>
-
-      {/* ── Step 3: Get all details ── */}
-      <div className="card card-pad">
-        <div
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            justifyContent: "space-between",
             gap: 10,
             marginBottom: 16,
           }}
         >
           <SectionHeading
-            step="3"
-            title="Pull out the requirements & questions"
-            subtitle="Pull every requirement and question from the description and all tender documents into one list — each tagged with where it came from."
+            step="1"
+            title="Get the buyer's questions"
+            subtitle="We read the tender and its documents, and list everything the buyer asks for."
           />
           <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
             <button
@@ -706,8 +339,8 @@ export function RFPWorkflow({
               {gettingDetails
                 ? "Working…"
                 : counts.total > 0
-                  ? "Pull out the questions again"
-                  : "Get all details"}
+                  ? "Check for new questions"
+                  : "Get the questions"}
             </button>
             {docs.length === 0 && (
               <button
@@ -731,8 +364,7 @@ export function RFPWorkflow({
               marginBottom: 12,
             }}
           >
-            Reading the description and tender documents, then pulling out the
-            requirements and questions…
+            Reading the tender and its documents. This can take a minute…
           </p>
         )}
 
@@ -873,7 +505,7 @@ export function RFPWorkflow({
                     minWidth: 0,
                   }}
                 >
-                  {doc.title}
+                  {documentLabel(doc.title)}
                 </span>
                 {doc.url && (
                   <a
@@ -911,7 +543,7 @@ export function RFPWorkflow({
               className="btn ghost"
               style={{ fontSize: 12, padding: "4px 12px" }}
             >
-              Upload file…
+              Upload a tender document
             </span>
           </label>
           {uploadFile && (
@@ -934,7 +566,7 @@ export function RFPWorkflow({
                 disabled={uploading}
                 style={{ fontSize: 12, padding: "4px 12px" }}
               >
-                {uploading ? "Adding…" : "Add & pull out questions"}
+                {uploading ? "Adding…" : "Add and get the questions"}
               </button>
               <button
                 className="btn ghost"
@@ -952,10 +584,8 @@ export function RFPWorkflow({
           )}
         </div>
         <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 8 }}>
-          Document locked behind a portal sign-in? Download it and upload it
-          here — it&apos;ll be stored and included when we pull out the
-          questions. Use PDF, Word (.docx), Excel (.xlsx) or text. Open an older
-          .doc file and save it as .docx or PDF first.
+          Got the documents from the buyer&apos;s own site? Upload them here as
+          PDF, Word (.docx), Excel (.xlsx) or text.
         </p>
 
         {roofing && (
@@ -974,7 +604,9 @@ export function RFPWorkflow({
                 margin: "0 0 4px",
               }}
             >
-              Roofing preset
+              {counts.questions > 0
+                ? "Usual roofing headings"
+                : "No questions from the buyer?"}
             </p>
             <p
               style={{
@@ -986,7 +618,7 @@ export function RFPWorkflow({
             >
               {counts.questions > 0
                 ? "This tender already has questions. Answer those first, and add these headings only if the buyer lets you send extra information."
-                : "No questions from the buyer? Start with the headings that roofing buyers usually ask about, then draft each one from your details. Check the tender first: if it does set questions, answer those instead."}
+                : "Start with the headings roofing buyers usually ask about. Check the tender first: if it does set questions, answer those instead."}
             </p>
             <button
               className="btn"
@@ -998,7 +630,7 @@ export function RFPWorkflow({
                 ? "Adding…"
                 : counts.questions > 0
                   ? "Add the missing headings"
-                  : "Start from the roofing preset"}
+                  : "Use the usual roofing headings"}
             </button>
             {presetNote && (
               <p
@@ -1016,13 +648,13 @@ export function RFPWorkflow({
         )}
       </div>
 
-      {/* ── Step 4: Requirements compliance statements ── */}
+      {/* ── Requirements ── */}
       {counts.requirements > 0 && (
         <div className="card card-pad">
           <SectionHeading
-            step="4"
-            title="Compliance requirements"
-            subtitle="Draft a short statement for each requirement from your profile and evidence library."
+            step={String(requirementsStep)}
+            title="Show you meet the requirements"
+            subtitle="A short statement for each thing the buyer says you must have or do."
           />
           <RequirementsSection
             key={extractionKey}
@@ -1033,13 +665,13 @@ export function RFPWorkflow({
         </div>
       )}
 
-      {/* ── Step 5: Questions & answers ── */}
+      {/* ── Questions ── */}
       {counts.questions > 0 && (
         <div className="card card-pad">
           <SectionHeading
-            step="5"
-            title="Questions to answer"
-            subtitle="AI drafts each answer from your profile and evidence library. Review, edit, and approve before exporting."
+            step={String(questionsStep)}
+            title="Answer the questions"
+            subtitle="We draft each answer from your business details and documents. Read it, change it, then approve it."
           />
           <QuestionsSection
             key={extractionKey}
@@ -1051,7 +683,19 @@ export function RFPWorkflow({
         </div>
       )}
 
-      {/* ── Step 6: Export ── */}
+      {/* ── Optional check ── */}
+      {counts.requirements + counts.questions > 0 && (
+        <details className="card fold" style={{ marginBottom: 0 }}>
+          <summary>Get your answers scored before you send them</summary>
+          <RfpReevaluationSection
+            opportunityId={opp.id}
+            itemCount={counts.requirements + counts.questions}
+            refreshKey={approvalKey}
+          />
+        </details>
+      )}
+
+      {/* ── Download and send ── */}
       {counts.total > 0 && (
         <ExportSection
           opportunityId={opp.id}
@@ -1059,15 +703,7 @@ export function RFPWorkflow({
           questions={counts.questions}
           approvalKey={approvalKey}
           locked={!canDownload}
-        />
-      )}
-
-      {/* ── Step 7: Re-evaluate ── */}
-      {counts.requirements + counts.questions > 0 && (
-        <RfpReevaluationSection
-          opportunityId={opp.id}
-          itemCount={counts.requirements + counts.questions}
-          refreshKey={approvalKey}
+          submissionUrl={opp.submission_url ?? opp.source_url}
         />
       )}
     </div>

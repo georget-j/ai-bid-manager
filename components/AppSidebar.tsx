@@ -10,7 +10,7 @@ import {
   NAV_OPERATOR,
   NAV_PLAN,
   isExtraPath,
-  isNavActive,
+  isItemActive,
   type NavItem,
 } from "@/components/nav-items";
 
@@ -101,7 +101,7 @@ export function AppSidebar({
       <Link
         key={item.href}
         href={item.href}
-        className={`nav-item ${isNavActive(path, item.href, item.exact) ? "active" : ""}`}
+        className={`nav-item ${isItemActive(path, item) ? "active" : ""}`}
         onClick={() => setOpen(false)}
       >
         <span className="nav-icon">{item.icon}</span>
@@ -129,10 +129,6 @@ export function AppSidebar({
 
         <nav className="nav-section">{NAV_MAIN.map(renderItem)}</nav>
 
-        <nav className="nav-section" style={{ marginTop: 8 }}>
-          {renderItem(NAV_EXTRA)}
-        </nav>
-
         {isExtraPath(path) &&
           path !== NAV_EXTRA.href &&
           NAV_EXTRA_GROUPS.map((group) => {
@@ -154,6 +150,7 @@ export function AppSidebar({
 
         <nav className="nav-section">
           {renderItem(NAV_PLAN)}
+          {renderItem(NAV_EXTRA)}
           <button
             className="nav-item"
             onClick={() => window.dispatchEvent(new Event("show-welcome"))}

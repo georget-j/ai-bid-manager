@@ -1609,6 +1609,43 @@ h4 {
   }
 }
 
+/* ===== Tabs between pages, and sections that open on a click ===== */
+.page-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+  overflow-x: auto;
+}
+.page-tabs a {
+  padding: 8px 18px;
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+.page-tabs a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--ink);
+}
+.fold {
+  margin-bottom: 16px;
+}
+.fold > summary {
+  cursor: pointer;
+  padding: 14px 20px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.fold[open] > summary {
+  margin-bottom: 12px;
+}
+.fold-body {
+  padding: 0 20px 20px;
+}
+
 /* ===== Login ===== */
 .login-page {
   min-height: 100vh;

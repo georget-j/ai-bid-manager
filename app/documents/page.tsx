@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { CredentialsPanel } from "@/components/CredentialsPanel";
 import { DocumentList } from "@/components/DocumentList";
 import { DocumentUpload } from "@/components/DocumentUpload";
+import { BUSINESS_TABS, PageTabs } from "@/components/PageTabs";
 import { SampleDataLoader } from "@/components/SampleDataLoader";
 
 const STARTER_CHECKLIST = [
@@ -32,41 +33,17 @@ export default function DocumentsPage() {
   const firstRun = mainCount === 0;
 
   return (
-    <div>
+    <div style={{ maxWidth: 960 }}>
       <div className="page-head">
         <div className="title-block">
-          <h1>My documents</h1>
+          <h1>My business</h1>
           <p className="subtitle">
-            Your past jobs, policies and certificates. Your tender answers are
-            drafted from these and your business details, so the more you add,
-            the better they get.
+            Add past jobs, policies and certificates. We write your answers from
+            these. Only your firm can see them.
           </p>
         </div>
       </div>
-
-      {/* Privacy strip */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          padding: "10px 14px",
-          border: "1px solid var(--border)",
-          borderRadius: "var(--r-sm)",
-          background: "var(--surface-2)",
-          marginBottom: 24,
-          fontSize: 13,
-          color: "var(--ink-2)",
-        }}
-      >
-        <span aria-hidden style={{ fontSize: 14 }}>
-          🔒
-        </span>
-        <span>
-          Private to your organisation — only your team can see or search these
-          files.
-        </span>
-      </div>
+      <PageTabs tabs={BUSINESS_TABS} />
 
       {firstRun ? (
         /* Teaching first-run state: what to upload, the dropzone, and sample data */
@@ -134,10 +111,12 @@ export default function DocumentsPage() {
       <div className="section-title">Your documents</div>
       <DocumentList refreshKey={refreshKey} onCountChange={handleCountChange} />
 
-      <div className="section-title" style={{ marginTop: 36 }}>
-        Your credentials
-      </div>
-      <CredentialsPanel />
+      <details className="card fold" style={{ marginTop: 36 }}>
+        <summary>Keep track of when certificates run out</summary>
+        <div className="fold-body">
+          <CredentialsPanel />
+        </div>
+      </details>
     </div>
   );
 }

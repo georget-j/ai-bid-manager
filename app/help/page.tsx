@@ -25,49 +25,45 @@ const GET_STARTED = [
     links: [{ label: "Open my documents →", href: "/documents" }],
   },
   {
-    title: "See what matches",
-    body: "We compare new tenders with your business and show you the best fits, each with a reason why it suits you. Check in every few days, because new ones arrive all the time.",
-    links: [{ label: "Tenders matched to you →", href: "/my-opportunities" }],
-  },
-  {
-    title: "Start a response",
-    body: "Open anything promising and start. We walk you through it step by step, and you review everything before it goes anywhere.",
-    links: [{ label: "See roofing tenders →", href: "/opportunities" }],
+    title: "Answer your first tender",
+    body: "Pick a job in Find work and start your answer. We take you through it step by step, and nothing is sent without you.",
+    links: [{ label: "Find work →", href: "/opportunities" }],
   },
 ];
 
 const TENDERS = [
   {
-    title: "Find a roofing tender",
-    body: "Browse open roofing work under Roofing tenders, and filter it by place, value and deadline. Or go straight to Matched to you, where we've already shortlisted the jobs that fit your business.",
-    links: [{ label: "See roofing tenders →", href: "/opportunities" }],
+    title: "Find a job",
+    body: "Find work lists open roofing jobs from councils and other public buyers. Search by title or place, or open Best for you to see the ones that suit your business.",
+    links: [
+      { label: "All open jobs →", href: "/opportunities" },
+      { label: "Best for you →", href: "/my-opportunities" },
+    ],
   },
   {
-    title: "Check the fit",
-    body: "Save a tender that looks promising, then check the fit. We compare it with your business and tell you, in plain English, what's strong, what's missing, and whether it's worth your time — before you spend days writing.",
-    links: [{ label: "Tenders matched to you →", href: "/my-opportunities" }],
+    title: "Check it suits you",
+    body: "Open a job and press Does it suit us? We compare it with your business and tell you what's strong and what's missing, before you spend days writing. Save it for later if you're not ready to start.",
+    links: [{ label: "Find work →", href: "/opportunities" }],
   },
   {
-    title: "Answer with AI help",
-    body: "Add the tender's question document and we pull out every question for you — no copying and pasting. Drafts are written from your own documents and business details, and each answer shows which of your documents it came from, so you can check the source in one click.",
-    links: [{ label: "Open my documents →", href: "/documents" }],
+    title: "Write your answer",
+    body: "Press Start your answer. We list the buyer's questions and draft each answer from your own details and documents, showing which document it came from. If the buyer's documents are on their own site, download them and upload them here. Read each answer, change what you like, and approve it.",
+    links: [{ label: "See my bids →", href: "/pipeline" }],
   },
   {
-    title: "Review before anything leaves",
-    body: "Anything weakly evidenced is flagged for a person to check in the review queue. Edit, approve, or send a question to the right teammate. Nothing is submitted without your say-so.",
-    links: [{ label: "Go to the review queue →", href: "/review" }],
-  },
-  {
-    title: "Export and submit",
-    body: "When you're happy, download the finished response as a Word document, ready for the buyer's portal, with a checklist of the must-have requirements so nothing gets missed.",
-    links: [{ label: "See your responses →", href: "/responses" }],
+    title: "Download and send",
+    body: "Download the finished answer as a Word document and send it on the buyer's own site. Then mark it as sent in My bids. If a buyer sends you a form that isn't on this site, you can upload that too.",
+    links: [
+      { label: "See my bids →", href: "/pipeline" },
+      { label: "Upload a buyer's form →", href: "/responses" },
+    ],
   },
 ];
 
 const GRANTS = [
   {
     title: "Find grants",
-    body: "Browse UK grant funding in one place under Find grants, or see Matched to you for the grants that fit your organisation, ranked with reasons.",
+    body: "Browse UK grant funding in one place under Find grants, or see Grants matched to you for the grants that fit your organisation, ranked with reasons.",
     links: [{ label: "Find grants →", href: "/grants" }],
   },
   {
@@ -191,7 +187,7 @@ export default function HelpPage() {
           margin: "0 0 14px",
         }}
       >
-        Four steps to your first roofing tender.
+        Three steps to your first roofing tender.
       </p>
       {GET_STARTED.map((s, i) => (
         <StepBlock key={s.title} n={i + 1} {...s} />
@@ -208,7 +204,7 @@ export default function HelpPage() {
           margin: "0 0 14px",
         }}
       >
-        From finding a tender to a finished, reviewed response.
+        From finding a job to sending your answer.
       </p>
       {TENDERS.map((s, i) => (
         <StepBlock key={s.title} n={i + 1} {...s} />

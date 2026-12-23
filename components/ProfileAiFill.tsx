@@ -189,17 +189,17 @@ export function ProfileAiFill({ profile, onApply }: ProfileAiFillProps) {
   return (
     <div className="card card-pad" style={{ marginBottom: 16 }}>
       <div className="eyebrow" style={{ marginBottom: 4 }}>
-        Fill my profile with AI
+        Short of time?
       </div>
 
       {phase === "idle" && (
         <div>
           <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>
-            Let AI draft your profile from your documents, website and public
-            registers — you review every field before it&rsquo;s saved.
+            We can fill this in from your documents, your website and public
+            records. You check it before it&rsquo;s saved.
           </p>
           <button type="button" className="btn accent" onClick={run}>
-            Fill my profile with AI
+            Fill this in for me
           </button>
         </div>
       )}
@@ -230,7 +230,7 @@ export function ProfileAiFill({ profile, onApply }: ProfileAiFillProps) {
             >
               {draft.proposals.length} suggestion
               {draft.proposals.length === 1 ? "" : "s"} found. Apply the ones
-              that look right, then press Save profile to keep them.
+              that look right, then press Save to keep them.
             </p>
           )}
 
@@ -266,7 +266,7 @@ export function ProfileAiFill({ profile, onApply }: ProfileAiFillProps) {
                   </div>
                   {applied ? (
                     <span style={{ fontSize: 12, color: "var(--success)" }}>
-                      ✓ Added to the form — press Save profile to keep it
+                      ✓ Added to the form — press Save to keep it
                     </span>
                   ) : (
                     <button

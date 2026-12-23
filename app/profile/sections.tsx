@@ -4,7 +4,7 @@
 // per-line insurance grid. Simple tag/text sections stay in page.tsx.
 
 import { LEGAL_FORM_OPTIONS } from "@/lib/copy";
-import { INSURANCE_LINES } from "@/lib/procurement/types";
+import type { InsuranceLine } from "@/lib/procurement/types";
 import {
   ChipToggleGroup,
   Field,
@@ -38,12 +38,11 @@ const twoCol: React.CSSProperties = {
   marginBottom: 20,
 };
 
-// ── Registered details ─────────────────────────────────────────────────────────
+// ── Your business ─────────────────────────────────────────────────────────────
 
-export function RegisteredDetailsSection({
+export function BusinessSection({
   form,
   update,
-  tick,
   enriching,
   enrichNote,
   onEnrich,
@@ -53,25 +52,23 @@ export function RegisteredDetailsSection({
   onEnrich: () => void;
 }) {
   return (
-    <SectionCard
-      title="Registered details"
-      tick={tick}
-      hint="The official details buyers check on every bid. Auto-fill pulls your address, SIC codes and legal form straight from the free Companies House / Charity Commission registers."
-    >
-      <div style={twoCol}>
-        <TextField
-          label="Company number"
-          value={form.company_number}
-          onChange={(v) => update({ company_number: v })}
-          placeholder="e.g. 09876543"
-        />
-        <TextField
-          label="VAT number"
-          value={form.vat_number}
-          onChange={(v) => update({ vat_number: v })}
-          placeholder="e.g. GB123456789"
-        />
-      </div>
+    <SectionCard title="Your business">
+      <TextField
+        label="Business name"
+        value={form.name}
+        onChange={(v) => update({ name: v })}
+        placeholder="e.g. Hill Street Roofing Ltd"
+        required
+        style={{ marginBottom: 20 }}
+      />
+      <TextField
+        label="Company number"
+        hint="We can look up your address for you. Leave this empty if you're a sole trader."
+        value={form.company_number}
+        onChange={(v) => update({ company_number: v })}
+        placeholder="e.g. 09876543"
+        style={{ marginBottom: 12 }}
+      />
 
       <div
         style={{
@@ -83,12 +80,11 @@ export function RegisteredDetailsSection({
       >
         <button
           type="button"
-          className="btn ghost sm"
+          className="btn"
           onClick={onEnrich}
           disabled={enriching}
-          style={{ fontSize: 12 }}
         >
-          {enriching ? "Looking up…" : "Auto-fill from registers"}
+          {enriching ? "Looking up…" : "Fill in from Companies House"}
         </button>
         {enrichNote && (
           <span style={{ fontSize: 12, color: "var(--muted)" }}>
@@ -147,6 +143,22 @@ export function RegisteredDetailsSection({
           </div>
         </div>
       </div>
+    </SectionCard>
+  );
+}
+
+// ── Registered details ────────────────────────────────────────────────────────
+
+export function RegisteredDetailsSection({ form, update, tick }: SectionProps) {
+  return (
+    <SectionCard title="Registered details" tick={tick}>
+      <TextField
+        label="VAT number"
+        value={form.vat_number}
+        onChange={(v) => update({ vat_number: v })}
+        placeholder="e.g. GB123456789"
+        style={{ marginBottom: 20 }}
+      />
 
       <div style={twoCol}>
         <TextField
@@ -331,85 +343,110 @@ export function CapacityPeopleSection({ form, update, tick }: SectionProps) {
 
 // ── Insurance ──────────────────────────────────────────────────────────────────
 
-export function InsuranceSection({ form, update, tick }: SectionProps) {
+/** What every roofer needs: how much cover, and when it runs out. */
+export function InsuranceSection({ form, update }: SectionProps) {
   return (
     <SectionCard
-      title="Insurance cover"
-      tick={tick}
-      hint="Buyers check the cover amount and that the policy is current — add the expiry date so we can warn you before it lapses."
+      title="Insurance"
+      hint="Most councils ask for this. We use it in your answers."
     >
-      {INSURANCE_LINES.map((line) => {
-        const value = form.insurance[line];
-        const setLine = (patch: Partial<typeof value>) =>
-          update({
-            insurance: { ...form.insurance, [line]: { ...value, ...patch } },
-          });
-        return (
-          <div key={line} style={{ marginBottom: 16 }}>
-            <div
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: "var(--ink)",
-                marginBottom: 6,
-              }}
-            >
-              {INSURANCE_LINE_LABELS[line]}
-            </div>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr 1fr 1fr",
-                gap: 8,
-              }}
-            >
-              <Field label="Cover (£)">
-                <input
-                  className="input"
-                  type="number"
-                  value={value.amount}
-                  onChange={(e) => setLine({ amount: e.target.value })}
-                  placeholder="e.g. 1000000"
-                  aria-label={`${INSURANCE_LINE_LABELS[line]} cover amount`}
-                  style={{ width: "100%" }}
-                />
-              </Field>
-              <Field label="Insurer">
-                <input
-                  className="input"
-                  value={value.insurer}
-                  onChange={(e) => setLine({ insurer: e.target.value })}
-                  placeholder="e.g. Hiscox"
-                  aria-label={`${INSURANCE_LINE_LABELS[line]} insurer`}
-                  style={{ width: "100%" }}
-                />
-              </Field>
-              <Field label="Policy number">
-                <input
-                  className="input"
-                  value={value.policy_number}
-                  onChange={(e) => setLine({ policy_number: e.target.value })}
-                  placeholder="e.g. PI-00123"
-                  aria-label={`${INSURANCE_LINE_LABELS[line]} policy number`}
-                  style={{ width: "100%" }}
-                />
-              </Field>
-              <Field label="Expiry date">
-                <input
-                  className="input"
-                  type="date"
-                  value={value.expires_at}
-                  onChange={(e) => setLine({ expires_at: e.target.value })}
-                  aria-label={`${INSURANCE_LINE_LABELS[line]} expiry date`}
-                  style={{ width: "100%" }}
-                />
-              </Field>
-            </div>
-          </div>
-        );
-      })}
+      <InsuranceLines
+        form={form}
+        update={update}
+        lines={["public_liability", "employers_liability"]}
+        fields={["amount", "expires_at"]}
+      />
     </SectionCard>
   );
+}
+
+export function MoreInsuranceSection({ form, update }: SectionProps) {
+  return (
+    <SectionCard title="More about your insurance">
+      <InsuranceLines
+        form={form}
+        update={update}
+        lines={["professional_indemnity"]}
+        fields={["amount", "expires_at", "insurer", "policy_number"]}
+      />
+      <InsuranceLines
+        form={form}
+        update={update}
+        lines={["public_liability", "employers_liability"]}
+        fields={["insurer", "policy_number"]}
+      />
+    </SectionCard>
+  );
+}
+
+const INSURANCE_FIELDS = {
+  amount: { label: "Cover (£)", type: "number", placeholder: "e.g. 5000000" },
+  expires_at: { label: "Runs out on", type: "date", placeholder: undefined },
+  insurer: { label: "Insurer", type: "text", placeholder: "e.g. Hiscox" },
+  policy_number: {
+    label: "Policy number",
+    type: "text",
+    placeholder: "e.g. PL-00123",
+  },
+} as const;
+
+function InsuranceLines({
+  form,
+  update,
+  lines,
+  fields,
+}: SectionProps & {
+  lines: InsuranceLine[];
+  fields: (keyof typeof INSURANCE_FIELDS)[];
+}) {
+  return lines.map((line) => (
+    <div key={line} style={{ marginBottom: 16 }}>
+      <div
+        style={{
+          fontSize: 13,
+          fontWeight: 600,
+          color: "var(--ink)",
+          marginBottom: 6,
+        }}
+      >
+        {INSURANCE_LINE_LABELS[line]}
+      </div>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+          gap: 8,
+        }}
+      >
+        {fields.map((name) => {
+          const field = INSURANCE_FIELDS[name];
+          return (
+            <Field key={name} label={field.label}>
+              <input
+                className="input"
+                type={field.type}
+                value={form.insurance[line][name]}
+                onChange={(e) =>
+                  update({
+                    insurance: {
+                      ...form.insurance,
+                      [line]: {
+                        ...form.insurance[line],
+                        [name]: e.target.value,
+                      },
+                    },
+                  })
+                }
+                placeholder={field.placeholder}
+                aria-label={`${INSURANCE_LINE_LABELS[line]}: ${field.label}`}
+                style={{ width: "100%" }}
+              />
+            </Field>
+          );
+        })}
+      </div>
+    </div>
+  ));
 }
 
 // ── Policies and compliance ────────────────────────────────────────────────────
