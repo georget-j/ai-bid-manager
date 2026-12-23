@@ -101,6 +101,13 @@ Pushing to `main` deploys to production.
 - Write for a roofer. No "RFP", "knowledge base", "compliance matrix" or "pipeline"
   on their pages. Bid stages are worded in `lib/bid-stages.ts` and how well a job
   suits a firm in `lib/fit-labels.ts`; don't show percentage scores.
+- Ask one thing at a time. A new firm fills in My business in four steps, and the
+  buyer's questions are a list that opens one question at a time.
+- No text under 13px, body text is 16px, and buttons are at least 44px high on
+  phones. Use the shared `.btn` size rather than setting one on the page.
+- On phones the menu is the bar at the foot (`components/PhoneTabBar.tsx`): the
+  first four menu items, then More.
+- The product's name is in `lib/product.ts`.
 - Getting a buyer's questions puts the tender on My bids (`markBidStarted`). It
   never moves a bid backwards.
 - Answers draw only on the firm's own documents. `hybrid_search_chunks` leaves out

@@ -96,7 +96,7 @@ export function BidTeamTools({
         </Link>
       </div>
       {error && (
-        <p role="alert" style={{ fontSize: 13, color: "#dc2626" }}>
+        <p role="alert" style={{ fontSize: 15, color: "#dc2626" }}>
           {error}
         </p>
       )}

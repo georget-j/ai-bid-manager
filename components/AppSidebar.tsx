@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_MARK, PRODUCT_NAME } from "@/lib/product";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
@@ -120,9 +121,9 @@ export function AppSidebar({
       />
       <aside className={`sidebar${open ? " sidebar-open" : ""}`}>
         <div className="brand">
-          <div className="brand-mark">B</div>
+          <div className="brand-mark">{PRODUCT_MARK}</div>
           <div className="brand-text">
-            AI Bid Manager
+            {PRODUCT_NAME}
             <small>Roofing tenders</small>
           </div>
         </div>
@@ -179,7 +180,7 @@ export function AppSidebar({
                 whiteSpace: "nowrap",
               }}
             >
-              {isGuest ? "Guest workspace" : (userEmail ?? "AI Bid Manager")}
+              {isGuest ? "Guest workspace" : (userEmail ?? PRODUCT_NAME)}
             </div>
             <div className="role">
               {isGuest

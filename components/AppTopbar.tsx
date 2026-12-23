@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_NAME } from "@/lib/product";
 import { useEffect, useCallback } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -115,23 +116,6 @@ export function AppTopbar() {
 
   return (
     <header className="topbar">
-      <button
-        className="icon-btn hamburger"
-        aria-label="Open navigation"
-        onClick={() => window.dispatchEvent(new Event("toggle-sidebar"))}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        >
-          <path d="M2 4h12M2 8h12M2 12h12" />
-        </svg>
-      </button>
       <div className="crumb">
         {isExtraPath(path) && path !== NAV_EXTRA.href ? (
           <Link
@@ -141,7 +125,7 @@ export function AppTopbar() {
             {NAV_EXTRA.label}
           </Link>
         ) : (
-          <span>AI Bid Manager</span>
+          <span>{PRODUCT_NAME}</span>
         )}
         <span className="crumb-sep">›</span>
         <b>{label}</b>

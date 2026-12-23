@@ -20,7 +20,7 @@ function PortalList({
       <h2 className="section-title">{title}</h2>
       <p
         style={{
-          fontSize: 13.5,
+          fontSize: 15,
           color: "var(--ink-2)",
           lineHeight: 1.6,
           margin: "4px 0 14px",
@@ -51,19 +51,19 @@ function PortalList({
                 rel="noreferrer"
                 style={{
                   fontWeight: 600,
-                  fontSize: 14,
+                  fontSize: 16,
                   color: "var(--accent)",
                 }}
               >
                 {p.name} ↗
               </a>
-              <span style={{ fontSize: 12.5, color: "var(--muted)" }}>
+              <span style={{ fontSize: 14, color: "var(--muted)" }}>
                 {p.area}
               </span>
             </div>
             <p
               style={{
-                fontSize: 13,
+                fontSize: 15,
                 color: "var(--ink-2)",
                 lineHeight: 1.6,
                 margin: "4px 0 0",
@@ -108,7 +108,7 @@ export default async function MorePortalsPage() {
         intro="Some of the work here never appears on the national sites."
         portals={portals}
       />
-      <p style={{ fontSize: 12.5, color: "var(--muted)" }}>
+      <p style={{ fontSize: 14, color: "var(--muted)" }}>
         Links last checked {checked}. Confirm the details on each site before
         you apply.
       </p>

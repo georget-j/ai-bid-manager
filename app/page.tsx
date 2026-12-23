@@ -6,6 +6,7 @@ import Link from "next/link";
 import { getHomeData, type SourceStatus } from "./home-data";
 import { HomeSetupChecklist } from "./HomeSetupChecklist";
 import { HomeRecommendations } from "./HomeRecommendations";
+import { HomeCurrentBids } from "./HomeCurrentBids";
 import { HomeClosing } from "./HomeClosing";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ function SourceCards({ sources }: { sources: SourceStatus[] }) {
         <Link
           href="/sources"
           style={{
-            fontSize: 12,
+            fontSize: 14,
             color: "var(--accent)",
             textDecoration: "none",
             fontWeight: 400,
@@ -66,7 +67,7 @@ function SourceCards({ sources }: { sources: SourceStatus[] }) {
             >
               <div
                 style={{
-                  fontSize: 12,
+                  fontSize: 14,
                   fontWeight: 600,
                   color: "var(--ink)",
                   marginBottom: 4,
@@ -82,7 +83,7 @@ function SourceCards({ sources }: { sources: SourceStatus[] }) {
                   display: "flex",
                   alignItems: "center",
                   gap: 5,
-                  fontSize: 11,
+                  fontSize: 14,
                   color: statusColor,
                 }}
               >
@@ -101,7 +102,7 @@ function SourceCards({ sources }: { sources: SourceStatus[] }) {
               {src.last_successful_sync_at && (
                 <div
                   style={{
-                    fontSize: 10.5,
+                    fontSize: 13,
                     color: "var(--muted)",
                     marginTop: 2,
                   }}
@@ -144,6 +145,8 @@ export default async function HomePage() {
             : "See open roofing jobs"}
         </Link>
       </div>
+
+      <HomeCurrentBids bids={data.currentBids} />
 
       {/* Hides itself once everything is done */}
       <HomeSetupChecklist setup={data.setup} />

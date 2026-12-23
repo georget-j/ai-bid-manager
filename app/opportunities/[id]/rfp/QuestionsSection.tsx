@@ -30,13 +30,13 @@ interface OppQuestion {
   }> | null;
 }
 
-type FilterTab = "all" | "unanswered" | "attention";
-
-const CONFIDENCE_CONFIG = {
-  high: { label: "High confidence", color: "#059669", bg: "#d1fae5" },
-  medium: { label: "Medium confidence", color: "#d97706", bg: "#fef3c7" },
-  low: { label: "Low confidence", color: "#dc2626", bg: "#fee2e2" },
-} as const;
+/** What is left to do on a question, in the words a roofer sees. */
+const STATUS_TEXT: Record<string, { label: string; color: string }> = {
+  approved: { label: "Done", color: "var(--muted)" },
+  drafted: { label: "Check the draft", color: "var(--info)" },
+  "needs-review": { label: "Needs you", color: "var(--danger)" },
+  unanswered: { label: "Not started", color: "var(--ink-2)" },
+};
 
 // Importance ordering: mandatory first, then AI priority high→low, stable within.
 const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
@@ -48,21 +48,6 @@ function byImportance(a: OppQuestion, b: OppQuestion): number {
   return pa - pb;
 }
 
-// Priority pill shown only when it adds signal beyond the Mandatory badge:
-// high (amber) and low (muted). Mandatory already implies top importance.
-function priorityPill(q: OppQuestion) {
-  if (q.is_mandatory) return null;
-  if (q.priority === "high")
-    return { label: "High priority", color: "#d97706", bg: "#fef3c7" };
-  if (q.priority === "low")
-    return {
-      label: "Low priority",
-      color: "var(--muted)",
-      bg: "var(--surface-2)",
-    };
-  return null;
-}
-
 // ── Per-question card ─────────────────────────────────────────────────────────
 
 function QuestionCard({
@@ -71,6 +56,7 @@ function QuestionCard({
   onUpdate,
   onAnswered,
   onApproval,
+  onReopened,
   streamingText,
   roofing,
 }: {
@@ -79,6 +65,7 @@ function QuestionCard({
   onUpdate: (updated: OppQuestion) => void;
   onAnswered: () => Promise<void>;
   onApproval?: () => void;
+  onReopened?: () => void;
   streamingText?: string;
   roofing: boolean;
 }) {
@@ -171,18 +158,13 @@ function QuestionCard({
       if (res.ok) {
         const data = (await res.json()) as { question: OppQuestion };
         onUpdate(data.question);
-        onApproval?.();
+        onReopened?.();
       }
     } finally {
       setSaving(false);
     }
   }
 
-  const confCfg =
-    q.confidence_level && q.confidence_level in CONFIDENCE_CONFIG
-      ? CONFIDENCE_CONFIG[q.confidence_level as keyof typeof CONFIDENCE_CONFIG]
-      : null;
-  const prioPill = priorityPill(q);
   const guide = roofing ? presetSectionFor(q.question_text) : null;
 
   const isStreaming = !!streamingText && q.answer_status === "unanswered";
@@ -227,7 +209,7 @@ function QuestionCard({
               <span
                 title="Where this came from"
                 style={{
-                  fontSize: 10,
+                  fontSize: 13,
                   color: "var(--muted)",
                   background: "var(--surface-2)",
                   border: "1px solid var(--border)",
@@ -245,7 +227,7 @@ function QuestionCard({
             {q.section_ref && (
               <span
                 style={{
-                  fontSize: 10.5,
+                  fontSize: 13,
                   color: "var(--muted)",
                   fontFamily: "var(--font-mono)",
                   letterSpacing: "0.04em",
@@ -256,13 +238,13 @@ function QuestionCard({
             )}
             {q.word_limit && (
               <span
-                style={{ fontSize: 10.5, color: "var(--muted)" }}
+                style={{ fontSize: 13, color: "var(--muted)" }}
               >{`${q.word_limit} words`}</span>
             )}
             {q.is_mandatory && (
               <span
                 style={{
-                  fontSize: 10,
+                  fontSize: 13,
                   fontWeight: 700,
                   color: "#dc2626",
                   background: "#fee2e2",
@@ -270,43 +252,18 @@ function QuestionCard({
                   padding: "1px 6px",
                 }}
               >
-                Mandatory
+                Must answer
               </span>
             )}
-            {prioPill && (
-              <span
-                style={{
-                  fontSize: 10,
-                  fontWeight: 600,
-                  color: prioPill.color,
-                  background: prioPill.bg,
-                  border: "1px solid var(--border)",
-                  borderRadius: 999,
-                  padding: "1px 6px",
-                }}
-              >
-                {prioPill.label}
-              </span>
-            )}
-            {confCfg && q.answer_status !== "unanswered" && (
-              <span
-                style={{
-                  fontSize: 10.5,
-                  color: confCfg.color,
-                  background: confCfg.bg,
-                  borderRadius: 999,
-                  padding: "1px 7px",
-                  fontWeight: 600,
-                }}
-              >
-                {confCfg.label}
-                {q.confidence_score != null ? ` · ${q.confidence_score}%` : ""}
-              </span>
-            )}
+            {q.confidence_level === "low" &&
+              q.answer_status !== "unanswered" &&
+              q.answer_status !== "approved" && (
+                <span className="badge warn">Check this one carefully</span>
+              )}
           </div>
           <p
             style={{
-              fontSize: 13.5,
+              fontSize: 15,
               color: "var(--ink)",
               lineHeight: 1.55,
               margin: 0,
@@ -315,32 +272,6 @@ function QuestionCard({
             {q.question_text}
           </p>
         </div>
-
-        {/* Quick approve / unapprove */}
-        {(q.answer_status === "drafted" ||
-          q.answer_status === "needs-review") &&
-          q.ai_draft &&
-          !hasGaps(q.ai_draft) &&
-          !editing && (
-            <button
-              className="btn"
-              onClick={approveDirect}
-              disabled={saving}
-              style={{ fontSize: 11.5, padding: "3px 10px", flexShrink: 0 }}
-            >
-              ✓ Approve
-            </button>
-          )}
-        {q.answer_status === "approved" && !editing && (
-          <button
-            className="btn ghost"
-            onClick={unapprove}
-            disabled={saving}
-            style={{ fontSize: 11.5, padding: "3px 10px", flexShrink: 0 }}
-          >
-            Unapprove
-          </button>
-        )}
       </div>
 
       {/* Needs-review callout */}
@@ -351,7 +282,7 @@ function QuestionCard({
             background: "#fef3c7",
             border: "1px solid #fcd34d",
             borderRadius: "var(--r-sm)",
-            fontSize: 12,
+            fontSize: 14,
             color: "#92400e",
             marginBottom: 8,
             whiteSpace: "pre-line",
@@ -362,7 +293,7 @@ function QuestionCard({
       )}
 
       {guide && q.answer_status !== "approved" && (
-        <details style={{ fontSize: 12.5, marginBottom: 8 }}>
+        <details style={{ fontSize: 14, marginBottom: 8 }}>
           <summary style={{ cursor: "pointer", color: "var(--muted)" }}>
             What a good answer covers
           </summary>
@@ -386,7 +317,7 @@ function QuestionCard({
       {isStreaming && (
         <p
           style={{
-            fontSize: 13,
+            fontSize: 15,
             color: "var(--muted)",
             lineHeight: 1.65,
             margin: "4px 0 8px",
@@ -403,7 +334,7 @@ function QuestionCard({
         <div style={{ marginTop: 4 }}>
           <div
             style={{
-              fontSize: 13,
+              fontSize: 15,
               lineHeight: 1.65,
               color: "var(--ink-2)",
               margin: "0 0 8px",
@@ -429,7 +360,6 @@ function QuestionCard({
                 setDraft(q.ai_draft ?? "");
                 setEditing(true);
               }}
-              style={{ fontSize: 11.5, padding: "3px 10px" }}
             >
               Edit
             </button>
@@ -437,15 +367,13 @@ function QuestionCard({
               className="btn ghost"
               onClick={answerSingle}
               disabled={answering}
-              style={{ fontSize: 11.5, padding: "3px 10px" }}
             >
-              {answering ? "Regenerating…" : "Regenerate"}
+              {answering ? "Writing…" : "Write it again"}
             </button>
             {q.citations && q.citations.length > 0 && (
               <button
                 className="btn ghost"
                 onClick={() => setShowCitations((v) => !v)}
-                style={{ fontSize: 11.5, padding: "3px 10px" }}
               >
                 {showCitations
                   ? "Hide sources"
@@ -454,7 +382,7 @@ function QuestionCard({
             )}
             <span
               style={{
-                fontSize: 11,
+                fontSize: 14,
                 color: overLimit ? "#dc2626" : "var(--muted)",
                 marginLeft: "auto",
                 fontWeight: overLimit ? 600 : 400,
@@ -467,26 +395,51 @@ function QuestionCard({
         </div>
       )}
 
+      {(q.answer_status === "drafted" || q.answer_status === "needs-review") &&
+        q.ai_draft &&
+        !editing &&
+        (hasGaps(q.ai_draft) ? (
+          <p style={{ fontSize: 15, color: "var(--danger)", marginTop: 12 }}>
+            Press Edit and fill in the parts marked [ADD: …]. Then you can mark
+            this as done.
+          </p>
+        ) : (
+          <button
+            className="btn primary"
+            onClick={approveDirect}
+            disabled={saving}
+            style={{ marginTop: 12 }}
+          >
+            {saving ? "Saving…" : "This is right, mark as done"}
+          </button>
+        ))}
+      {q.answer_status === "approved" && !editing && (
+        <button
+          className="btn ghost"
+          onClick={unapprove}
+          disabled={saving}
+          style={{ marginTop: 8 }}
+        >
+          Not done yet
+        </button>
+      )}
+
       {/* Unanswered CTA */}
       {q.answer_status === "unanswered" && !isStreaming && (
         <button
-          className="btn ghost"
+          className="btn primary"
           onClick={answerSingle}
           disabled={answering}
-          style={{ fontSize: 12, padding: "4px 12px", marginTop: 4 }}
+          style={{ marginTop: 4, marginRight: 8, marginBottom: 8 }}
         >
-          {answering ? "Generating answer…" : "Generate answer"}
+          {answering ? "Writing a draft…" : "Write a first draft for me"}
         </button>
       )}
 
       {/* No draft: the firm writes this one */}
       {!q.ai_draft && !editing && !isStreaming && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          <button
-            className="btn"
-            onClick={() => setEditing(true)}
-            style={{ fontSize: 12, padding: "4px 12px" }}
-          >
+          <button className="btn" onClick={() => setEditing(true)}>
             Write it myself
           </button>
           {q.answer_status === "needs-review" && (
@@ -494,9 +447,8 @@ function QuestionCard({
               className="btn ghost"
               onClick={answerSingle}
               disabled={answering}
-              style={{ fontSize: 12, padding: "4px 12px" }}
             >
-              {answering ? "Drafting…" : "Try again"}
+              {answering ? "Writing…" : "Try again"}
             </button>
           )}
         </div>
@@ -511,7 +463,7 @@ function QuestionCard({
             rows={8}
             style={{
               width: "100%",
-              fontSize: 13,
+              fontSize: 15,
               lineHeight: 1.6,
               padding: "8px 12px",
               border: "1.5px solid var(--accent)",
@@ -522,7 +474,7 @@ function QuestionCard({
               boxSizing: "border-box",
             }}
           />
-          <p style={{ fontSize: 11.5, color: "var(--muted)", margin: "4px 0" }}>
+          <p style={{ fontSize: 14, color: "var(--muted)", margin: "4px 0" }}>
             Start a line with ### for a heading or - for a list. Put ** around
             words to make them bold.
           </p>
@@ -539,7 +491,6 @@ function QuestionCard({
               className="btn"
               onClick={() => saveDraft(false)}
               disabled={saving}
-              style={{ fontSize: 12, padding: "4px 12px" }}
             >
               {saving ? "Saving…" : "Save draft"}
             </button>
@@ -547,25 +498,20 @@ function QuestionCard({
               className="btn primary"
               onClick={() => saveDraft(true)}
               disabled={saving}
-              style={{ fontSize: 12, padding: "4px 12px" }}
             >
-              Save & approve
+              Save and mark done
             </button>
             {error && (
-              <span role="alert" style={{ fontSize: 12, color: "#dc2626" }}>
+              <span role="alert" style={{ fontSize: 14, color: "#dc2626" }}>
                 {error}
               </span>
             )}
-            <button
-              className="btn ghost"
-              onClick={() => setEditing(false)}
-              style={{ fontSize: 12, padding: "4px 10px" }}
-            >
+            <button className="btn ghost" onClick={() => setEditing(false)}>
               Cancel
             </button>
             <span
               style={{
-                fontSize: 11,
+                fontSize: 14,
                 color: overLimit ? "#dc2626" : "var(--muted)",
                 marginLeft: "auto",
                 fontWeight: overLimit ? 600 : 400,
@@ -600,7 +546,7 @@ function QuestionCard({
             >
               <p
                 style={{
-                  fontSize: 11.5,
+                  fontSize: 14,
                   fontWeight: 600,
                   color: "var(--ink)",
                   margin: "0 0 2px",
@@ -610,7 +556,7 @@ function QuestionCard({
               </p>
               <p
                 style={{
-                  fontSize: 11.5,
+                  fontSize: 14,
                   color: "var(--muted)",
                   margin: 0,
                   lineHeight: 1.5,
@@ -641,7 +587,8 @@ export function QuestionsSection({
 }) {
   const [questions, setQuestions] = useState<OppQuestion[]>([]);
   const [loading, setLoading] = useState(false);
-  const [filter, setFilter] = useState<FilterTab>("all");
+  /** The question on screen, or null for the list of them. */
+  const [openId, setOpenId] = useState<string | null>(null);
   const [answeringAll, setAnsweringAll] = useState(false);
   const [answerProgress, setAnswerProgress] = useState<{
     answered: number;
@@ -722,10 +669,6 @@ export function QuestionsSection({
   const approved = questions.filter(
     (q) => q.answer_status === "approved",
   ).length;
-  const drafted = questions.filter((q) => q.answer_status === "drafted").length;
-  const needsReview = questions.filter(
-    (q) => q.answer_status === "needs-review",
-  ).length;
   const unanswered = questions.filter(
     (q) => q.answer_status === "unanswered",
   ).length;
@@ -733,19 +676,82 @@ export function QuestionsSection({
     (q) => q.answer_status === "drafted" && q.confidence_level === "high",
   ).length;
 
-  const filtered =
-    filter === "all"
-      ? questions
-      : filter === "unanswered"
-        ? questions.filter((q) => q.answer_status === "unanswered")
-        : questions.filter(
-            (q) =>
-              q.answer_status === "unanswered" ||
-              q.answer_status === "needs-review",
-          );
+  const openIndex = questions.findIndex((q) => q.id === openId);
+  const open = questions[openIndex];
+
+  /** The next question that isn't done, going round to the start. */
+  function nextToDo(from: number): OppQuestion | undefined {
+    return [...questions.slice(from + 1), ...questions.slice(0, from)].find(
+      (q) => q.answer_status !== "approved",
+    );
+  }
+
+  function show(id: string | null) {
+    setOpenId(id);
+    document.getElementById("questions")?.scrollIntoView();
+  }
+
+  const progress = (
+    <div>
+      <div style={{ fontSize: 15, color: "var(--muted)" }}>
+        {approved} of {questions.length} done
+      </div>
+      <div className="steps-line" aria-hidden>
+        <div
+          style={{ width: `${(approved / (questions.length || 1)) * 100}%` }}
+        />
+      </div>
+    </div>
+  );
+
+  if (open) {
+    const next = nextToDo(openIndex);
+    return (
+      <div id="questions" style={{ scrollMarginTop: 70 }}>
+        <button
+          className="btn ghost"
+          onClick={() => show(null)}
+          style={{ marginBottom: 8 }}
+        >
+          ← All questions
+        </button>
+        {progress}
+        <p style={{ fontSize: 15, color: "var(--muted)", margin: "0 0 8px" }}>
+          Question {openIndex + 1} of {questions.length}
+        </p>
+        <QuestionCard
+          key={open.id}
+          q={open}
+          opportunityId={opportunityId}
+          onUpdate={updateQ}
+          onAnswered={async () => {
+            await loadQuestions();
+            onApproval?.();
+          }}
+          onApproval={() => {
+            onApproval?.();
+            show(next?.id ?? null);
+          }}
+          onReopened={onApproval}
+          roofing={roofing}
+        />
+        {next && (
+          <button
+            className="btn"
+            onClick={() => show(next.id)}
+            style={{ marginTop: 12 }}
+          >
+            {open.answer_status === "approved"
+              ? "Next question"
+              : "Skip for now"}
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
-    <div id="questions">
+    <div id="questions" style={{ scrollMarginTop: 70 }}>
       {/* Section header */}
       <div
         style={{
@@ -763,168 +769,52 @@ export function QuestionsSection({
               className="btn ghost"
               onClick={approveAllHighConfidence}
               disabled={approvingAll}
-              style={{ fontSize: 12, padding: "5px 12px" }}
             >
               {approvingAll
-                ? "Approving…"
-                : `Approve the ${highConfDrafted} strongest`}
+                ? "Saving…"
+                : `Mark the ${highConfDrafted} strongest as done`}
             </button>
           )}
-          {unanswered > 0 && (
+          {unanswered > 1 && (
             <button
               className="btn primary"
               onClick={answerAll}
               disabled={answeringAll}
-              style={{ fontSize: 12.5, padding: "6px 14px" }}
             >
               {answeringAll
                 ? `Drafting… (${answerProgress?.answered ?? 0}/${answerProgress?.total ?? unanswered})`
-                : `Draft all ${unanswered} answers`}
+                : `Write first drafts for all ${unanswered}`}
             </button>
           )}
         </div>
       </div>
 
-      {/* Progress bar */}
-      {questions.length > 0 && (
-        <div style={{ marginBottom: 14 }}>
-          <div
-            style={{
-              display: "flex",
-              height: 6,
-              borderRadius: 99,
-              overflow: "hidden",
-              background: "var(--border)",
-              marginBottom: 6,
-            }}
-          >
-            {approved > 0 && (
-              <div
-                style={{
-                  width: `${(approved / questions.length) * 100}%`,
-                  background: "#059669",
-                  transition: "width 300ms",
-                }}
-              />
-            )}
-            {drafted > 0 && (
-              <div
-                style={{
-                  width: `${(drafted / questions.length) * 100}%`,
-                  background: "#3b82f6",
-                  transition: "width 300ms",
-                }}
-              />
-            )}
-            {needsReview > 0 && (
-              <div
-                style={{
-                  width: `${(needsReview / questions.length) * 100}%`,
-                  background: "#d97706",
-                  transition: "width 300ms",
-                }}
-              />
-            )}
-          </div>
-          <div style={{ display: "flex", gap: 14, fontSize: 11.5 }}>
-            <span
-              style={{ color: "#059669", cursor: "pointer" }}
-              onClick={() => setFilter("all")}
-            >
-              ✓ {approved} approved
-            </span>
-            {drafted > 0 && (
-              <span style={{ color: "#3b82f6" }}>{drafted} drafted</span>
-            )}
-            {needsReview > 0 && (
-              <span
-                style={{ color: "#d97706", cursor: "pointer" }}
-                onClick={() => setFilter("attention")}
-              >
-                ⚠ {needsReview} needs review
-              </span>
-            )}
-            {unanswered > 0 && (
-              <span
-                style={{ color: "var(--muted)", cursor: "pointer" }}
-                onClick={() => setFilter("unanswered")}
-              >
-                {unanswered} unanswered
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Filter pills */}
-      <div
-        style={{ display: "flex", gap: 6, marginBottom: 14, flexWrap: "wrap" }}
-      >
-        {(["all", "unanswered", "attention"] as FilterTab[]).map((f) => {
-          const label =
-            f === "all"
-              ? `All (${questions.length})`
-              : f === "unanswered"
-                ? `Unanswered (${unanswered})`
-                : `Needs attention (${unanswered + needsReview})`;
-          const count =
-            f === "all"
-              ? questions.length
-              : f === "unanswered"
-                ? unanswered
-                : unanswered + needsReview;
-          if (f !== "all" && count === 0) return null;
-          return (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              style={{
-                fontSize: 12,
-                padding: "4px 12px",
-                borderRadius: 99,
-                border: "1px solid",
-                borderColor: filter === f ? "var(--accent)" : "var(--border)",
-                background:
-                  filter === f ? "var(--accent-tint)" : "var(--surface-2)",
-                color: filter === f ? "var(--accent)" : "var(--ink)",
-                cursor: "pointer",
-                fontWeight: filter === f ? 600 : 400,
-              }}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Cards */}
-      {loading ? (
-        <p style={{ fontSize: 13, color: "var(--muted)" }}>
+      {loading && questions.length === 0 ? (
+        <p style={{ fontSize: 15, color: "var(--muted)" }}>
           Loading questions…
         </p>
-      ) : filtered.length === 0 ? (
-        <p style={{ fontSize: 13, color: "var(--muted)" }}>
-          {filter === "all"
-            ? "No questions extracted."
-            : "No items match this filter."}
-        </p>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {filtered.map((q) => (
-            <QuestionCard
-              key={q.id}
-              q={q}
-              opportunityId={opportunityId}
-              onUpdate={updateQ}
-              onAnswered={async () => {
-                await loadQuestions();
-                onApproval?.();
-              }}
-              onApproval={onApproval}
-              roofing={roofing}
-            />
-          ))}
-        </div>
+        <>
+          {progress}
+          <div className="card" style={{ overflow: "hidden" }}>
+            {questions.map((q) => {
+              const status =
+                STATUS_TEXT[q.answer_status] ?? STATUS_TEXT.unanswered;
+              return (
+                <button
+                  key={q.id}
+                  className="row-link"
+                  onClick={() => show(q.id)}
+                >
+                  <span className="row-main clamp-2">{q.question_text}</span>
+                  <span className="row-side" style={{ color: status.color }}>
+                    {status.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );
@@ -1028,21 +918,21 @@ export function ExportSection({
             }}
           >
             {requirements > 0 && (
-              <span style={{ fontSize: 13, color: "var(--ink-2)" }}>
+              <span style={{ fontSize: 15, color: "var(--ink-2)" }}>
                 Requirements:{" "}
                 <strong style={{ color: "#059669" }}>
                   {reqApproved}/{requirements}
                 </strong>{" "}
-                approved
+                done
               </span>
             )}
             {questions > 0 && (
-              <span style={{ fontSize: 13, color: "var(--ink-2)" }}>
+              <span style={{ fontSize: 15, color: "var(--ink-2)" }}>
                 Questions:{" "}
                 <strong style={{ color: "#059669" }}>
                   {qApproved}/{questions}
                 </strong>{" "}
-                approved
+                done
               </span>
             )}
           </div>
@@ -1059,23 +949,23 @@ export function ExportSection({
             >
               <p
                 style={{
-                  fontSize: 12.5,
+                  fontSize: 14,
                   fontWeight: 600,
                   color: "#92400e",
                   margin: "0 0 6px",
                 }}
               >
                 ⚠ {mandatoryUnapproved.length} must-have item
-                {mandatoryUnapproved.length !== 1 ? "s" : ""} not yet approved —
-                approve {mandatoryUnapproved.length !== 1 ? "these" : "this"} to
-                export the approved response:
+                {mandatoryUnapproved.length !== 1 ? "s" : ""} not done yet.
+                Finish {mandatoryUnapproved.length !== 1 ? "these" : "this"} to
+                download your response:
               </p>
               <ul style={{ margin: 0, padding: "0 0 0 16px" }}>
                 {mandatoryUnapproved.map((t, i) => (
                   <li
                     key={i}
                     style={{
-                      fontSize: 12,
+                      fontSize: 14,
                       color: "#92400e",
                       marginBottom: 2,
                     }}
@@ -1091,7 +981,7 @@ export function ExportSection({
 
       {howToSubmit.length > 0 && (
         <div style={{ marginBottom: 14 }}>
-          <p style={{ fontSize: 12.5, fontWeight: 600, margin: "0 0 6px" }}>
+          <p style={{ fontSize: 14, fontWeight: 600, margin: "0 0 6px" }}>
             The buyer&apos;s instructions
           </p>
           <ul style={{ margin: 0, padding: "0 0 0 16px" }}>
@@ -1099,7 +989,7 @@ export function ExportSection({
               <li
                 key={i}
                 style={{
-                  fontSize: 12.5,
+                  fontSize: 14,
                   color: "var(--ink-2)",
                   marginBottom: 2,
                 }}
@@ -1123,10 +1013,8 @@ export function ExportSection({
               <span
                 className="btn primary"
                 aria-disabled="true"
-                title="Approve the must-have items first"
+                title="Finish the must-have items first"
                 style={{
-                  fontSize: 13,
-                  padding: "7px 18px",
                   opacity: 0.5,
                   cursor: "not-allowed",
                   pointerEvents: "none",
@@ -1138,7 +1026,6 @@ export function ExportSection({
               <a
                 href={`/api/opportunities/${opportunityId}/export-response?mode=approved`}
                 className="btn primary"
-                style={{ fontSize: 13, padding: "7px 18px" }}
               >
                 Download to send
               </a>
@@ -1146,24 +1033,23 @@ export function ExportSection({
             <a
               href={`/api/opportunities/${opportunityId}/export-response`}
               className="btn"
-              style={{ fontSize: 13, padding: "7px 18px" }}
             >
               Download a working copy
             </a>
           </div>
           <p
             style={{
-              fontSize: 11.5,
+              fontSize: 14,
               color: "var(--muted)",
               marginTop: 10,
             }}
           >
-            Only approved answers go in the document to send. The working copy
-            has your drafts and notes in it too.
+            Only answers marked as done go in the document to send. The working
+            copy has your drafts and notes in it too.
           </p>
         </>
       )}
-      <p style={{ fontSize: 13, color: "var(--ink-2)", margin: "14px 0 0" }}>
+      <p style={{ fontSize: 15, color: "var(--ink-2)", margin: "14px 0 0" }}>
         You send it on the buyer&apos;s own site.{" "}
         {submissionUrl && (
           <>

@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@/lib/product";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -5,7 +6,7 @@ import Link from "next/link";
 // visitors to /login, so this stays a plain server component.
 
 export const metadata: Metadata = {
-  title: "Help | AI Bid Manager",
+  title: `Help | ${PRODUCT_NAME}`,
   description:
     "How to find council roofing tenders, draft your answers, and keep your documents private to your team.",
 };
@@ -47,7 +48,7 @@ const TENDERS = [
   },
   {
     title: "Write your answer",
-    body: "Press Start your answer. We list the buyer's questions and draft each answer from your own details and documents, showing which document it came from. If the buyer's documents are on their own site, download them and upload them here. Read each answer, change what you like, and approve it.",
+    body: "Press Start your answer. We list the buyer's questions and draft each answer from your own details and documents, showing which document it came from. If the buyer's documents are on their own site, download them and upload them here. Read each answer, change what you like, and mark it as done.",
     links: [{ label: "See my bids →", href: "/pipeline" }],
   },
   {
@@ -123,7 +124,7 @@ function StepBlock({
             borderRadius: "50%",
             background: "color-mix(in oklch, var(--accent) 14%, transparent)",
             color: "var(--accent)",
-            fontSize: 11,
+            fontSize: 14,
             fontWeight: 700,
             fontFamily: "var(--font-mono)",
             display: "flex",
@@ -134,13 +135,13 @@ function StepBlock({
         >
           {n}
         </span>
-        <span style={{ fontSize: 14, fontWeight: 600, color: "var(--ink)" }}>
+        <span style={{ fontSize: 16, fontWeight: 600, color: "var(--ink)" }}>
           {title}
         </span>
       </div>
       <p
         style={{
-          fontSize: 13,
+          fontSize: 15,
           color: "var(--muted)",
           lineHeight: 1.65,
           marginBottom: 10,
@@ -150,12 +151,7 @@ function StepBlock({
       </p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {links.map((l) => (
-          <Link
-            key={l.href}
-            href={l.href}
-            className="btn ghost sm"
-            style={{ fontSize: 11.5 }}
-          >
+          <Link key={l.href} href={l.href} className="btn ghost sm">
             {l.label}
           </Link>
         ))}
@@ -181,7 +177,7 @@ export default function HelpPage() {
       <div className="section-title">Get started</div>
       <p
         style={{
-          fontSize: 13,
+          fontSize: 15,
           color: "var(--muted)",
           lineHeight: 1.65,
           margin: "0 0 14px",
@@ -198,7 +194,7 @@ export default function HelpPage() {
       </div>
       <p
         style={{
-          fontSize: 13,
+          fontSize: 15,
           color: "var(--muted)",
           lineHeight: 1.65,
           margin: "0 0 14px",
@@ -216,7 +212,7 @@ export default function HelpPage() {
       <div className="card card-pad" style={{ marginBottom: 12 }}>
         <p
           style={{
-            fontSize: 13,
+            fontSize: 15,
             color: "var(--muted)",
             lineHeight: 1.65,
             margin: 0,
@@ -246,7 +242,7 @@ export default function HelpPage() {
           {PRIVACY_FACTS.map((f) => (
             <li
               key={f}
-              style={{ fontSize: 13, color: "var(--ink)", lineHeight: 1.6 }}
+              style={{ fontSize: 15, color: "var(--ink)", lineHeight: 1.6 }}
             >
               {f}
             </li>
@@ -254,7 +250,7 @@ export default function HelpPage() {
         </ul>
         <p
           style={{
-            fontSize: 13,
+            fontSize: 15,
             color: "var(--muted)",
             lineHeight: 1.65,
             marginBottom: 12,
@@ -263,11 +259,7 @@ export default function HelpPage() {
           Nobody outside your organisation — not other customers, not anyone
           browsing the app — can see or search what you upload.
         </p>
-        <Link
-          href="/documents"
-          className="btn ghost sm"
-          style={{ fontSize: 11.5 }}
-        >
+        <Link href="/documents" className="btn ghost sm">
           Open my documents →
         </Link>
       </div>
@@ -277,7 +269,7 @@ export default function HelpPage() {
       </div>
       <p
         style={{
-          fontSize: 13,
+          fontSize: 15,
           color: "var(--muted)",
           lineHeight: 1.65,
           margin: "0 0 14px",
@@ -291,7 +283,7 @@ export default function HelpPage() {
       <div className="card card-pad" style={{ marginBottom: 12 }}>
         <p
           style={{
-            fontSize: 13.5,
+            fontSize: 15,
             fontWeight: 600,
             color: "var(--ink)",
             marginBottom: 8,
@@ -311,7 +303,7 @@ export default function HelpPage() {
           {GRANT_APPLICATION_STEP_NAMES.map((name) => (
             <li
               key={name}
-              style={{ fontSize: 13, color: "var(--ink)", lineHeight: 1.5 }}
+              style={{ fontSize: 15, color: "var(--ink)", lineHeight: 1.5 }}
             >
               {name}
             </li>
@@ -329,7 +321,7 @@ export default function HelpPage() {
       >
         <p
           style={{
-            fontSize: 12.5,
+            fontSize: 14,
             color: "var(--muted)",
             lineHeight: 1.6,
             margin: 0,

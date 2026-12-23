@@ -54,7 +54,7 @@ function MissingBasics() {
         display: "inline-flex",
         alignItems: "center",
         gap: 10,
-        fontSize: 12.5,
+        fontSize: 14,
         color: "var(--ink-2)",
         background: "var(--surface-2)",
         border: "1px solid var(--border)",
@@ -80,7 +80,7 @@ function MissingBasics() {
           background: "none",
           color: "var(--muted)",
           cursor: "pointer",
-          fontSize: 12,
+          fontSize: 14,
           padding: 0,
           lineHeight: 1,
         }}
@@ -177,7 +177,7 @@ export default function BestForYouPage() {
         >
           <p
             style={{
-              fontSize: 13,
+              fontSize: 15,
               color: "var(--ink-2)",
               lineHeight: 1.6,
             }}
@@ -191,14 +191,14 @@ export default function BestForYouPage() {
       )}
 
       {failed && (
-        <p role="alert" style={{ fontSize: 13, color: "#dc2626" }}>
+        <p role="alert" style={{ fontSize: 15, color: "#dc2626" }}>
           We couldn&apos;t load your matches. Refresh the page to try again.
         </p>
       )}
 
       {!noProfile && loadingRecs && (
         <div className="card card-pad" style={{ padding: "24px 20px" }}>
-          <p style={{ fontSize: 13, color: "var(--muted)" }}>
+          <p style={{ fontSize: 15, color: "var(--muted)" }}>
             Finding tenders…
           </p>
         </div>
@@ -206,7 +206,7 @@ export default function BestForYouPage() {
 
       {!noProfile && !failed && !loadingRecs && recs.length === 0 && (
         <div className="card card-pad" style={{ padding: "24px 20px" }}>
-          <p style={{ fontSize: 13, color: "var(--muted)" }}>
+          <p style={{ fontSize: 15, color: "var(--muted)" }}>
             Nothing matches right now. Add more areas or services to your
             business, or check back as new tenders arrive.
           </p>
@@ -247,7 +247,7 @@ export default function BestForYouPage() {
                       href={`/opportunities/${rec.id}`}
                       style={{
                         fontWeight: 500,
-                        fontSize: 13.5,
+                        fontSize: 15,
                         color: "var(--ink)",
                         textDecoration: "none",
                       }}
@@ -257,7 +257,7 @@ export default function BestForYouPage() {
                     {fit && (
                       <span
                         style={{
-                          fontSize: 11,
+                          fontSize: 14,
                           fontWeight: 600,
                           padding: "1px 8px",
                           borderRadius: 999,
@@ -274,7 +274,7 @@ export default function BestForYouPage() {
                     style={{
                       display: "flex",
                       gap: 10,
-                      fontSize: 12,
+                      fontSize: 14,
                       color: "var(--muted)",
                       flexWrap: "wrap",
                       marginBottom: rec.reasons.length > 0 ? 6 : 0,
@@ -309,7 +309,7 @@ export default function BestForYouPage() {
                   {rec.reasons.length > 0 && (
                     <div
                       style={{
-                        fontSize: 11.5,
+                        fontSize: 14,
                         color: "var(--ink-2)",
                         lineHeight: 1.5,
                       }}
@@ -321,7 +321,7 @@ export default function BestForYouPage() {
                   {isEvidenceLimited(rec) && (
                     <div
                       style={{
-                        fontSize: 11,
+                        fontSize: 14,
                         color: "#92400e",
                         marginTop: 4,
                       }}
@@ -343,8 +343,6 @@ export default function BestForYouPage() {
                   onClick={() => saveOpportunity(rec.id)}
                   disabled={isSaving || rec.saved}
                   style={{
-                    fontSize: 12,
-                    padding: "5px 14px",
                     flexShrink: 0,
                   }}
                 >

@@ -46,6 +46,14 @@ export interface RecommendedItem {
   href: string;
 }
 
+/** A bid the firm is writing. */
+export interface CurrentBid {
+  id: string;
+  title: string;
+  from: string | null;
+  daysLeft: number | null;
+}
+
 /** One row in "Closing soonest". */
 export interface ClosingItem {
   kind: "tender" | "grant";
@@ -73,6 +81,8 @@ export interface HomeData {
   /** null = section query failed; [] = profile exists but nothing matched. */
   recommendations: RecommendedItem[] | null;
   closing: ClosingItem[] | null;
+  /** Bids being written, soonest deadline first. */
+  currentBids: CurrentBid[];
   /** Only fetched for operators; null for everyone else (and on failure). */
   sources: SourceStatus[] | null;
 }
@@ -130,6 +140,40 @@ async function tenderRecommendations(
       reason: result.reasons[0] ?? null,
       href: `/opportunities/${opp.id}`,
     }));
+}
+
+// ── Carry on ──────────────────────────────────────────────────────────────────
+
+/** Bids the firm is writing that can still be sent. */
+async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
+  const { data, error } = await getServiceSupabase()
+    .from("bid_pipeline")
+    .select(
+      "opportunity_id, status, opportunity:opportunities(title, buyer_name, deadline_at)",
+    )
+    .eq("org_id", orgId)
+    .in("status", ["in-progress", "awaiting-review"]);
+  if (error) throw new Error(`Failed to load bids: ${error.message}`);
+
+  return (data ?? [])
+    .flatMap((row) => {
+      const o = Array.isArray(row.opportunity)
+        ? row.opportunity[0]
+        : row.opportunity;
+      if (!o) return [];
+      const daysLeft = o.deadline_at ? daysUntil(o.deadline_at) : null;
+      if (daysLeft !== null && daysLeft < 0) return [];
+      return [
+        {
+          id: row.opportunity_id as string,
+          title: o.title as string,
+          from: o.buyer_name as string | null,
+          daysLeft,
+        },
+      ];
+    })
+    .sort((a, b) => (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity))
+    .slice(0, RECS_TOP);
 }
 
 // ── Closing soonest ───────────────────────────────────────────────────────────
@@ -242,17 +286,25 @@ export async function getHomeData(): Promise<HomeData> {
   // The profile gates the recommendations, so resolve it first.
   const profile = orgId ? await safe(getOrgProfile(orgId)) : null;
 
-  const [open, recommendations, grantsDue, sources, docCount, started] =
-    await Promise.all([
-      safe(openRoofingTenders()),
-      profile && orgId
-        ? safe(tenderRecommendations(orgId, profile))
-        : Promise.resolve([]),
-      orgId ? safe(grantDeadlines(orgId)) : Promise.resolve([]),
-      isOperator ? safe(sourceStatuses()) : Promise.resolve(null),
-      orgId ? safe(countRows("documents", orgId)) : null,
-      orgId ? safe(hasStartedResponse(orgId)) : null,
-    ]);
+  const [
+    open,
+    recommendations,
+    grantsDue,
+    sources,
+    docCount,
+    started,
+    currentBids,
+  ] = await Promise.all([
+    safe(openRoofingTenders()),
+    profile && orgId
+      ? safe(tenderRecommendations(orgId, profile))
+      : Promise.resolve([]),
+    orgId ? safe(grantDeadlines(orgId)) : Promise.resolve([]),
+    isOperator ? safe(sourceStatuses()) : Promise.resolve(null),
+    orgId ? safe(countRows("documents", orgId)) : null,
+    orgId ? safe(hasStartedResponse(orgId)) : null,
+    orgId ? safe(bidsInProgress(orgId)) : null,
+  ]);
 
   const setup = buildSetupFlow({
     profileExists: !!profile,
@@ -274,6 +326,7 @@ export async function getHomeData(): Promise<HomeData> {
       [...open.items, ...(grantsDue ?? [])].sort(
         (a, b) => a.daysLeft - b.daysLeft,
       ),
+    currentBids: currentBids ?? [],
     sources,
   };
 }

@@ -126,7 +126,7 @@ export function RfpReevaluationSection({
           >
             Re-evaluate response
           </h2>
-          <p style={{ fontSize: 12.5, color: "var(--muted)", margin: 0 }}>
+          <p style={{ fontSize: 14, color: "var(--muted)", margin: 0 }}>
             Score every drafted item against the original tender and see what to
             improve before submitting.{" "}
             <strong style={{ color: "var(--ink)" }}>
@@ -145,7 +145,7 @@ export function RfpReevaluationSection({
               : undefined
           }
           style={{
-            fontSize: 12.5,
+            fontSize: 14,
             padding: "6px 14px",
             flexShrink: 0,
             ...(nothingDrafted ? { opacity: 0.5, cursor: "not-allowed" } : {}),
@@ -160,13 +160,13 @@ export function RfpReevaluationSection({
       </div>
 
       {error && (
-        <p style={{ fontSize: 12.5, color: "#dc2626", marginBottom: 8 }}>
+        <p style={{ fontSize: 14, color: "#dc2626", marginBottom: 8 }}>
           {error}
         </p>
       )}
 
       {!evaluation && !running && !error && (
-        <p style={{ fontSize: 12.5, color: "var(--muted)" }}>
+        <p style={{ fontSize: 14, color: "var(--muted)" }}>
           {nothingDrafted
             ? "Draft at least one answer above to unlock evaluation — you don't have to approve anything first."
             : "Runs an AI assessment of your drafted and approved answers against the tender description and documents."}
@@ -242,7 +242,7 @@ export function RfpReevaluationSection({
               >
                 {verdict(overall)}
               </div>
-              <div style={{ fontSize: 12, color: "var(--muted)" }}>
+              <div style={{ fontSize: 14, color: "var(--muted)" }}>
                 {evaluation.items.length} item
                 {evaluation.items.length !== 1 ? "s" : ""} scored ·{" "}
                 {new Date(evaluation.created_at).toLocaleString("en-GB", {
@@ -270,7 +270,7 @@ export function RfpReevaluationSection({
                 >
                   <span
                     style={{
-                      fontSize: 12.5,
+                      fontSize: 14,
                       color: "var(--ink)",
                       lineHeight: 1.45,
                       flex: 1,
@@ -280,7 +280,7 @@ export function RfpReevaluationSection({
                     {item.is_mandatory && (
                       <span
                         style={{
-                          fontSize: 9.5,
+                          fontSize: 13,
                           fontWeight: 700,
                           color: "#dc2626",
                           marginRight: 6,
@@ -293,7 +293,7 @@ export function RfpReevaluationSection({
                   </span>
                   <span
                     style={{
-                      fontSize: 13,
+                      fontSize: 15,
                       fontWeight: 700,
                       fontFamily: "var(--font-mono)",
                       color: scoreColor(item.score),
@@ -337,7 +337,7 @@ export function RfpReevaluationSection({
                       <li
                         key={i}
                         style={{
-                          fontSize: 11.5,
+                          fontSize: 14,
                           color: "#92400e",
                           marginBottom: 2,
                           lineHeight: 1.45,
@@ -351,7 +351,7 @@ export function RfpReevaluationSection({
                 {item.strengths.length > 0 && (
                   <p
                     style={{
-                      fontSize: 11,
+                      fontSize: 14,
                       color: "#047857",
                       margin: "3px 0 0",
                       lineHeight: 1.45,

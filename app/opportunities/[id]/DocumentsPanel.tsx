@@ -33,14 +33,14 @@ function PortalAccordion({ portal }: { portal: PortalInfo }) {
           border: "none",
           padding: 0,
           cursor: "pointer",
-          fontSize: 12,
+          fontSize: 14,
           color: "var(--accent)",
           display: "flex",
           alignItems: "center",
           gap: 4,
         }}
       >
-        <span style={{ fontSize: 10 }}>{open ? "▼" : "▶"}</span>
+        <span style={{ fontSize: 13 }}>{open ? "▼" : "▶"}</span>
         How to access via {portal.name}
       </button>
       {open && (
@@ -48,7 +48,7 @@ function PortalAccordion({ portal }: { portal: PortalInfo }) {
           style={{
             marginTop: 8,
             marginLeft: 16,
-            fontSize: 12.5,
+            fontSize: 14,
             color: "var(--ink-2)",
             lineHeight: 1.6,
           }}
@@ -163,14 +163,12 @@ function DocRow({
             marginBottom: 2,
           }}
         >
-          <span
-            style={{ fontSize: 13.5, color: "var(--ink)", fontWeight: 500 }}
-          >
+          <span style={{ fontSize: 15, color: "var(--ink)", fontWeight: 500 }}>
             {doc.title}
           </span>
           <span
             style={{
-              fontSize: 11,
+              fontSize: 14,
               fontWeight: 600,
               padding: "2px 8px",
               borderRadius: 999,
@@ -184,7 +182,7 @@ function DocRow({
           {doc.format && (
             <span
               style={{
-                fontSize: 11,
+                fontSize: 14,
                 padding: "2px 8px",
                 borderRadius: 999,
                 background: "var(--bg-tint)",
@@ -196,7 +194,7 @@ function DocRow({
           )}
         </div>
         {doc.documentType && (
-          <p style={{ fontSize: 12, color: "var(--muted)", marginBottom: 2 }}>
+          <p style={{ fontSize: 14, color: "var(--muted)", marginBottom: 2 }}>
             {doc.documentType}
           </p>
         )}
@@ -204,7 +202,7 @@ function DocRow({
           <PortalAccordion portal={doc.portal} />
         )}
         {doc.accessibility === "portal-required" && (
-          <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 4 }}>
+          <p style={{ fontSize: 14, color: "var(--muted)", marginTop: 4 }}>
             Download from the portal, then upload on the{" "}
             <a
               href={`/opportunities/${opportunityId}/rfp`}
@@ -216,7 +214,7 @@ function DocRow({
           </p>
         )}
         {extractError === "portal-blocked" && (
-          <p style={{ fontSize: 11.5, color: "#b45309", marginTop: 4 }}>
+          <p style={{ fontSize: 14, color: "#b45309", marginTop: 4 }}>
             This document requires authentication to download.{" "}
             <a
               href={doc.url ?? "#"}
@@ -238,12 +236,12 @@ function DocRow({
         )}
         {(doc.accessibility === "unknown" || doc.accessibility === "error") &&
           doc.errorMessage && (
-            <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
+            <p style={{ fontSize: 14, color: "var(--muted)", marginTop: 2 }}>
               {doc.errorMessage}
             </p>
           )}
         {addError && (
-          <p style={{ fontSize: 12, color: "#dc2626", marginTop: 4 }}>
+          <p style={{ fontSize: 14, color: "#dc2626", marginTop: 4 }}>
             {addError}
           </p>
         )}
@@ -263,7 +261,6 @@ function DocRow({
             target="_blank"
             rel="noopener noreferrer"
             className="btn ghost"
-            style={{ fontSize: 12, padding: "4px 10px" }}
           >
             Open ↗
           </a>
@@ -273,25 +270,19 @@ function DocRow({
             className="btn primary"
             onClick={extractQuestions}
             disabled={extracting}
-            style={{ fontSize: 12, padding: "4px 10px" }}
           >
             {extracting ? "Extracting…" : "Extract questions"}
           </button>
         )}
         {doc.accessibility === "accessible" && !added && (
-          <button
-            className="btn"
-            onClick={addToKb}
-            disabled={adding}
-            style={{ fontSize: 12, padding: "4px 10px" }}
-          >
+          <button className="btn" onClick={addToKb} disabled={adding}>
             {adding ? "Adding…" : "Add to KB"}
           </button>
         )}
         {added && (
           <span
             style={{
-              fontSize: 12,
+              fontSize: 14,
               padding: "4px 10px",
               color: "#059669",
               fontWeight: 500,
@@ -301,7 +292,7 @@ function DocRow({
           </span>
         )}
         {extractError && extractError !== "portal-blocked" && (
-          <span style={{ fontSize: 11, color: "#dc2626", maxWidth: 140 }}>
+          <span style={{ fontSize: 14, color: "#dc2626", maxWidth: 140 }}>
             {extractError}
           </span>
         )}
@@ -380,18 +371,17 @@ export function DocumentsPanel({
             className="btn ghost"
             onClick={loadDocuments}
             disabled={loading}
-            style={{ fontSize: 12, padding: "4px 12px" }}
           >
             {loading ? "Checking…" : "Check for documents"}
           </button>
         </div>
         {!loading && (
-          <p style={{ marginTop: 12, fontSize: 13, color: "var(--muted)" }}>
+          <p style={{ marginTop: 12, fontSize: 15, color: "var(--muted)" }}>
             No documents indexed yet. Click to check the source.
           </p>
         )}
         {error && (
-          <p style={{ marginTop: 10, fontSize: 13, color: "#dc2626" }}>
+          <p style={{ marginTop: 10, fontSize: 15, color: "#dc2626" }}>
             {error}
           </p>
         )}
@@ -421,7 +411,7 @@ export function DocumentsPanel({
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div className="eyebrow">Tender documents</div>
           {enriched && (
-            <span style={{ fontSize: 12, color: "var(--muted)" }}>
+            <span style={{ fontSize: 14, color: "var(--muted)" }}>
               {accessibleCount > 0 && (
                 <span style={{ color: "#059669" }}>
                   {accessibleCount} accessible
@@ -446,14 +436,13 @@ export function DocumentsPanel({
           className="btn ghost"
           onClick={loadDocuments}
           disabled={loading}
-          style={{ fontSize: 12, padding: "4px 12px" }}
         >
           {loading ? "Checking…" : enriched ? "Refresh" : "Check accessibility"}
         </button>
       </div>
 
       {error && (
-        <p style={{ fontSize: 13, color: "#dc2626", marginBottom: 12 }}>
+        <p style={{ fontSize: 15, color: "#dc2626", marginBottom: 12 }}>
           {error}
         </p>
       )}
@@ -489,13 +478,11 @@ export function DocumentsPanel({
             }}
           >
             <div>
-              <p
-                style={{ fontSize: 13.5, color: "var(--ink)", marginBottom: 2 }}
-              >
+              <p style={{ fontSize: 15, color: "var(--ink)", marginBottom: 2 }}>
                 {doc.title}
               </p>
               {doc.documentType && (
-                <p style={{ fontSize: 12, color: "var(--muted)" }}>
+                <p style={{ fontSize: 14, color: "var(--muted)" }}>
                   {doc.documentType}
                 </p>
               )}
@@ -506,7 +493,7 @@ export function DocumentsPanel({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn ghost"
-                style={{ fontSize: 12, padding: "4px 12px", flexShrink: 0 }}
+                style={{ flexShrink: 0 }}
               >
                 Download ↗
               </a>

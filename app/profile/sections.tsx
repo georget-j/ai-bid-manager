@@ -54,7 +54,7 @@ export function BusinessSection({
   return (
     <SectionCard title="Your business">
       <TextField
-        label="Business name"
+        label="Business name (required)"
         value={form.name}
         onChange={(v) => update({ name: v })}
         placeholder="e.g. Hill Street Roofing Ltd"
@@ -87,7 +87,7 @@ export function BusinessSection({
           {enriching ? "Looking up…" : "Fill in from Companies House"}
         </button>
         {enrichNote && (
-          <span style={{ fontSize: 12, color: "var(--muted)" }}>
+          <span style={{ fontSize: 14, color: "var(--muted)" }}>
             {enrichNote}
           </span>
         )}
@@ -115,7 +115,7 @@ export function BusinessSection({
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "2fr 1fr 1fr",
+              gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
               gap: 8,
             }}
           >
@@ -403,7 +403,7 @@ function InsuranceLines({
     <div key={line} style={{ marginBottom: 16 }}>
       <div
         style={{
-          fontSize: 13,
+          fontSize: 15,
           fontWeight: 600,
           color: "var(--ink)",
           marginBottom: 6,
@@ -507,7 +507,7 @@ export function PoliciesSection({ form, update, tick }: SectionProps) {
             display: "flex",
             alignItems: "center",
             gap: 8,
-            fontSize: 13,
+            fontSize: 15,
             color: "var(--ink)",
             cursor: "pointer",
             flex: "1 1 220px",
@@ -526,7 +526,7 @@ export function PoliciesSection({ form, update, tick }: SectionProps) {
               display: "flex",
               alignItems: "center",
               gap: 6,
-              fontSize: 12,
+              fontSize: 14,
               color: "var(--muted)",
             }}
           >
@@ -537,7 +537,7 @@ export function PoliciesSection({ form, update, tick }: SectionProps) {
               value={entry.last_reviewed}
               onChange={(e) => setReviewed(name, e.target.value)}
               aria-label={`${name} policy last reviewed`}
-              style={{ padding: "4px 8px", fontSize: 12 }}
+              style={{ padding: "4px 8px", fontSize: 14 }}
             />
           </span>
         )}

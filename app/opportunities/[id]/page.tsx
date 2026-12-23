@@ -1,3 +1,4 @@
+import { daysUntil, formatDaysLeft } from "@/lib/dates";
 import { placeLabel } from "@/lib/procurement/places";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -35,12 +36,15 @@ function formatDate(iso: string | null | undefined) {
   });
 }
 
-function daysUntil(iso: string | null | undefined) {
-  if (!iso) return null;
-  const diff = Math.ceil(
-    (new Date(iso).getTime() - Date.now()) / (1000 * 60 * 60 * 24),
-  );
-  return diff;
+/** Long notices open with their first sentences; the rest is one tap away. */
+const LEAD_LENGTH = 450;
+
+function splitLead(text: string): [string, string] {
+  if (text.length < LEAD_LENGTH * 1.5) return [text, ""];
+  const end = text.slice(LEAD_LENGTH).search(/[.!?]\s|\n/);
+  if (end < 0) return [text, ""];
+  const cut = LEAD_LENGTH + end + 1;
+  return [text.slice(0, cut).trim(), text.slice(cut).trim()];
 }
 
 const REPLACED_TEXT = {
@@ -80,7 +84,7 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
         gap: 16,
         padding: "10px 0",
         borderBottom: "1px solid var(--border)",
-        fontSize: 13.5,
+        fontSize: 15,
       }}
     >
       <span style={{ width: 180, flexShrink: 0, color: "var(--muted)" }}>
@@ -116,7 +120,8 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
   }
 
   const status = STATUS_STYLES[opp.status] ?? STATUS_STYLES.unknown;
-  const days = daysUntil(opp.deadline_at);
+  const days = opp.deadline_at ? daysUntil(opp.deadline_at) : null;
+  const [lead, rest] = splitLead(opp.description ?? "");
   const lots = (opp.lots ?? []) as NormalizedLot[];
 
   return (
@@ -128,7 +133,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
           display: "inline-flex",
           alignItems: "center",
           gap: 6,
-          fontSize: 13,
+          fontSize: 15,
           color: "var(--muted)",
           textDecoration: "none",
           marginBottom: 20,
@@ -141,7 +146,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
         <p
           role="status"
           className="card card-pad"
-          style={{ fontSize: 14, marginBottom: 20 }}
+          style={{ fontSize: 16, marginBottom: 20 }}
         >
           {REPLACED_TEXT[opp.replaced_reason]}{" "}
           <Link
@@ -182,12 +187,12 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
               {opp.title}
             </h1>
             {opp.buyer_name && (
-              <p style={{ fontSize: 14, color: "var(--ink-2)" }}>
+              <p style={{ fontSize: 16, color: "var(--ink-2)" }}>
                 {opp.buyer_name}
                 {buyerPlace ? ` · ${buyerPlace}` : ""}{" "}
                 <Link
                   href={`/opportunities/${opp.id}/buyer`}
-                  style={{ fontSize: 13, color: "var(--accent)" }}
+                  style={{ fontSize: 15, color: "var(--accent)" }}
                 >
                   About this buyer
                 </Link>
@@ -206,7 +211,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
             {opp.status !== "active" && (
               <span
                 style={{
-                  fontSize: 12,
+                  fontSize: 14,
                   fontWeight: 600,
                   padding: "4px 12px",
                   borderRadius: 999,
@@ -217,25 +222,10 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
                 {status.label}
               </span>
             )}
-            {opp.value_amount && (
-              <span
-                style={{
-                  fontSize: 20,
-                  fontWeight: 600,
-                  fontFamily: "var(--font-mono)",
-                  color: "var(--ink)",
-                }}
-              >
-                {formatValue(
-                  Number(opp.value_amount),
-                  opp.value_currency ?? "GBP",
-                )}
-              </span>
-            )}
             {opp.framework_flag && (
               <span
                 style={{
-                  fontSize: 11,
+                  fontSize: 14,
                   padding: "2px 8px",
                   borderRadius: 999,
                   background: "#dbeafe",
@@ -249,32 +239,34 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
           </div>
         </div>
 
-        {/* Deadline banner */}
-        {days !== null && (
-          <div
-            style={{
-              padding: "10px 14px",
-              borderRadius: "var(--r-sm)",
-              background:
-                days <= 7
-                  ? "#fee2e2"
-                  : days <= 21
-                    ? "#fef3c7"
-                    : "var(--bg-tint)",
-              color:
-                days <= 7 ? "#dc2626" : days <= 21 ? "#b45309" : "var(--ink-2)",
-              fontSize: 13,
-              fontWeight: days <= 7 ? 600 : 400,
-              marginBottom: 16,
-            }}
-          >
-            {days < 0
-              ? `Deadline passed · ${formatDate(opp.deadline_at)}`
-              : days === 0
-                ? `Deadline today · ${formatDate(opp.deadline_at)}`
-                : `${days} day${days === 1 ? "" : "s"} until deadline · ${formatDate(opp.deadline_at)}`}
+        {/* The facts that decide whether it's worth reading on */}
+        <dl className="facts">
+          <div>
+            <dt>Deadline</dt>
+            <dd
+              style={{
+                color: days !== null && days <= 7 ? "var(--danger)" : undefined,
+              }}
+            >
+              {days === null
+                ? "Not given"
+                : `${formatDate(opp.deadline_at)} (${formatDaysLeft(days).toLowerCase()})`}
+            </dd>
           </div>
-        )}
+          <div>
+            <dt>Value</dt>
+            <dd>
+              {formatValue(
+                Number(opp.value_amount) || null,
+                opp.value_currency ?? "GBP",
+              ) ?? "Not given"}
+            </dd>
+          </div>
+          <div>
+            <dt>Where</dt>
+            <dd>{placeLabel(opp) || "Not given"}</dd>
+          </div>
+        </dl>
 
         {/* Actions */}
         <OpportunityActions
@@ -292,14 +284,32 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
           </div>
           <p
             style={{
-              fontSize: 14,
+              fontSize: 16,
               lineHeight: 1.7,
               color: "var(--ink-2)",
               whiteSpace: "pre-wrap",
             }}
           >
-            {opp.description}
+            {lead}
           </p>
+          {rest && (
+            <details style={{ marginTop: 10 }}>
+              <summary style={{ cursor: "pointer", color: "var(--accent)" }}>
+                Read the rest
+              </summary>
+              <p
+                style={{
+                  fontSize: 16,
+                  lineHeight: 1.7,
+                  color: "var(--ink-2)",
+                  whiteSpace: "pre-wrap",
+                  marginTop: 10,
+                }}
+              >
+                {rest}
+              </p>
+            </details>
+          )}
         </div>
       )}
 
@@ -321,13 +331,13 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
                   i < lots.length - 1 ? "1px solid var(--border)" : "none",
               }}
             >
-              <p style={{ fontWeight: 500, fontSize: 13.5, marginBottom: 4 }}>
+              <p style={{ fontWeight: 500, fontSize: 15, marginBottom: 4 }}>
                 {lot.title ?? `Part ${i + 1}`}
               </p>
               {lot.description && lot.description !== opp.description && (
                 <p
                   style={{
-                    fontSize: 13,
+                    fontSize: 15,
                     color: "var(--muted)",
                     marginBottom: 4,
                   }}
@@ -336,7 +346,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
                 </p>
               )}
               {lot.valueAmount && (
-                <p style={{ fontSize: 12.5, color: "var(--muted)" }}>
+                <p style={{ fontSize: 14, color: "var(--muted)" }}>
                   {formatValue(lot.valueAmount, lot.valueCurrency ?? "GBP")}
                   {lot.deadlineAt
                     ? ` · Deadline ${formatDate(lot.deadlineAt)}`

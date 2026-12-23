@@ -56,7 +56,7 @@ export default function DocumentsPage() {
           </h2>
           <p
             style={{
-              fontSize: 13.5,
+              fontSize: 15,
               color: "var(--ink-2)",
               margin: "0 0 10px",
             }}
@@ -79,7 +79,7 @@ export default function DocumentsPage() {
                 style={{
                   display: "flex",
                   gap: 8,
-                  fontSize: 13,
+                  fontSize: 15,
                   color: "var(--ink-2)",
                   lineHeight: 1.45,
                 }}

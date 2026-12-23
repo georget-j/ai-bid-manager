@@ -1,7 +1,9 @@
+import { PRODUCT_NAME } from "@/lib/product";
 import type { Metadata } from "next";
 import "./globals.css";
 import { AppSidebar } from "@/components/AppSidebar";
 import { AppTopbar } from "@/components/AppTopbar";
+import { PhoneTabBar } from "@/components/PhoneTabBar";
 import { HelpNavigator } from "@/components/HelpNavigator";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { getAuthUser } from "@/lib/supabase-server";
@@ -11,7 +13,7 @@ import { getRequestOrgRole } from "@/lib/org";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "AI Bid Manager",
+  title: PRODUCT_NAME,
   description:
     "Find council roofing tenders across the UK and get help writing the response.",
 };
@@ -61,6 +63,7 @@ export default async function RootLayout({
                 <ErrorBoundary>{children}</ErrorBoundary>
               </div>
             </div>
+            <PhoneTabBar />
           </div>
         ) : (
           <ErrorBoundary>{children}</ErrorBoundary>

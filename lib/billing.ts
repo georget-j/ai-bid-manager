@@ -5,6 +5,7 @@
 // and no webhook to set up. Setting STRIPE_SECRET_KEY switches charging on.
 // Without it everything is free.
 
+import { PRODUCT_NAME } from "@/lib/product";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { getIsOperator } from "@/lib/admin-auth";
@@ -212,7 +213,7 @@ async function getPriceId(): Promise<string> {
       unit_amount: PRICE_PENCE,
       recurring: { interval: "month" },
       lookup_key: lookupKey,
-      product_data: { name: "AI Bid Manager, one company" },
+      product_data: { name: `${PRODUCT_NAME}, one company` },
     },
     { idempotencyKey: `price-${lookupKey}` },
   );

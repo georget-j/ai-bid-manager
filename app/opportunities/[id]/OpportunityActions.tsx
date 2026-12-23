@@ -122,9 +122,7 @@ export function OpportunityActions({
             marginBottom: 12,
           }}
         >
-          <span
-            style={{ fontSize: 12.5, color: "var(--muted)", flexShrink: 0 }}
-          >
+          <span style={{ fontSize: 14, color: "var(--muted)", flexShrink: 0 }}>
             Client:
           </span>
           <select
@@ -132,7 +130,7 @@ export function OpportunityActions({
             onChange={(e) => setSelectedClientId(e.target.value)}
             disabled={pipelineAdded}
             style={{
-              fontSize: 12.5,
+              fontSize: 14,
               padding: "4px 8px",
               border: "1px solid var(--border)",
               borderRadius: "var(--r-sm)",
@@ -151,7 +149,7 @@ export function OpportunityActions({
           {selectedClientId && !pipelineAdded && (
             <Link
               href={`/clients/${selectedClientId}`}
-              style={{ fontSize: 11.5, color: "var(--muted)" }}
+              style={{ fontSize: 14, color: "var(--muted)" }}
             >
               View client →
             </Link>
@@ -172,9 +170,7 @@ export function OpportunityActions({
           onClick={addToPipeline}
           disabled={addingPipeline || pipelineAdded}
           style={
-            pipelineAdded
-              ? { color: "#059669", borderColor: "#059669" }
-              : undefined
+            pipelineAdded ? { color: "var(--success)", opacity: 1 } : undefined
           }
         >
           {pipelineAdded
@@ -206,7 +202,7 @@ export function OpportunityActions({
             borderRadius: "var(--r-sm)",
             background: "#fee2e2",
             color: "#dc2626",
-            fontSize: 12.5,
+            fontSize: 14,
             display: "flex",
             alignItems: "center",
             gap: 8,
@@ -244,7 +240,7 @@ export function OpportunityActions({
           >
             <span
               style={{
-                fontSize: 13,
+                fontSize: 15,
                 fontWeight: 600,
                 padding: "4px 12px",
                 borderRadius: 999,
@@ -265,7 +261,7 @@ export function OpportunityActions({
             >
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 14,
                   fontWeight: 600,
                   textTransform: "uppercase",
                   letterSpacing: "0.07em",
@@ -279,7 +275,7 @@ export function OpportunityActions({
                 <div
                   key={r}
                   style={{
-                    fontSize: 13,
+                    fontSize: 15,
                     color: "var(--ink-2)",
                     marginBottom: 4,
                     display: "flex",
@@ -305,7 +301,7 @@ export function OpportunityActions({
             >
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 14,
                   fontWeight: 600,
                   textTransform: "uppercase",
                   letterSpacing: "0.07em",
@@ -319,7 +315,7 @@ export function OpportunityActions({
                 <div
                   key={r}
                   style={{
-                    fontSize: 13,
+                    fontSize: 15,
                     color: "var(--ink-2)",
                     marginBottom: 4,
                     display: "flex",
@@ -337,7 +333,7 @@ export function OpportunityActions({
             <div style={{ padding: "12px 20px" }}>
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: 14,
                   fontWeight: 600,
                   textTransform: "uppercase",
                   letterSpacing: "0.07em",
@@ -351,7 +347,7 @@ export function OpportunityActions({
                 <div
                   key={r}
                   style={{
-                    fontSize: 13,
+                    fontSize: 15,
                     color: "var(--ink-2)",
                     marginBottom: 4,
                     display: "flex",

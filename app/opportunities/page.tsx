@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@/lib/product";
 import { redirect } from "next/navigation";
 import {
   TenderBrowser,
@@ -6,7 +7,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Find work | AI Bid Manager" };
+export const metadata = { title: `Find work | ${PRODUCT_NAME}` };
 
 // Filters that only exist on /all-tenders. Older saved links use them here.
 const ALL_TENDERS_FILTERS = ["sector", "source", "stage", "status"];

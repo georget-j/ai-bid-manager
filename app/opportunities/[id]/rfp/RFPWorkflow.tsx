@@ -77,7 +77,7 @@ function SectionHeading({
             borderRadius: "50%",
             background: "var(--accent)",
             color: "#fff",
-            fontSize: 12,
+            fontSize: 14,
             fontWeight: 700,
             display: "flex",
             alignItems: "center",
@@ -101,7 +101,7 @@ function SectionHeading({
       {subtitle && (
         <p
           style={{
-            fontSize: 12.5,
+            fontSize: 14,
             color: "var(--muted)",
             margin: "4px 0 0 36px",
           }}
@@ -141,6 +141,8 @@ export function RFPWorkflow({
   >(null);
 
   const roofing = isRoofingTender(opp);
+  // Once we have the questions, step 1 shuts so the answers are first.
+  const [showStep1, setShowStep1] = useState(initialCounts.total === 0);
   const [addingPreset, setAddingPreset] = useState(false);
   const [presetNote, setPresetNote] = useState<string | null>(null);
 
@@ -296,7 +298,7 @@ export function RFPWorkflow({
         >
           {opp.title}
         </h1>
-        <p style={{ fontSize: 14, color: "var(--ink-2)", margin: 0 }}>
+        <p style={{ fontSize: 16, color: "var(--ink-2)", margin: 0 }}>
           {opp.buyer_name}
           {days !== null && (
             <span
@@ -327,324 +329,338 @@ export function RFPWorkflow({
           <SectionHeading
             step="1"
             title="Get the buyer's questions"
-            subtitle="We read the tender and its documents, and list everything the buyer asks for."
+            subtitle={
+              showStep1
+                ? "We read the tender and its documents, and list everything the buyer asks for."
+                : "Done. The questions are below."
+            }
           />
-          <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+          {counts.total > 0 && (
             <button
-              className="btn primary"
-              onClick={getAllDetails}
-              disabled={gettingDetails}
-              style={{ fontSize: 12, padding: "5px 14px" }}
+              className="btn ghost"
+              aria-expanded={showStep1}
+              onClick={() => setShowStep1((v) => !v)}
             >
-              {gettingDetails
-                ? "Working…"
-                : counts.total > 0
-                  ? "Check for new questions"
-                  : "Get the questions"}
+              {showStep1 ? "Hide" : "Documents and new questions"}
             </button>
-            {docs.length === 0 && (
-              <button
-                className="btn ghost"
-                onClick={fetchDocuments}
-                disabled={fetchingDocs}
-                style={{ fontSize: 12, padding: "5px 14px" }}
-              >
-                {fetchingDocs ? "Finding…" : "Find documents"}
-              </button>
-            )}
-          </div>
+          )}
         </div>
-
-        {/* Working note */}
-        {gettingDetails && (
-          <p
-            style={{
-              fontSize: 12.5,
-              color: "var(--muted)",
-              marginBottom: 12,
-            }}
-          >
-            Reading the tender and its documents. This can take a minute…
-          </p>
-        )}
-
-        {/* Result summary */}
-        {detailsResult && !gettingDetails && (
-          <div
-            style={{
-              marginBottom: 12,
-              padding: "10px 14px",
-              background: "#d1fae5",
-              border: "1px solid #6ee7b7",
-              borderRadius: "var(--r-sm)",
-              fontSize: 13,
-              color: "#065f46",
-            }}
-          >
-            ✓ Found <strong>{detailsResult.requirements}</strong> requirement
-            {detailsResult.requirements !== 1 ? "s" : ""} and{" "}
-            <strong>{detailsResult.questions}</strong> question
-            {detailsResult.questions !== 1 ? "s" : ""}
-            {detailsResult.guidance > 0
-              ? ` (+ ${detailsResult.guidance} guidance)`
-              : ""}
-            .
-            {detailsResult.sources.length > 0 && (
-              <div style={{ fontSize: 11.5, color: "#047857", marginTop: 4 }}>
-                Sources: {detailsResult.sources.join(" · ")}
-              </div>
-            )}
-          </div>
-        )}
-
-        {detailsResult &&
-          !gettingDetails &&
-          detailsResult.warnings.map((w) => (
-            <p
-              key={w}
-              style={{ fontSize: 12.5, color: "#92400e", marginBottom: 12 }}
-            >
-              {w}
-            </p>
-          ))}
-
-        {/* Current counts (when already extracted, before a fresh run) */}
-        {counts.total > 0 && !detailsResult && !gettingDetails && (
-          <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-            {counts.requirements > 0 && (
-              <span
-                style={{
-                  fontSize: 12,
-                  padding: "3px 10px",
-                  borderRadius: 99,
-                  background: "#dbeafe",
-                  color: "#1d4ed8",
-                  fontWeight: 600,
-                }}
-              >
-                {counts.requirements} requirement
-                {counts.requirements !== 1 ? "s" : ""}
-              </span>
-            )}
-            {counts.questions > 0 && (
-              <span
-                style={{
-                  fontSize: 12,
-                  padding: "3px 10px",
-                  borderRadius: 99,
-                  background: "#d1fae5",
-                  color: "#065f46",
-                  fontWeight: 600,
-                }}
-              >
-                {counts.questions} question{counts.questions !== 1 ? "s" : ""}
-              </span>
-            )}
-            {counts.guidance > 0 && (
-              <span
-                style={{
-                  fontSize: 12,
-                  padding: "3px 10px",
-                  borderRadius: 99,
-                  background: "var(--surface-2)",
-                  color: "var(--muted)",
-                }}
-              >
-                {counts.guidance} guidance
-              </span>
-            )}
-          </div>
-        )}
-
-        {detailsError && (
-          <p style={{ fontSize: 12.5, color: "#dc2626", marginBottom: 12 }}>
-            {detailsError}
-          </p>
-        )}
-        {fetchDocsError && (
-          <p style={{ fontSize: 12.5, color: "#dc2626", marginBottom: 12 }}>
-            {fetchDocsError}
-          </p>
-        )}
-
-        {/* Tender documents (context) */}
-        {accessibleDocs.length > 0 && (
-          <div style={{ marginBottom: 14 }}>
+        {showStep1 && (
+          <>
             <div
               style={{
-                fontSize: 11,
-                fontWeight: 600,
-                color: "var(--muted)",
-                textTransform: "uppercase",
-                letterSpacing: "0.06em",
-                marginBottom: 6,
+                display: "flex",
+                gap: 8,
+                flexWrap: "wrap",
+                marginBottom: 16,
               }}
             >
-              Tender documents ({accessibleDocs.length})
-            </div>
-            {accessibleDocs.map((doc, i) => (
-              <div
-                key={doc.id ?? doc.url ?? i}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 12,
-                  padding: "7px 0",
-                  borderBottom: "1px solid var(--border)",
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 13,
-                    color: "var(--ink)",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                    flex: 1,
-                    minWidth: 0,
-                  }}
-                >
-                  {documentLabel(doc.title)}
-                </span>
-                {doc.url && (
-                  <a
-                    href={doc.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn ghost"
-                    style={{
-                      fontSize: 12,
-                      padding: "3px 10px",
-                      flexShrink: 0,
-                    }}
-                  >
-                    Open ↗
-                  </a>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Manual upload (portal-locked fallback) */}
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <label style={{ cursor: "pointer" }}>
-            <input
-              type="file"
-              accept=".pdf,.docx,.xlsx,.txt,.md"
-              style={{ display: "none" }}
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) setUploadFile(f);
-              }}
-            />
-            <span
-              className="btn ghost"
-              style={{ fontSize: 12, padding: "4px 12px" }}
-            >
-              Upload a tender document
-            </span>
-          </label>
-          {uploadFile && (
-            <>
-              <span
-                style={{
-                  fontSize: 12,
-                  color: "var(--ink)",
-                  maxWidth: 200,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {uploadFile.name}
-              </span>
               <button
                 className="btn primary"
-                onClick={() => uploadTenderFile(uploadFile)}
-                disabled={uploading}
-                style={{ fontSize: 12, padding: "4px 12px" }}
+                onClick={getAllDetails}
+                disabled={gettingDetails}
               >
-                {uploading ? "Adding…" : "Add and get the questions"}
+                {gettingDetails
+                  ? "Working…"
+                  : counts.total > 0
+                    ? "Check for new questions"
+                    : "Get the questions"}
               </button>
-              <button
-                className="btn ghost"
-                onClick={() => setUploadFile(null)}
-                style={{ fontSize: 12, padding: "4px 8px" }}
-              >
-                ✕
-              </button>
-            </>
-          )}
-          {uploadError && (
-            <span style={{ fontSize: 12, color: "#dc2626" }}>
-              {uploadError}
-            </span>
-          )}
-        </div>
-        <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 8 }}>
-          Got the documents from the buyer&apos;s own site? Upload them here as
-          PDF, Word (.docx), Excel (.xlsx) or text.
-        </p>
+              {docs.length === 0 && (
+                <button
+                  className="btn ghost"
+                  onClick={fetchDocuments}
+                  disabled={fetchingDocs}
+                >
+                  {fetchingDocs ? "Finding…" : "Find documents"}
+                </button>
+              )}
+            </div>
 
-        {roofing && (
-          <div
-            style={{
-              marginTop: 14,
-              paddingTop: 14,
-              borderTop: "1px solid var(--border)",
-            }}
-          >
-            <p
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: "var(--ink)",
-                margin: "0 0 4px",
-              }}
-            >
-              {counts.questions > 0
-                ? "Usual roofing headings"
-                : "No questions from the buyer?"}
-            </p>
-            <p
-              style={{
-                fontSize: 12.5,
-                color: "var(--ink-2)",
-                lineHeight: 1.6,
-                margin: "0 0 10px",
-              }}
-            >
-              {counts.questions > 0
-                ? "This tender already has questions. Answer those first, and add these headings only if the buyer lets you send extra information."
-                : "Start with the headings roofing buyers usually ask about. Check the tender first: if it does set questions, answer those instead."}
-            </p>
-            <button
-              className="btn"
-              onClick={addPreset}
-              disabled={addingPreset || gettingDetails}
-              style={{ fontSize: 12, padding: "5px 14px" }}
-            >
-              {addingPreset
-                ? "Adding…"
-                : counts.questions > 0
-                  ? "Add the missing headings"
-                  : "Use the usual roofing headings"}
-            </button>
-            {presetNote && (
+            {/* Working note */}
+            {gettingDetails && (
               <p
-                role="status"
                 style={{
-                  fontSize: 12.5,
-                  color: "var(--ink-2)",
-                  margin: "8px 0 0",
+                  fontSize: 14,
+                  color: "var(--muted)",
+                  marginBottom: 12,
                 }}
               >
-                {presetNote}
+                Reading the tender and its documents. This can take a minute…
               </p>
             )}
-          </div>
+
+            {/* Result summary */}
+            {detailsResult && !gettingDetails && (
+              <div
+                style={{
+                  marginBottom: 12,
+                  padding: "10px 14px",
+                  background: "#d1fae5",
+                  border: "1px solid #6ee7b7",
+                  borderRadius: "var(--r-sm)",
+                  fontSize: 15,
+                  color: "#065f46",
+                }}
+              >
+                ✓ Found <strong>{detailsResult.requirements}</strong>{" "}
+                requirement
+                {detailsResult.requirements !== 1 ? "s" : ""} and{" "}
+                <strong>{detailsResult.questions}</strong> question
+                {detailsResult.questions !== 1 ? "s" : ""}
+                {detailsResult.guidance > 0
+                  ? ` (+ ${detailsResult.guidance} guidance)`
+                  : ""}
+                .
+                {detailsResult.sources.length > 0 && (
+                  <div style={{ fontSize: 14, color: "#047857", marginTop: 4 }}>
+                    Sources: {detailsResult.sources.join(" · ")}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {detailsResult &&
+              !gettingDetails &&
+              detailsResult.warnings.map((w) => (
+                <p
+                  key={w}
+                  style={{ fontSize: 14, color: "#92400e", marginBottom: 12 }}
+                >
+                  {w}
+                </p>
+              ))}
+
+            {/* Current counts (when already extracted, before a fresh run) */}
+            {counts.total > 0 && !detailsResult && !gettingDetails && (
+              <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+                {counts.requirements > 0 && (
+                  <span
+                    style={{
+                      fontSize: 14,
+                      padding: "3px 10px",
+                      borderRadius: 99,
+                      background: "#dbeafe",
+                      color: "#1d4ed8",
+                      fontWeight: 600,
+                    }}
+                  >
+                    {counts.requirements} requirement
+                    {counts.requirements !== 1 ? "s" : ""}
+                  </span>
+                )}
+                {counts.questions > 0 && (
+                  <span
+                    style={{
+                      fontSize: 14,
+                      padding: "3px 10px",
+                      borderRadius: 99,
+                      background: "#d1fae5",
+                      color: "#065f46",
+                      fontWeight: 600,
+                    }}
+                  >
+                    {counts.questions} question
+                    {counts.questions !== 1 ? "s" : ""}
+                  </span>
+                )}
+                {counts.guidance > 0 && (
+                  <span
+                    style={{
+                      fontSize: 14,
+                      padding: "3px 10px",
+                      borderRadius: 99,
+                      background: "var(--surface-2)",
+                      color: "var(--muted)",
+                    }}
+                  >
+                    {counts.guidance} guidance
+                  </span>
+                )}
+              </div>
+            )}
+
+            {detailsError && (
+              <p style={{ fontSize: 14, color: "#dc2626", marginBottom: 12 }}>
+                {detailsError}
+              </p>
+            )}
+            {fetchDocsError && (
+              <p style={{ fontSize: 14, color: "#dc2626", marginBottom: 12 }}>
+                {fetchDocsError}
+              </p>
+            )}
+
+            {/* Tender documents (context) */}
+            {accessibleDocs.length > 0 && (
+              <div style={{ marginBottom: 14 }}>
+                <div
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 600,
+                    color: "var(--muted)",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.06em",
+                    marginBottom: 6,
+                  }}
+                >
+                  Tender documents ({accessibleDocs.length})
+                </div>
+                {accessibleDocs.map((doc, i) => (
+                  <div
+                    key={doc.id ?? doc.url ?? i}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 12,
+                      padding: "7px 0",
+                      borderBottom: "1px solid var(--border)",
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 15,
+                        color: "var(--ink)",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                        flex: 1,
+                        minWidth: 0,
+                      }}
+                    >
+                      {documentLabel(doc.title)}
+                    </span>
+                    {doc.url && (
+                      <a
+                        href={doc.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn ghost"
+                        style={{
+                          flexShrink: 0,
+                        }}
+                      >
+                        Open ↗
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Manual upload (portal-locked fallback) */}
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <label style={{ cursor: "pointer" }}>
+                <input
+                  type="file"
+                  accept=".pdf,.docx,.xlsx,.txt,.md"
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) setUploadFile(f);
+                  }}
+                />
+                <span className="btn ghost">Upload a tender document</span>
+              </label>
+              {uploadFile && (
+                <>
+                  <span
+                    style={{
+                      fontSize: 14,
+                      color: "var(--ink)",
+                      maxWidth: 200,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {uploadFile.name}
+                  </span>
+                  <button
+                    className="btn primary"
+                    onClick={() => uploadTenderFile(uploadFile)}
+                    disabled={uploading}
+                  >
+                    {uploading ? "Adding…" : "Add and get the questions"}
+                  </button>
+                  <button
+                    className="btn ghost"
+                    onClick={() => setUploadFile(null)}
+                  >
+                    ✕
+                  </button>
+                </>
+              )}
+              {uploadError && (
+                <span style={{ fontSize: 14, color: "#dc2626" }}>
+                  {uploadError}
+                </span>
+              )}
+            </div>
+            <p style={{ fontSize: 14, color: "var(--muted)", marginTop: 8 }}>
+              Got the documents from the buyer&apos;s own site? Upload them here
+              as PDF, Word (.docx), Excel (.xlsx) or text.
+            </p>
+
+            {roofing && (
+              <div
+                style={{
+                  marginTop: 14,
+                  paddingTop: 14,
+                  borderTop: "1px solid var(--border)",
+                }}
+              >
+                <p
+                  style={{
+                    fontSize: 15,
+                    fontWeight: 600,
+                    color: "var(--ink)",
+                    margin: "0 0 4px",
+                  }}
+                >
+                  {counts.questions > 0
+                    ? "Usual roofing headings"
+                    : "No questions from the buyer?"}
+                </p>
+                <p
+                  style={{
+                    fontSize: 14,
+                    color: "var(--ink-2)",
+                    lineHeight: 1.6,
+                    margin: "0 0 10px",
+                  }}
+                >
+                  {counts.questions > 0
+                    ? "This tender already has questions. Answer those first, and add these headings only if the buyer lets you send extra information."
+                    : "Start with the headings roofing buyers usually ask about. Check the tender first: if it does set questions, answer those instead."}
+                </p>
+                <button
+                  className="btn"
+                  onClick={addPreset}
+                  disabled={addingPreset || gettingDetails}
+                >
+                  {addingPreset
+                    ? "Adding…"
+                    : counts.questions > 0
+                      ? "Add the missing headings"
+                      : "Use the usual roofing headings"}
+                </button>
+                {presetNote && (
+                  <p
+                    role="status"
+                    style={{
+                      fontSize: 14,
+                      color: "var(--ink-2)",
+                      margin: "8px 0 0",
+                    }}
+                  >
+                    {presetNote}
+                  </p>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -671,7 +687,7 @@ export function RFPWorkflow({
           <SectionHeading
             step={String(questionsStep)}
             title="Answer the questions"
-            subtitle="We draft each answer from your business details and documents. Read it, change it, then approve it."
+            subtitle="We draft each answer from your business details and documents. Read it, change it, then mark it as done."
           />
           <QuestionsSection
             key={extractionKey}

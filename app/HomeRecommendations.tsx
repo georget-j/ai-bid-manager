@@ -28,7 +28,7 @@ export function HomeRecommendations({
         <Link
           href="/my-opportunities"
           style={{
-            fontSize: 12,
+            fontSize: 14,
             color: "var(--accent)",
             textDecoration: "none",
             fontWeight: 400,
@@ -40,20 +40,20 @@ export function HomeRecommendations({
 
       {items === null ? (
         <div className="card card-pad">
-          <p style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.5 }}>
+          <p style={{ fontSize: 15, color: "var(--muted)", lineHeight: 1.5 }}>
             We couldn&apos;t load these just now — refresh the page to try
             again.
           </p>
         </div>
       ) : items.length === 0 ? (
         <div className="card card-pad">
-          <p style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.5 }}>
+          <p style={{ fontSize: 15, color: "var(--muted)", lineHeight: 1.5 }}>
             Nothing suits you right now. New jobs arrive every day.
           </p>
           <Link
             href="/opportunities"
             style={{
-              fontSize: 13,
+              fontSize: 15,
               color: "var(--accent)",
               textDecoration: "none",
             }}
@@ -63,98 +63,26 @@ export function HomeRecommendations({
         </div>
       ) : (
         <div className="card" style={{ overflow: "hidden" }}>
-          {items.map((item, i) => {
-            const days =
-              item.deadlineAt != null ? daysUntil(item.deadlineAt) : null;
+          {items.map((item) => {
+            const days = item.deadlineAt ? daysUntil(item.deadlineAt) : null;
             const fit = fitLabel(item.action);
             return (
-              <div
-                key={item.id}
-                style={{
-                  padding: "12px 16px",
-                  borderBottom:
-                    i < items.length - 1 ? "1px solid var(--border)" : "none",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "baseline",
-                    gap: 10,
-                  }}
-                >
-                  <Link
-                    href={item.href}
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      fontSize: 13.5,
-                      fontWeight: 500,
-                      color: "var(--ink)",
-                      textDecoration: "none",
-                      display: "block",
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                  >
-                    {item.title}
-                  </Link>
-                  {fit && (
-                    <span
-                      style={{
-                        fontSize: 12,
-                        fontWeight: 600,
-                        color: fit.color,
-                        whiteSpace: "nowrap",
-                        flexShrink: 0,
-                      }}
-                    >
-                      {fit.label}
+              <Link key={item.id} href={item.href} className="row-link">
+                <span className="row-main">
+                  <span className="row-title">{item.title}</span>
+                  <div className="row-meta">
+                    {[item.from, item.reason].filter(Boolean).join(" · ")}
+                  </div>
+                </span>
+                <span className="row-side">
+                  {fit && <b style={{ color: fit.color }}>{fit.label}</b>}
+                  {days !== null && (
+                    <span className={days <= 7 ? "urgent" : undefined}>
+                      {formatDaysLeft(days)}
                     </span>
                   )}
-                </div>
-                <div
-                  style={{
-                    fontSize: 12,
-                    color: "var(--muted)",
-                    marginTop: 2,
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  }}
-                >
-                  {item.from ?? "Unknown"}
-                  {days !== null && (
-                    <>
-                      {" · "}
-                      <span
-                        style={{
-                          color: days <= 7 ? "#dc2626" : "var(--muted)",
-                        }}
-                      >
-                        {formatDaysLeft(days)}
-                      </span>
-                    </>
-                  )}
-                </div>
-                {item.reason && (
-                  <div
-                    style={{
-                      fontSize: 12,
-                      color: "var(--muted)",
-                      marginTop: 3,
-                      lineHeight: 1.45,
-                      overflow: "hidden",
-                      display: "-webkit-box",
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: "vertical",
-                    }}
-                  >
-                    {item.reason}
-                  </div>
-                )}
-              </div>
+                </span>
+              </Link>
             );
           })}
         </div>

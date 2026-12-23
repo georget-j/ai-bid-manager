@@ -1,8 +1,9 @@
+import { PRODUCT_NAME } from "@/lib/product";
 import Link from "next/link";
 import { PRICE } from "@/lib/price";
 
 export const metadata = {
-  title: "How it works | AI Bid Manager",
+  title: `How it works | ${PRODUCT_NAME}`,
   description:
     "How roofing firms find council roofing tenders and get help writing the response.",
 };

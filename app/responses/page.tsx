@@ -1,7 +1,8 @@
+import { PRODUCT_NAME } from "@/lib/product";
 import Link from "next/link";
 import { RFPProcessor } from "@/components/RFPProcessor";
 
-export const metadata = { title: "Answer a buyer's form | AI Bid Manager" };
+export const metadata = { title: `Answer a buyer's form | ${PRODUCT_NAME}` };
 
 /** For a form or question list that didn't come from a tender on the site. */
 export default function AnswerFormPage() {

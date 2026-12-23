@@ -46,12 +46,12 @@ const row = {
 
 const title = {
   fontWeight: 500,
-  fontSize: 14,
+  fontSize: 16,
   color: "var(--ink)",
   textDecoration: "none",
 } as const;
 
-const meta = { fontSize: 12.5, color: "var(--muted)", marginTop: 4 } as const;
+const meta = { fontSize: 14, color: "var(--muted)", marginTop: 4 } as const;
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -247,13 +247,13 @@ export default function MyBidsPage() {
       </div>
 
       {loading && (
-        <p style={{ color: "var(--muted)", fontSize: 14 }}>
+        <p style={{ color: "var(--muted)", fontSize: 16 }}>
           Loading your bids…
         </p>
       )}
 
       {failed && (
-        <p role="alert" style={{ fontSize: 14, color: "#dc2626" }}>
+        <p role="alert" style={{ fontSize: 16, color: "#dc2626" }}>
           We couldn&apos;t load your bids. Refresh the page to try again.
         </p>
       )}
@@ -316,7 +316,7 @@ export default function MyBidsPage() {
       )}
 
       {!loading && !failed && (
-        <p style={{ fontSize: 13, color: "var(--muted)" }}>
+        <p style={{ fontSize: 15, color: "var(--muted)" }}>
           Has a buyer sent you a form of their own?{" "}
           <Link href="/responses" style={{ color: "var(--accent)" }}>
             Upload it and we&apos;ll help you answer it

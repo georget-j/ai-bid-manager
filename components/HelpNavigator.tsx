@@ -70,7 +70,7 @@ export const TENDER_STEPS: HelpStep[] = [
     step: "3",
     colour: "var(--terra)",
     title: "Write your answer",
-    desc: "Press Start your answer. We list the buyer's questions and draft each answer from your own details and documents. Read each one, change what you like, and approve it.",
+    desc: "Press Start your answer. We list the buyer's questions and draft each answer from your own details and documents. Read each one, change what you like, and mark it as done.",
     actions: [{ label: "See my bids →", href: "/pipeline" }],
   },
   {
@@ -172,7 +172,7 @@ function StepCard({ step, onClose }: { step: HelpStep; onClose: () => void }) {
       >
         <span
           style={{
-            fontSize: 10,
+            fontSize: 13,
             fontWeight: 700,
             fontFamily: "var(--font-mono)",
             color: step.colour,
@@ -184,13 +184,13 @@ function StepCard({ step, onClose }: { step: HelpStep; onClose: () => void }) {
         >
           Step {step.step}
         </span>
-        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>
+        <span style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)" }}>
           {step.title}
         </span>
       </div>
       <p
         style={{
-          fontSize: 12.5,
+          fontSize: 14,
           color: "var(--muted)",
           lineHeight: 1.6,
           marginBottom: 10,
@@ -204,7 +204,6 @@ function StepCard({ step, onClose }: { step: HelpStep; onClose: () => void }) {
             key={a.href}
             href={a.href}
             className="btn ghost sm"
-            style={{ fontSize: 11 }}
             onClick={onClose}
           >
             {a.label}
@@ -219,7 +218,7 @@ function Intro({ children }: { children: React.ReactNode }) {
   return (
     <p
       style={{
-        fontSize: 12.5,
+        fontSize: 14,
         color: "var(--muted)",
         lineHeight: 1.6,
         margin: 0,
@@ -263,7 +262,7 @@ function GrantsTab({ onClose }: { onClose: () => void }) {
       >
         <p
           style={{
-            fontSize: 12,
+            fontSize: 14,
             color: "var(--muted)",
             lineHeight: 1.6,
             marginBottom: 8,
@@ -274,7 +273,6 @@ function GrantsTab({ onClose }: { onClose: () => void }) {
         <Link
           href={ALSO_IN_THE_APP.action.href}
           className="btn ghost sm"
-          style={{ fontSize: 11 }}
           onClick={onClose}
         >
           {ALSO_IN_THE_APP.action.label}
@@ -298,7 +296,7 @@ function GrantsTab({ onClose }: { onClose: () => void }) {
         >
           <span
             style={{
-              fontSize: 10,
+              fontSize: 13,
               fontWeight: 700,
               fontFamily: "var(--font-mono)",
               color: "var(--terra)",
@@ -311,13 +309,13 @@ function GrantsTab({ onClose }: { onClose: () => void }) {
           >
             Step 3
           </span>
-          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>
+          <span style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)" }}>
             Apply step by step
           </span>
         </div>
         <p
           style={{
-            fontSize: 12.5,
+            fontSize: 14,
             color: "var(--muted)",
             lineHeight: 1.6,
             marginBottom: 10,
@@ -337,7 +335,7 @@ function GrantsTab({ onClose }: { onClose: () => void }) {
           {GRANT_APPLICATION_STEP_NAMES.map((name) => (
             <li
               key={name}
-              style={{ fontSize: 12.5, color: "var(--ink)", lineHeight: 1.5 }}
+              style={{ fontSize: 14, color: "var(--ink)", lineHeight: 1.5 }}
             >
               {name}
             </li>
@@ -346,7 +344,6 @@ function GrantsTab({ onClose }: { onClose: () => void }) {
         <Link
           href="/my-applications"
           className="btn ghost sm"
-          style={{ fontSize: 11 }}
           onClick={onClose}
         >
           Go to my applications →
@@ -362,7 +359,7 @@ function DocumentsTab({ onClose }: { onClose: () => void }) {
       <div className="card card-pad">
         <p
           style={{
-            fontSize: 13,
+            fontSize: 15,
             fontWeight: 600,
             color: "var(--ink)",
             marginBottom: 8,
@@ -383,7 +380,7 @@ function DocumentsTab({ onClose }: { onClose: () => void }) {
             <li
               key={s}
               style={{
-                fontSize: 12.5,
+                fontSize: 14,
                 color: "var(--muted)",
                 lineHeight: 1.55,
               }}
@@ -392,12 +389,7 @@ function DocumentsTab({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
-        <Link
-          href="/documents"
-          className="btn ghost sm"
-          style={{ fontSize: 11 }}
-          onClick={onClose}
-        >
+        <Link href="/documents" className="btn ghost sm" onClick={onClose}>
           Open my documents →
         </Link>
       </div>
@@ -405,7 +397,7 @@ function DocumentsTab({ onClose }: { onClose: () => void }) {
       <div className="card card-pad">
         <p
           style={{
-            fontSize: 13,
+            fontSize: 15,
             fontWeight: 600,
             color: "var(--ink)",
             marginBottom: 8,
@@ -426,7 +418,7 @@ function DocumentsTab({ onClose }: { onClose: () => void }) {
             <li
               key={f}
               style={{
-                fontSize: 12.5,
+                fontSize: 14,
                 color: "var(--muted)",
                 lineHeight: 1.55,
               }}
@@ -440,7 +432,7 @@ function DocumentsTab({ onClose }: { onClose: () => void }) {
       <div className="card card-pad">
         <p
           style={{
-            fontSize: 13,
+            fontSize: 15,
             fontWeight: 600,
             color: "var(--ink)",
             marginBottom: 8,
@@ -450,7 +442,7 @@ function DocumentsTab({ onClose }: { onClose: () => void }) {
         </p>
         <p
           style={{
-            fontSize: 12.5,
+            fontSize: 14,
             color: "var(--muted)",
             lineHeight: 1.6,
             margin: 0,
@@ -518,7 +510,7 @@ export function HelpNavigator() {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: 12,
+                fontSize: 14,
                 fontWeight: 700,
                 fontFamily: "var(--font-mono)",
                 flexShrink: 0,
@@ -528,7 +520,7 @@ export function HelpNavigator() {
             </div>
             <span
               id="help-nav-title"
-              style={{ fontSize: 13.5, fontWeight: 500, color: "var(--ink)" }}
+              style={{ fontSize: 15, fontWeight: 500, color: "var(--ink)" }}
             >
               Help
             </span>
@@ -538,7 +530,7 @@ export function HelpNavigator() {
               href="/help"
               onClick={dismiss}
               style={{
-                fontSize: 12,
+                fontSize: 14,
                 fontWeight: 500,
                 color: "var(--accent)",
                 textDecoration: "none",
@@ -588,7 +580,7 @@ export function HelpNavigator() {
               onClick={() => setTab(t)}
               style={{
                 padding: "9px 12px",
-                fontSize: 12.5,
+                fontSize: 14,
                 fontWeight: tab === t ? 500 : 400,
                 color: tab === t ? "var(--ink)" : "var(--muted)",
                 marginBottom: -1,
