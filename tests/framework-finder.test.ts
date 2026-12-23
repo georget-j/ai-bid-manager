@@ -4,13 +4,14 @@
  */
 
 import { readdirSync, readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Portal } from "@/lib/portals";
 import type {
   OpportunityRow,
   OrganisationProfileRow,
 } from "@/lib/procurement/types";
-import { pickFrameworks } from "@/lib/supplier-pack/frameworks";
+import { listOpportunities } from "@/lib/procurement/data";
+import { listFrameworks, pickFrameworks } from "@/lib/supplier-pack/frameworks";
 import {
   coversPlaces,
   isKnownAsk,
@@ -19,6 +20,8 @@ import {
   sortMatches,
 } from "@/lib/supplier-pack/match";
 import { EMPTY_PACK } from "@/lib/supplier-pack/types";
+
+vi.mock("@/lib/procurement/data", () => ({ listOpportunities: vi.fn() }));
 
 const NOW = new Date("2026-12-23T10:00:00Z");
 
@@ -87,6 +90,18 @@ describe("what a list asks for", () => {
     expect(cover(5_000_000, "2027-08-31")).toBe("ready");
     expect(cover(2_000_000, "2027-08-31")).toBe("gaps");
     expect(cover(5_000_000, "2026-11-30")).toBe("gaps");
+  });
+
+  it("checks turnover, and asks when we don't have it", () => {
+    const turnover = (annual_turnover: number | null) =>
+      matchList(
+        list({ asks: ["turnover:1000000"] }),
+        firm({ annual_turnover }),
+        NOW,
+      ).asks[0].status;
+    expect(turnover(1_200_000)).toBe("have");
+    expect(turnover(400_000)).toBe("missing");
+    expect(turnover(null)).toBe("check");
   });
 
   it("never calls a firm ready when the rules are unknown", () => {
@@ -160,6 +175,30 @@ describe("frameworks with a deadline", () => {
     expect(
       picked({ status: "planned", published_at: "2025-06-01T00:00:00Z" }),
     ).toBe(0);
+  });
+
+  it("looks in descriptions too, and lists the soonest first", async () => {
+    vi.mocked(listOpportunities).mockImplementation(async (opts) => {
+      const rows =
+        opts.status !== "active"
+          ? []
+          : opts.frameworkAbout
+            ? [
+                tender({
+                  id: "2",
+                  title: "Property repairs",
+                  framework_flag: true,
+                  deadline_at: "2027-01-08T12:00:00Z",
+                }),
+                tender({ id: "1" }),
+              ]
+            : [tender({ id: "1" })];
+      return { opportunities: rows, total: rows.length };
+    });
+    vi.useFakeTimers({ now: NOW });
+    const found = await listFrameworks();
+    vi.useRealTimers();
+    expect(found?.map((f) => f.id)).toEqual(["2", "1"]);
   });
 
   it("shows one that was published twice only once", () => {

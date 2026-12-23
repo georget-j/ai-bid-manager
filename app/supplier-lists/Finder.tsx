@@ -22,7 +22,7 @@ import { Section } from "./ui";
 
 const MARK: Record<AskStatus, { mark: string; color: string; note: string }> = {
   have: { mark: "✓", color: "var(--success)", note: "You have this" },
-  check: { mark: "?", color: "var(--warn)", note: "Check your level" },
+  check: { mark: "?", color: "var(--warn)", note: "Check yours" },
   missing: { mark: "○", color: "var(--muted)", note: "Not in your details" },
 };
 
@@ -49,7 +49,7 @@ function verdict({ asks, fit }: MatchedList): { text: string; tone: string } {
   }
   const missing = asks.filter((a) => a.status === "missing").length;
   return {
-    text: missing > 0 ? `${missing} to sort out` : "Check your level",
+    text: missing > 0 ? `${missing} to sort out` : "Check yours",
     tone: "warn",
   };
 }

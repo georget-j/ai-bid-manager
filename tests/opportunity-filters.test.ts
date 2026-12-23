@@ -42,6 +42,12 @@ describe("listOpportunities filters", () => {
       { source: "contracts-finder", limit: 5 },
       { valueMin: 50000, valueMax: 5000000, limit: 5 },
       { buyer: "council", limit: 5 },
+      {
+        frameworkAbout: "roofing",
+        status: "active",
+        deadline: "open",
+        limit: 5,
+      },
       { deadline: "open", sector: "72", valueMin: 10000, limit: 5 },
     ];
 

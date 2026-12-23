@@ -112,6 +112,19 @@ function readAsk(code: string, firm: Firm, now: Date): Ask | null {
   if (rule) return { id: code, label: rule.label, status: rule.status(firm) };
 
   const [kind, amount] = code.split(":");
+  if (kind === "turnover" && amount) {
+    const turnover = firm.profile?.annual_turnover;
+    return {
+      id: code,
+      label: `Turnover of £${Number(amount) / 1_000_000} million a year`,
+      status:
+        turnover == null
+          ? "check"
+          : turnover >= Number(amount)
+            ? "have"
+            : "missing",
+    };
+  }
   const cover = COVER[kind];
   if (!cover) return null;
   const wanted = amount ? Number(amount) : 1;

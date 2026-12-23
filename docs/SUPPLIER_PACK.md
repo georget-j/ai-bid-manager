@@ -31,19 +31,47 @@ again now and then, and change them in a new migration.
 | `opens_next`           | For a closed list, what is known about when it opens again. Required when it is closed            |
 
 **Frameworks with a deadline** come from the tenders we already collect: live or
-announced ones that name roofing in the title or a lot. New ones appear by
-themselves.
+announced ones that name roofing in the title, a lot or the description. New ones
+appear by themselves.
 
-What to know about the first set, checked on 2026-12-23:
+What to know about the lists, checked on 2026-12-23:
 
-- Entry rules are filled in for four open lists: Procurement for Housing's
-  roofing market, Powys, Telford and Southwark. For the other 11 we didn't find
-  them, usually because they sit behind registration.
-- Telford's rules come from its November 2023 guide, and Southwark's page was
-  last updated in July 2024.
-- Aberdeenshire's details come from our copy of the Public Contracts Scotland
-  notice. We couldn't open the notice itself.
+- There are 46: 40 taking applications and 6 closed.
+- Entry rules are filled in for six open lists: Procurement for Housing's roofing
+  market, Places for People, Powys, Telford, Plymouth Community Homes and
+  Southwark. For the other 34 we didn't find a full set, usually because they sit
+  behind registration.
+- For eight we found only the first notice, from 2019 to 2024 (Westworks, Ministry
+  of Justice, Midland Heart, Acivico, Aspire, Accent, Westmorland and Furness, and
+  Aberystwyth). Their entries tell the firm to check first. Confirm these with the
+  buyer when you can.
+- The details for Advantage South West come from a copy of its notice on
+  govmarket.uk, Aberdeenshire's from our copy of the Public Contracts Scotland
+  notice, and Telford's from its November 2023 guide.
+- Lists set up under the Public Contracts Regulations 2015 end by 23 February 2029,
+  so we show that date where a notice gives a later one. Scotland has its own rules.
 - Some buyers' pages were read as a summary or a stored copy, not directly.
+
+How the search was done: every notice of a new dynamic market on Find a Tender, and
+searches for roofing on Find a Tender and Contracts Finder across the UK. What it
+can miss:
+
+- Approved lists that a small council keeps on its own site.
+- Smaller Scottish and Welsh lists, because Public Contracts Scotland and Sell2Wales
+  couldn't be searched directly. Larger ones are on Find a Tender too.
+- Northern Ireland lists beyond the Education Authority's, because eTendersNI can't
+  be read automatically.
+
+Left out on purpose:
+
+- Ended or closing: North Tyneside's DPS 85, the EEM property maintenance DPS, the
+  Airedale NHS list, and Kirklees' standing list, which stops on 15 January 2027.
+- No sign that they still run: Gateshead, Shropshire, Brighton, Islington and
+  Shoreditch Housing Association, and Mid and South Essex NHS.
+- Roofing not named: Crescent Purchasing Consortium minor works, Procure Plus,
+  Prosper, First Choice Homes Oldham, the government's housing maintenance
+  agreement, and Procurement for Housing's responsive repairs.
+- For large contractors or utilities: National Grid, Cadent and Achilles UVDB.
 
 ## The answers to roofers' worries
 

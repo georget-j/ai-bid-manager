@@ -59,16 +59,28 @@ export function pickFrameworks(
 
 /** Null when the tenders couldn't be read, so the rest of the page still works. */
 export async function listFrameworks(): Promise<OpenFramework[] | null> {
-  // Only where the title or a lot names roofing. A roofing code alone is often
-  // on work with no roofing in it.
-  const anyOf = { cpvPrefixes: [], titleTerms: FOCUS_TENDER_FILTER.titleTerms };
+  // Only where roofing is named. A roofing code alone is often on work with no
+  // roofing in it. Many buyers list a framework's lots only in its description.
+  const named = [
+    {
+      anyOf: { cpvPrefixes: [], titleTerms: FOCUS_TENDER_FILTER.titleTerms },
+    },
+    { frameworkAbout: "roofing" },
+  ];
   try {
-    const [open, planned] = await Promise.all(
-      ["active", "planned"].map((status) =>
-        listOpportunities({ anyOf, status, deadline: "open", limit: 200 }),
+    const found = await Promise.all(
+      ["active", "planned"].flatMap((status) =>
+        named.map((by) =>
+          listOpportunities({ ...by, status, deadline: "open", limit: 200 }),
+        ),
       ),
     );
-    return pickFrameworks([...open.opportunities, ...planned.opportunities]);
+    return pickFrameworks(found.flatMap((f) => f.opportunities)).sort(
+      // Soonest deadline first, then those with no date yet.
+      (a, b) =>
+        Number(a.announced) - Number(b.announced) ||
+        (a.deadline ?? "9").localeCompare(b.deadline ?? "9"),
+    );
   } catch (error) {
     console.error(error);
     return null;
