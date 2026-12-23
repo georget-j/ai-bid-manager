@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import OpenAI from "openai";
+import { CHAT_MODEL } from "@/lib/openai";
 
 export const dynamic = "force-dynamic";
 
@@ -90,10 +91,11 @@ Keep it factual, specific, and actionable. UK public sector context. No fluff.`;
     async start(controller) {
       try {
         const completion = await openai.chat.completions.create({
-          model: "gpt-4o-mini",
+          model: CHAT_MODEL,
+          reasoning_effort: "none",
           messages: [{ role: "user", content: prompt }],
           stream: true,
-          max_tokens: 500,
+          max_completion_tokens: 500,
         });
 
         for await (const chunk of completion) {

@@ -137,13 +137,16 @@ export async function POST(request: NextRequest) {
 
     const { partialObjectStream, object: objectPromise } = streamObject({
       model: aiOpenAI(CHAT_MODEL),
+      // forceReasoning: this SDK version doesn't know the model takes an effort.
+      providerOptions: {
+        openai: { reasoningEffort: "low", forceReasoning: true },
+      },
       schema: RFPResponseSchema,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-      temperature: 0.2,
-      maxOutputTokens: 1500,
+      maxOutputTokens: 4000,
       abortSignal: abort.signal,
     });
 

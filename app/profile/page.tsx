@@ -231,7 +231,7 @@ export default function ProfilePage() {
             label="Organisation name *"
             value={form.name}
             onChange={(v) => update({ name: v })}
-            placeholder="e.g. Acme Digital Ltd"
+            placeholder="e.g. Hill Street Roofing Ltd"
             required
             style={{ marginBottom: 20 }}
           />
@@ -292,28 +292,28 @@ export default function ProfilePage() {
             hint="Industries you serve. Matched against opportunity titles and descriptions."
             value={form.sectors}
             onChange={(v) => update({ sectors: v })}
-            placeholder="e.g. Healthcare, Local government, Education, Defence"
+            placeholder="e.g. Schools, Local government, Social housing"
           />
           <TagInput
             label="Services"
             hint="What your organisation delivers. Used for keyword matching."
             value={form.services}
             onChange={(v) => update({ services: v })}
-            placeholder="e.g. Cyber security, SOC monitoring, penetration testing"
+            placeholder="e.g. Flat roofing, roof repairs, guttering"
           />
           <TagInput
             label="Keywords"
             hint="Additional search terms to match opportunity titles and descriptions."
             value={form.keywords}
             onChange={(v) => update({ keywords: v })}
-            placeholder="e.g. digital transformation, managed service, NHS"
+            placeholder="e.g. re-roof, single ply, skylight"
           />
           <TagInput
             label="CPV codes"
             hint="Common Procurement Vocabulary codes. 8-digit codes, comma-separated."
             value={form.cpv_codes}
             onChange={(v) => update({ cpv_codes: v })}
-            placeholder="e.g. 72000000, 72212180, 79711000"
+            placeholder="e.g. 45261000, 45261210"
           />
         </SectionCard>
 
@@ -381,24 +381,24 @@ export default function ProfilePage() {
         >
           <TagInput
             label="Certifications"
-            hint="e.g. ISO 27001, Cyber Essentials Plus, ISO 9001"
+            hint="e.g. ISO 9001, ISO 45001, ISO 14001"
             value={form.certifications}
             onChange={(v) => update({ certifications: v })}
-            placeholder="e.g. ISO 27001, Cyber Essentials Plus"
+            placeholder="e.g. ISO 9001, ISO 45001"
           />
           <TagInput
             label="Accreditations"
-            hint="e.g. G-Cloud 14, DOS6, NHS DSPT, Crown Commercial Service"
+            hint="e.g. CHAS, Constructionline, SafeContractor, TrustMark"
             value={form.accreditations}
             onChange={(v) => update({ accreditations: v })}
-            placeholder="e.g. G-Cloud 14, NHS DSPT"
+            placeholder="e.g. CHAS, Constructionline Gold"
           />
           <TagInput
             label="Social value"
             hint="Commitments that strengthen social-value scoring in UK tenders."
             value={form.social_value}
             onChange={(v) => update({ social_value: v })}
-            placeholder="e.g. Net Zero by 2030, local employment, SME supply chain"
+            placeholder="e.g. local apprentices, waste recycling, local suppliers"
           />
         </SectionCard>
 
@@ -467,7 +467,7 @@ export default function ProfilePage() {
             hint="Boost fit score when these buyers publish opportunities."
             value={form.preferred_buyers}
             onChange={(v) => update({ preferred_buyers: v })}
-            placeholder="e.g. NHS, Ministry of Defence, HMRC"
+            placeholder="e.g. Leeds City Council, a local housing association"
           />
           <TagInput
             label="Excluded buyers"
@@ -481,7 +481,7 @@ export default function ProfilePage() {
             hint="Opportunities containing these keywords will score very low."
             value={form.excluded_keywords}
             onChange={(v) => update({ excluded_keywords: v })}
-            placeholder="e.g. construction, cleaning, catering"
+            placeholder="e.g. software, catering"
           />
         </SectionCard>
 

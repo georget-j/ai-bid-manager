@@ -56,6 +56,7 @@ export async function classifyOutputGenre(
   try {
     const completion = await openai.chat.completions.parse({
       model: CHAT_MODEL,
+      reasoning_effort: "none",
       messages: [
         {
           role: "system",

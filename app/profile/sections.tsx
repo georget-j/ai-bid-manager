@@ -167,7 +167,7 @@ export function RegisteredDetailsSection({
         label="Website"
         value={form.website}
         onChange={(v) => update({ website: v })}
-        placeholder="e.g. https://www.acme-digital.co.uk"
+        placeholder="e.g. https://www.example.co.uk"
         style={{ marginBottom: 20 }}
       />
 
@@ -189,7 +189,7 @@ export function RegisteredDetailsSection({
         }
         value={form.sic_codes}
         onChange={(v) => update({ sic_codes: v })}
-        placeholder="e.g. 62020, 62090"
+        placeholder="e.g. 43910, 43999"
       />
 
       <TagInput
@@ -197,7 +197,7 @@ export function RegisteredDetailsSection({
         hint="Other names you trade under, if any."
         value={form.trading_names}
         onChange={(v) => update({ trading_names: v })}
-        placeholder="e.g. Acme Digital, Acme Cyber"
+        placeholder="e.g. Hill Street Roofing"
       />
     </SectionCard>
   );
@@ -569,7 +569,7 @@ export function FrameworksSection({ form, update, tick }: SectionProps) {
                   ),
                 })
               }
-              placeholder="Framework, e.g. G-Cloud 14"
+              placeholder="Framework, e.g. council roofing framework"
               aria-label={`Framework ${i + 1} name`}
             />
             <input
@@ -632,7 +632,7 @@ export function FrameworksSection({ form, update, tick }: SectionProps) {
         hint="Trade bodies and associations you belong to."
         value={form.memberships}
         onChange={(v) => update({ memberships: v })}
-        placeholder="e.g. techUK, CREST, Chamber of Commerce"
+        placeholder="e.g. NFRC, Federation of Master Builders"
       />
     </SectionCard>
   );

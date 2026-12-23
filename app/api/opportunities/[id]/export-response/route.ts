@@ -6,6 +6,7 @@ import {
   type ResponseQuestion,
   type ExportGapReport,
 } from "@/lib/export-response-docx";
+import { getOrgProfile } from "@/lib/procurement/data";
 import { analyseGaps } from "@/lib/evidence-gap";
 import { isWinFeeEnabled } from "@/lib/win-fee";
 
@@ -70,34 +71,39 @@ export async function GET(request: NextRequest, { params }: Params) {
   // Fetch org name, questions, and (optionally) client evidence in parallel
   const clientId = pipelineRow?.client_id ?? null;
 
-  const [{ data: org }, { data: questions }, clientData] = await Promise.all([
-    supabase.from("orgs").select("name").eq("id", orgId).maybeSingle(),
-    supabase
-      .from("opportunity_questions")
-      .select(
-        "id, question_text, section_ref, question_class, sort_order, word_limit, ai_draft, answer_status, is_mandatory",
-      )
-      .eq("opportunity_id", opportunityId)
-      .eq("org_id", orgId)
-      .order("sort_order", { ascending: true, nullsFirst: false }),
-    clientId
-      ? Promise.all([
-          supabase
-            .from("clients")
-            .select("id, name")
-            .eq("id", clientId)
-            .eq("org_id", orgId)
-            .maybeSingle(),
-          supabase
-            .from("evidence_items")
-            .select("id, title, evidence_type, status, notes, expires_at")
-            .eq("org_id", orgId)
-            .eq("client_id", clientId),
-        ])
-      : null,
-  ]);
+  const [profile, { data: org }, { data: questions }, clientData] =
+    await Promise.all([
+      getOrgProfile(orgId),
+      supabase.from("orgs").select("name").eq("id", orgId).maybeSingle(),
+      supabase
+        .from("opportunity_questions")
+        .select(
+          "id, question_text, section_ref, question_class, sort_order, word_limit, ai_draft, answer_status, is_mandatory",
+        )
+        .eq("opportunity_id", opportunityId)
+        .eq("org_id", orgId)
+        .order("sort_order", { ascending: true, nullsFirst: false }),
+      clientId
+        ? Promise.all([
+            supabase
+              .from("clients")
+              .select("id, name")
+              .eq("id", clientId)
+              .eq("org_id", orgId)
+              .maybeSingle(),
+            supabase
+              .from("evidence_items")
+              .select("id, title, evidence_type, status, notes, expires_at")
+              .eq("org_id", orgId)
+              .eq("client_id", clientId),
+          ])
+        : null,
+    ]);
 
-  const orgName = org?.name ?? "Our Organisation";
+  // A new account's org is named after its email address until someone changes
+  // it, so the profile name comes first and an email never goes to a buyer.
+  const accountName = org?.name && !org.name.includes("@") ? org.name : null;
+  const orgName = profile?.name?.trim() || accountName || "Our business";
 
   if (!questions || questions.length === 0) {
     return NextResponse.json(
@@ -164,8 +170,7 @@ export async function GET(request: NextRequest, { params }: Params) {
   // Filter to approved-only if requested
   const exportQuestions = approvedOnly
     ? (questions as ResponseQuestion[]).filter(
-        (q) =>
-          q.question_class === "guidance" || q.answer_status === "approved",
+        (q) => q.answer_status === "approved",
       )
     : (questions as ResponseQuestion[]);
 

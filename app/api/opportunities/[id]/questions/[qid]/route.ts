@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { hasGaps } from "@/lib/opportunity-answers";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase";
 
@@ -24,6 +25,32 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   }
 
   const supabase = getServiceSupabase();
+
+  if (body.answer_status === "approved") {
+    let text = body.ai_draft;
+    if (text === undefined) {
+      const { data: current } = await supabase
+        .from("opportunity_questions")
+        .select("ai_draft")
+        .eq("id", qid)
+        .eq("opportunity_id", opportunityId)
+        .eq("org_id", orgId)
+        .maybeSingle();
+      text = current?.ai_draft ?? "";
+    }
+    if (!text?.trim()) {
+      return NextResponse.json(
+        { error: "Write an answer before approving it." },
+        { status: 400 },
+      );
+    }
+    if (hasGaps(text)) {
+      return NextResponse.json(
+        { error: "Fill in the parts marked [ADD: …] before approving this." },
+        { status: 400 },
+      );
+    }
+  }
 
   const update: Record<string, unknown> = {
     updated_at: new Date().toISOString(),

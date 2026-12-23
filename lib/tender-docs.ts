@@ -102,7 +102,7 @@ async function fetchBytes(
     if (msg.toLowerCase().includes("abort")) {
       throw new TenderDocError(
         "timeout",
-        "Document download timed out — download it manually and upload on the RFP Response tab",
+        "Document download timed out — download it manually and upload it here",
       );
     }
     throw new TenderDocError(
@@ -162,6 +162,31 @@ async function ensureLink(
     },
     { onConflict: "opportunity_id,tender_document_id" },
   );
+}
+
+/** Link an uploaded file to the firm that uploaded it (idempotent). */
+async function ensureUploadLink(
+  supabase: ServiceSupabase,
+  orgId: string,
+  opportunityId: string,
+  tenderDocumentId: string,
+  title: string | null,
+): Promise<void> {
+  const { error } = await supabase.from("org_tender_documents").upsert(
+    {
+      org_id: orgId,
+      opportunity_id: opportunityId,
+      tender_document_id: tenderDocumentId,
+      title,
+    },
+    { onConflict: "org_id,opportunity_id,tender_document_id" },
+  );
+  if (error) {
+    throw new TenderDocError(
+      "server-error",
+      `Failed to save the uploaded file: ${error.message}`,
+    );
+  }
 }
 
 /**
@@ -284,13 +309,15 @@ export async function getOrFetchTenderDoc(
 
 /**
  * Store a manually-uploaded tender document (bytes, no source URL) in the central
- * store and link it to the opportunity. Deduped by content hash. Used as the
+ * store and link it to the opportunity for this firm only, because an upload may
+ * not be public buyer material. Deduped by content hash. Used as the
  * fallback for portal-locked documents the user downloads and uploads by hand.
  */
 export async function uploadTenderDoc(
   buffer: Buffer,
   fileName: string,
   contentType: string,
+  orgId: string,
   opportunityId: string,
   title?: string | null,
 ): Promise<TenderDocResult> {
@@ -308,12 +335,12 @@ export async function uploadTenderDoc(
     .maybeSingle();
 
   if (byContent?.extracted_text) {
-    await ensureLink(
+    await ensureUploadLink(
       supabase,
+      orgId,
       opportunityId,
       byContent.id,
       title ?? null,
-      syntheticUrl,
     );
     return {
       tenderDocumentId: byContent.id,
@@ -371,12 +398,12 @@ export async function uploadTenderDoc(
     );
   }
 
-  await ensureLink(
+  await ensureUploadLink(
     supabase,
+    orgId,
     opportunityId,
     inserted.id,
     title ?? null,
-    syntheticUrl,
   );
   return {
     tenderDocumentId: inserted.id,
@@ -402,32 +429,53 @@ export interface LinkedTenderText {
   extractedText: string;
 }
 
-/** All linked tender documents' extracted text for an opportunity. */
+type LinkRow = { title: string | null; tender_documents: unknown };
+
+/**
+ * Text of the tender's files as this firm sees them: the buyer's own, plus the
+ * ones the firm uploaded.
+ */
 export async function getOpportunityTenderTexts(
   opportunityId: string,
+  orgId: string,
 ): Promise<LinkedTenderText[]> {
   const supabase = getServiceSupabase();
-  const { data } = await supabase
-    .from("opportunity_tender_documents")
-    .select("title, tender_documents ( id, extracted_text )")
-    .eq("opportunity_id", opportunityId);
+  const [published, uploaded] = await Promise.all([
+    supabase
+      .from("opportunity_tender_documents")
+      .select("title, source_url, tender_documents ( id, extracted_text )")
+      .eq("opportunity_id", opportunityId),
+    supabase
+      .from("org_tender_documents")
+      .select("title, tender_documents ( id, extracted_text )")
+      .eq("opportunity_id", opportunityId)
+      .eq("org_id", orgId),
+  ]);
 
-  const out: LinkedTenderText[] = [];
-  for (const row of data ?? []) {
-    const td = (row as { tender_documents: unknown }).tender_documents as
+  // Uploads made before migration 074 sit among the published links.
+  const rows: LinkRow[] = [
+    ...(published.data ?? []).filter(
+      (r) => !r.source_url?.startsWith("upload://"),
+    ),
+    ...(uploaded.data ?? []),
+  ];
+
+  const out = new Map<string, LinkedTenderText>();
+  for (const row of rows) {
+    const td = row.tender_documents as
       | { id: string; extracted_text: string | null }
       | { id: string; extracted_text: string | null }[]
       | null;
     const doc = Array.isArray(td) ? td[0] : td;
-    if (doc?.extracted_text && doc.extracted_text.trim()) {
-      out.push({
+    if (doc?.extracted_text?.trim() && !out.has(doc.id)) {
+      out.set(doc.id, {
         tenderDocumentId: doc.id,
-        title: (row as { title: string | null }).title ?? "Tender document",
+        title: row.title ?? "Tender document",
         extractedText: doc.extracted_text,
       });
     }
   }
-  return out;
+  return [...out.values()];
 }
 
 /** Map a TenderDocError to the JSON response shape used by the document routes. */

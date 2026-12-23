@@ -151,11 +151,12 @@ export function RFPWorkflow({
 
   const [counts, setCounts] = useState<QuestionCounts>(initialCounts);
   const [approvalKey, setApprovalKey] = useState(0);
+  const [extractionKey, setExtractionKey] = useState(0);
 
   const [gettingDetails, setGettingDetails] = useState(false);
   const [detailsError, setDetailsError] = useState<string | null>(null);
   const [detailsResult, setDetailsResult] = useState<
-    (QuestionCounts & { sources: string[] }) | null
+    (QuestionCounts & { sources: string[]; warnings: string[] }) | null
   >(null);
 
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -231,6 +232,7 @@ export function RFPWorkflow({
       const data = (await res.json()) as {
         counts?: QuestionCounts;
         sources?: string[];
+        warnings?: string[];
         error?: string;
       };
       if (!res.ok || !data.counts) {
@@ -240,7 +242,13 @@ export function RFPWorkflow({
         return;
       }
       setCounts(data.counts);
-      setDetailsResult({ ...data.counts, sources: data.sources ?? [] });
+      setDetailsResult({
+        ...data.counts,
+        sources: data.sources ?? [],
+        warnings: data.warnings ?? [],
+      });
+      setApprovalKey((k) => k + 1);
+      setExtractionKey((k) => k + 1);
     } catch {
       setDetailsError("Network error — please try again.");
     } finally {
@@ -719,6 +727,17 @@ export function RFPWorkflow({
           </div>
         )}
 
+        {detailsResult &&
+          !gettingDetails &&
+          detailsResult.warnings.map((w) => (
+            <p
+              key={w}
+              style={{ fontSize: 12.5, color: "#92400e", marginBottom: 12 }}
+            >
+              {w}
+            </p>
+          ))}
+
         {/* Current counts (when already extracted, before a fresh run) */}
         {counts.total > 0 && !detailsResult && !gettingDetails && (
           <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
@@ -897,7 +916,8 @@ export function RFPWorkflow({
         <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 8 }}>
           Document locked behind a portal sign-in? Download it and upload it
           here — it&apos;ll be stored and included when we pull out the
-          questions.
+          questions. Use PDF, Word (.docx), Excel (.xlsx) or text. Open an older
+          .doc file and save it as .docx or PDF first.
         </p>
       </div>
 
@@ -907,9 +927,10 @@ export function RFPWorkflow({
           <SectionHeading
             step="4"
             title="Compliance requirements"
-            subtitle="Draft a compliance statement for each requirement using your evidence library."
+            subtitle="Draft a short statement for each requirement from your profile and evidence library."
           />
           <RequirementsSection
+            key={extractionKey}
             opportunityId={opp.id}
             initialTotal={counts.requirements}
             onApproval={() => setApprovalKey((k) => k + 1)}
@@ -923,9 +944,10 @@ export function RFPWorkflow({
           <SectionHeading
             step="5"
             title="Questions to answer"
-            subtitle="AI drafts each answer from your evidence library. Review, edit, and approve before exporting."
+            subtitle="AI drafts each answer from your profile and evidence library. Review, edit, and approve before exporting."
           />
           <QuestionsSection
+            key={extractionKey}
             opportunityId={opp.id}
             initialTotal={counts.questions}
             onApproval={() => setApprovalKey((k) => k + 1)}

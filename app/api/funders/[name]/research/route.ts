@@ -23,7 +23,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
     instructions:
       "You are briefing a UK applicant on a grant funder. Summarise, in 4-6 short sentences, what this funder funds, their priorities/themes, who is eligible, and any tips for applicants. Be factual and cite official sources where possible. If you cannot find reliable information, say so briefly.",
     contextSize: "medium",
-    maxOutputTokens: 600,
+    maxWords: 350,
   });
 
   return NextResponse.json(result);
