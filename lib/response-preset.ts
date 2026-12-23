@@ -23,6 +23,8 @@ export interface PresetSection {
   question: string;
   /** What to cover, in the order to write it. */
   cover: string[];
+  /** How to lay the answer out, where paragraphs aren't the clearest way. */
+  layout?: string;
   /** A sensible length when the buyer sets no limit. */
   words: number;
   /** Words that name this topic in a buyer's question. */
@@ -32,6 +34,27 @@ export interface PresetSection {
 }
 
 export const ROOFING_PRESET: PresetSection[] = [
+  {
+    id: "introduction",
+    title: "Why choose us",
+    question: "An introduction to our business and why we suit this job",
+    cover: [
+      "What this roof means to the people under it, shown by one telling detail from the tender",
+      "The two or three strongest reasons to pick this business for this job, each with its proof",
+      "What it will be like to work with us, from the first day to handover",
+      "A direct, friendly closing line",
+    ],
+    layout:
+      "Write it as a short letter: three or four flowing paragraphs and nothing else. No sub-headings, though the example has them, and no lists. Leave out the greeting, the sign-off and any names at the end.",
+    words: 200,
+    names: [
+      /\bexecutive summary/i,
+      /\bcover(?:ing)? letter/i,
+      /\bcompany overview/i,
+      /\bintroduc(?:e|tion)\b/i,
+    ],
+    hints: [/\babout your (?:company|business|organisation)/i],
+  },
   {
     id: "method",
     title: "Our approach to the work",
@@ -66,6 +89,8 @@ export const ROOFING_PRESET: PresetSection[] = [
       "The result: finished on time, on budget, defects, client feedback",
       "A referee the buyer can contact, once they have agreed",
     ],
+    layout:
+      "Give each project its own sub-heading that names the job and its best result. Put the client, value and length on one line under it, then tell the story: the problem, what we did, how it ended. When the source has a client's own words about a job, always give them in full, on their own line starting with '> ', with who said it.",
     words: 500,
     names: [
       /\bcase stud/i,
@@ -118,6 +143,8 @@ export const ROOFING_PRESET: PresetSection[] = [
       "Time allowed for bad weather, and how lost days are won back",
       "How and how often we report progress",
     ],
+    layout:
+      "Open with one or two sentences, then a table with the columns Stage, When and What happens. Then a short paragraph on weather and one on progress reports.",
     words: 400,
     names: [/\bprogramme\b(?! manager)/i, /\btimescales?\b/i, /\btimeline\b/i],
     hints: [
@@ -211,9 +238,11 @@ export const ROOFING_PRESET: PresetSection[] = [
     question: "The main risks to this project and how we will manage them",
     cover: [
       "Four to six risks that are real for this roof, such as weather, hidden defects, access, late materials and nesting birds or bats",
-      "For each: how likely it is, what it would affect, what we do to prevent it and what we do if it happens",
-      "Who owns each risk, and how often the list is reviewed with the buyer",
+      "For each: what it would affect, what we do to prevent it and what we do if it happens",
+      "Who owns each risk",
     ],
+    layout:
+      "Open with one or two sentences, then a table with the columns Risk, How we prevent it, If it happens and Owner. Keep each cell under 25 words.",
     words: 400,
     names: [
       /\b(?:project|main|key|delivery) risks?\b/i,
@@ -253,6 +282,8 @@ export const ROOFING_PRESET: PresetSection[] = [
       "How we prove it was done, and when we report it",
       "What we have already done elsewhere",
     ],
+    layout:
+      "Open with one or two sentences, then a table with the columns What we will do, How much and by when, and How we prove it.",
     words: 300,
     names: [/\bsocial value/i, /\bcommunity (?:value|benefits?)/i],
     hints: [
@@ -330,6 +361,17 @@ export function presetSectionFor(text: string): PresetSection | null {
   return best;
 }
 
+/** Shows the voice better than rules can. Another trade, so no fact fits a roof. */
+const VOICE_EXAMPLE = `### The hall never misses a booking
+
+Forty groups use your hall, and the toddlers arrive at nine. So we paint at the other end of the day: in at four, out by ten, floor dry and chairs back before anyone turns up.
+
+Maria Osei runs the job. She painted for eleven years before she ran a team, and she still does the last coat on the doors herself, because doors are what people touch.
+
+### If we find damp, you hear that day
+
+Paint over damp lasts one winter. Maria checks every outside wall with a meter before a tin is opened, and sends you the readings. If a wall is wet, we stop there, carry on elsewhere and give you a price before anything is spent.`;
+
 const MAX_TENDER_CHARS = 4_000;
 
 /** The part of the drafting prompt that says how to build this answer. */
@@ -350,14 +392,46 @@ export function answerGuide(
 ${[tender.title, tender.buyer_name, tender.description?.slice(0, MAX_TENDER_CHARS)].filter(Boolean).join("\n")}
 """
 
-How strong answers on "${section.title}" are built. The question comes first: leave out any point it doesn't call for, and answer everything it asks that isn't listed here.
+How strong answers on "${section.title}" are built. The question comes first: leave out any point it doesn't call for, and answer everything it asks that isn't listed here. Otherwise make the points the material supports, and pass over the rest without comment.
 ${section.cover.map((point) => `- ${point}`).join("\n")}
-- Open with a direct answer, not the history of the business.
-- Give each point its own short paragraph, with a blank line between paragraphs. Say who does it, when, and what proves it.
+
+How it should sound:
+- Like the person who runs the business talking to someone they want to work for: warm, sure of the craft, straight. The reader has a pile of these on the desk and should remember this one.
+- Open on this heading's own subject, with its strongest point. ${
+    section.id === "introduction"
+      ? "Here that is the people under this roof, and what we do for them."
+      : "The introduction has already said that the building is in use and what the job is, so don't say it again."
+  } Don't repeat the tender back, or start with the history of the business.
+- Be concrete. A small true detail from the source is worth more than any adjective. Where the source gives a reason for a habit, say it.
+- Call the buyer "you" and the business "we". Use people's names once you have introduced them.
+- Mix short sentences with longer ones. Don't start two sentences running with "We will". Use the present tense for how we always work, and "we will" for a promise on this job.
+- Never use: ensure, robust, committed to, in line with, high quality, best practice, state of the art, site-specific, tailored, seamless, "our approach".
+- Contractions are fine. No jokes, no exclamation marks, no boasts without proof.
+
+This is the voice, from a painter bidding for a community hall. Match its rhythm and directness, and reuse none of its facts or phrases:
+<example>
+${VOICE_EXAMPLE}
+</example>
+
+How to lay it out:
+- ${section.layout ?? "Use two to four sub-headings that each say something, so that someone who reads only those still gets the point, with one or two short paragraphs under each. Use a list where there are three or more parallel items."}
+- The only marks allowed are "### " for a sub-heading, "- " for a list item, "**bold**" for a few key words, "> " for a real client quote, and a "|" table with a "| --- |" line under its header.
+- Leave a blank line between blocks. Don't write the main heading again.
+
+Rules:
+- The response also has these headings: ${ROOFING_PRESET.filter(
+    (s) => s !== section,
+  )
+    .map((s) => s.title)
+    .join(
+      ", ",
+    )}. Someone reads them all in one sitting, so keep to what belongs under this one. Bring in a fact from another heading only where this answer fails without it, and then in a few words.
+- Say who does it, when, and what proves it.
 - These points are not facts about the business. Name a scheme, qualification, guarantee or past job only if the source material shows it.
-- Where a point needs a fact or a promise that isn't in the source material, still write the sentence and put a short gap in it, such as "Our site supervisor is [ADD: name]." Don't leave the whole answer empty because facts are missing, unless the question is only about past projects and there are none.
-- Use five gaps at most, for the facts that matter most to this buyer. Each one asks for a single short fact. Leave smaller unknowns out of the answer, and never write a paragraph that is only a gap.
-- Everything outside the gaps must read as the finished answer. Never tell the buyer that something is missing, not specified, or will be confirmed later.
+- Where the answer would be weak without a fact or a promise that isn't in the source material, still write the sentence and put a short gap in it, such as "Our site supervisor is [ADD: name]." Don't leave the whole answer empty because facts are missing, unless the question is only about past projects and there are none.
+- Use a gap only for a fact the buyer would notice was missing, and three at most. Each one is a few words inside a full sentence, never a sentence or table cell of its own. Leave every smaller unknown out of the answer.
+- Never use a gap to ask the business to confirm something the material already says, or something you have just written.
+- Everything outside the gaps must read as the finished answer. Never tell the buyer that something is missing, not specified, or will be confirmed later, and never mention the source material.
 - ${length}`;
 }
 

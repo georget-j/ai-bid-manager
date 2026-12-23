@@ -76,6 +76,13 @@ describe("which heading a buyer's question belongs to", () => {
     expect(about("State your company registration number.")).toBeNull();
   });
 
+  it("doesn't take a question for the introduction by accident", () => {
+    expect(about("Provide an executive summary.")).toBe("introduction");
+    expect(about("Describe your company's approach to safety.")).toBe(
+      "health-safety",
+    );
+  });
+
   it("recognises its own headings", () => {
     for (const s of ROOFING_PRESET) expect(about(s.question)).toBe(s.id);
   });

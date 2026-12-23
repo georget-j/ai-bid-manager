@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { draftAnswers } from "@/lib/draft-answers-client";
+import { AnswerText } from "@/components/AnswerText";
+import { countWords } from "@/lib/answer-format";
 import { hasGaps } from "@/lib/opportunity-answers";
 import { presetSectionFor } from "@/lib/response-preset";
 
@@ -57,10 +59,6 @@ function priorityPill(q: OppQuestion) {
       bg: "var(--surface-2)",
     };
   return null;
-}
-
-function wordCount(text: string) {
-  return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
 // ── Per-question card ─────────────────────────────────────────────────────────
@@ -187,7 +185,7 @@ function QuestionCard({
 
   const isStreaming = !!streamingText && q.answer_status === "unanswered";
   const displayText = isStreaming ? streamingText : q.ai_draft;
-  const wc = wordCount(editing ? draft : (displayText ?? ""));
+  const wc = countWords(editing ? draft : (displayText ?? ""));
   const overLimit = q.word_limit != null && wc > q.word_limit;
 
   const borderColor =
@@ -401,21 +399,20 @@ function QuestionCard({
       {/* Answer display */}
       {displayText && !editing && !isStreaming && (
         <div style={{ marginTop: 4 }}>
-          <p
+          <div
             style={{
               fontSize: 13,
               lineHeight: 1.65,
               color: "var(--ink-2)",
               margin: "0 0 8px",
-              whiteSpace: "pre-wrap",
               background: "var(--surface-2)",
               padding: "10px 14px",
               borderRadius: "var(--r-sm)",
               border: "1px solid var(--border)",
             }}
           >
-            {displayText}
-          </p>
+            <AnswerText text={displayText} />
+          </div>
           <div
             style={{
               display: "flex",
@@ -523,6 +520,10 @@ function QuestionCard({
               boxSizing: "border-box",
             }}
           />
+          <p style={{ fontSize: 11.5, color: "var(--muted)", margin: "4px 0" }}>
+            Start a line with ### for a heading or - for a list. Put ** around
+            words to make them bold.
+          </p>
           <div
             style={{
               display: "flex",

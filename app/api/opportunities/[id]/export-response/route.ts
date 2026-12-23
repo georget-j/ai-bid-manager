@@ -8,6 +8,7 @@ import {
 } from "@/lib/export-response-docx";
 import { getOrgProfile } from "@/lib/procurement/data";
 import { analyseGaps } from "@/lib/evidence-gap";
+import { coverFacts } from "@/lib/profile-facts";
 import { isWinFeeEnabled } from "@/lib/win-fee";
 
 interface Params {
@@ -78,7 +79,7 @@ export async function GET(request: NextRequest, { params }: Params) {
       supabase
         .from("opportunity_questions")
         .select(
-          "id, question_text, section_ref, question_class, sort_order, word_limit, ai_draft, answer_status, is_mandatory",
+          "id, question_text, section_ref, source_document, question_class, sort_order, word_limit, ai_draft, answer_status, is_mandatory",
         )
         .eq("opportunity_id", opportunityId)
         .eq("org_id", orgId)
@@ -184,6 +185,7 @@ export async function GET(request: NextRequest, { params }: Params) {
     exportQuestions,
     gapReport,
     approvedOnly,
+    clientId ? [] : coverFacts(profile),
   );
 
   const slug = (opp.title ?? "response")

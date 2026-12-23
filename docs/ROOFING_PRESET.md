@@ -1,6 +1,6 @@
 # Where the roofing preset comes from
 
-`lib/response-preset.ts` holds 11 headings. Researched on 2026-12-23.
+`lib/response-preset.ts` holds 12 headings. Researched on 2026-12-23.
 
 ## Headings: what buyers ask
 
@@ -16,6 +16,8 @@ Taken from the written questions and award criteria in these published tenders:
 | [Pine Grove atrium roof](https://www.contractsfinder.service.gov.uk/Notice/Attachment/ff382cf9-48a2-47b9-8b80-d5a9d1e57670)                 | 20%         | 21 short points, from safety to waste and aftercare                        |
 | [Bramley House, Kensington and Chelsea](https://www.contractsfinder.service.gov.uk/Notice/Attachment/7aa75283-16fc-406e-9ec9-cae24cce5f68)  | 20%         | Staff, quality, risk, residents, sustainability, social value, roof system |
 
+The first heading, "Why choose us", is ours. It is the page a buyer reads first.
+
 Price has no heading, because the firm sets its own price on the buyer's form.
 
 ## How answers are built
@@ -27,7 +29,22 @@ From bid writers' worked examples
 [government supplier guide](https://www.gca.gov.uk/how-to-supply/write-effective-bids):
 answer first, then the method, the proof, the risk, and how the buyer can check.
 
+## Voice and layout
+
+A response has to read as if the owner wrote it, and look like a good company sent it.
+
+- The voice is set by a short example in `answerGuide`, from another trade so that no
+  fact in it could pass for a roofer's. Phrases in the example get copied, so keep it
+  away from roofing.
+- Answers use a few marks (`###`, `-`, `>`, `**`, and tables). `lib/answer-format.ts`
+  reads them for both the page and the Word file.
+- `lib/export-response-docx.ts` builds the Word file. Line spacing needs its rule spelled
+  out and the ZIP must not list folders, or some viewers overlap lines or refuse the file.
+
 ## Limits
+
+- The AI's drafts are flatter than a good writer's, and repeat themselves between
+  headings. Someone should read the whole response before it goes.
 
 - No real winning roofing response was found online. Check the preset against one
   when a roofer can share theirs.

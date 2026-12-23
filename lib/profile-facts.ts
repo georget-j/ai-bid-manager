@@ -8,6 +8,7 @@ import {
   type InsuranceLine,
   type OrganisationProfileRow,
 } from "@/lib/procurement/types";
+import type { CoverFact } from "@/lib/export-response-docx";
 import type { RetrievedChunk } from "@/lib/schema";
 
 /** Stands in for a chunk id, so citations to the profile pass verifyCitations. */
@@ -139,4 +140,45 @@ export function profileChunk(
     similarity: 1,
     metadata: null,
   };
+}
+
+/** Up to four facts that earn trust at a glance, for the response's cover. */
+export function coverFacts(
+  profile: OrganisationProfileRow | null,
+  now: Date = new Date(),
+): CoverFact[] {
+  if (!profile) return [];
+  const facts: CoverFact[] = [];
+  const since =
+    profile.year_established ?? profile.incorporation_date?.slice(0, 4);
+  if (since) facts.push({ label: "Trading since", value: String(since) });
+  if (profile.employee_count && profile.employee_count > 1) {
+    facts.push({
+      label: "Our team",
+      value: `${profile.employee_count} people`,
+    });
+  }
+  const cover = normaliseInsurance(profile.insurance)?.public_liability;
+  const expired =
+    cover?.expires_at &&
+    cover.expires_at.slice(0, 10) < now.toISOString().slice(0, 10);
+  if (cover?.amount && !expired) {
+    facts.push({
+      label: "Public liability cover",
+      value: money(cover.amount),
+    });
+  }
+  const badges = [
+    ...new Set([
+      ...(profile.accreditations ?? []),
+      ...(profile.certifications ?? []),
+    ]),
+  ].filter((b) => b.trim());
+  if (badges.length > 0) {
+    facts.push({
+      label: "Accredited by",
+      value: badges.slice(0, 3).join(", "),
+    });
+  }
+  return facts;
 }
