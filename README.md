@@ -239,7 +239,7 @@ The project is configured for Vercel + Supabase:
 1. Push to GitHub
 2. Import to Vercel — Next.js is auto-detected
 3. Add environment variables in Vercel project settings
-4. Run SQL migrations in your Supabase SQL editor (or `supabase db push`)
+4. Connect Supabase to the repository so merges run the migrations (`docs/DATABASE_CHANGES.md`)
 5. Set `DEMO_MODE=false` (or leave unset) in production
 
 The `vercel.json` configures a cron job that runs hourly to escalate overdue review items. Add `CRON_SECRET` to your Vercel env vars to secure it.

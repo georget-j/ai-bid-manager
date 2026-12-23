@@ -92,7 +92,7 @@ Pushing to `main` deploys to production.
 | Look of every Word file, and branding      | `lib/docx-kit.ts`, `lib/brand.ts`                            |
 | Drafting answers from evidence             | `lib/retrieval.ts`, `lib/generation.ts`                      |
 | AI model names                             | `lib/openai.ts`                                              |
-| Database                                   | `supabase/migrations/`, numbered, applied by hand            |
+| Database                                   | `supabase/migrations/`, applied on merge                     |
 
 ### Rules that aren't obvious from the code
 
@@ -103,8 +103,8 @@ Pushing to `main` deploys to production.
   `/plans`, the older monthly prices.
 - API routes use the service role, which bypasses row-level security. Every query
   on business data must filter by `getRequestOrgId()`.
-- Migrations are additive and safe to run twice. Apply one before deploying code
-  that needs it.
+- Merging to `main` also runs new migrations on the live database. Read
+  `docs/DATABASE_CHANGES.md` before adding one.
 - The firm's profile is a source for every tender answer (`lib/profile-facts.ts`),
   unless the bid is for a client. The AI never states a price, makes a promise or
   signs anything: the firm does. It marks what it doesn't know as `[ADD: …]`, and

@@ -57,3 +57,31 @@ jobs:
           ADMIN_EMAILS: ci@example.com
           CRON_SECRET: ci-dummy
           NEXT_PUBLIC_APP_URL: http://localhost:3000
+
+  # Runs every migration on an empty Supabase database, the way a merge to main
+  # runs the new ones on the live database. See docs/DATABASE_CHANGES.md.
+  migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check names and order
+        if: github.event_name == 'pull_request'
+        run: scripts/check-migrations.sh "origin/${{ github.base_ref }}"
+
+      - name: Run them all from empty
+        run: npx --yes supabase@3.8.0 db start
+
+      # 20261222163440 is the newest one that had run when this check was added.
+      - name: Run the newer ones again
+        run: |
+          for file in supabase/migrations/2*.sql; do
+            name=$(basename "$file")
+            [[ ${name%%_*} > 20261222163440 ]] || continue
+            echo "$name"
+            psql postgresql://postgres:postgres@127.0.0.1:54322/postgres \
+              --quiet --single-transaction --set ON_ERROR_STOP=1 --file "$file"
+          done

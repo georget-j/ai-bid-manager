@@ -2,7 +2,7 @@
 --
 -- Vercel's free plan only allows daily timers, so the frequent one lives here. The
 -- daily one in vercel.json stays as a fallback. Run this once in the SQL editor
--- after migration 080, with your own values in the first two lines. Don't save the
+-- after the source_catalog migration, with your own values in the first two lines. Don't save the
 -- filled-in version anywhere.
 
 select vault.create_secret('https://YOUR-SITE.vercel.app', 'app_url');
