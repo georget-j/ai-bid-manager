@@ -452,7 +452,7 @@ export async function getOpportunityTenderTexts(
       .eq("org_id", orgId),
   ]);
 
-  // Uploads made before migration 074 sit among the published links.
+  // Uploads made before org_tender_documents existed sit among the published links.
   const rows: LinkRow[] = [
     ...(published.data ?? []).filter(
       (r) => !r.source_url?.startsWith("upload://"),
