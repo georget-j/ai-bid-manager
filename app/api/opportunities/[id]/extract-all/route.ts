@@ -178,8 +178,12 @@ export async function POST(_request: NextRequest, { params }: Params) {
     return NextResponse.json(
       {
         error: [
-          "No requirements or questions found in the tender.",
-          ...warnings,
+          "This notice doesn't ask any questions yet.",
+          ...(warnings.length > 0
+            ? warnings
+            : [
+                "The buyer may not have published the tender documents. If you have them, upload them here. Otherwise, check back later.",
+              ]),
         ].join(" "),
       },
       { status: 400 },

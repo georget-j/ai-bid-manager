@@ -145,6 +145,13 @@ export async function extractRFPQuestions(
     .map((q, i) => ({ ...q, id: i + 1 }));
 }
 
+/** On an early notice the model can report "No specific questions…" as an item. */
+function saysNothingFound(text: string): boolean {
+  return /^(?:there (?:are|is|were) )?no (?:[\w-]+ ){0,2}(?:questions?|requirements?|(?:[\w-]+ )?criteria)\b/i.test(
+    text.trim(),
+  );
+}
+
 async function extractPart(
   documentText: string,
   options: ExtractQuestionsOptions = {},
@@ -179,7 +186,7 @@ For each item provide:
 Smaller tenders often have no numbered questions. They list what to send instead, such as a company overview, references, a method statement, a programme, a priced schedule, insurance certificates or a specification for each part of the works. Make each of those its own item, and keep the detail the buyer asks for in "text". Use question_class "question" where the bidder has to write something, and "requirement" for forms, prices, certificates and confirmations.
 An item is something the bidder has to write, price, send or confirm. A description of the works, the site or how bids are scored is not an item. If it matters to an answer, put the detail in that item's text.
 Where a form only has boxes for prices, names, dates, signatures or a declaration, make one requirement for the whole form that says what it covers. Do not list its boxes.
-Only list what this text asks for, in its own terms. Many notices just describe the works and ask for nothing: return an empty list for those. Never add requirements that tenders usually have.
+Only list what this text asks for, in its own terms. Many notices just describe the works and ask for nothing: return an empty list for those, never an item saying that nothing was found. Never add requirements that tenders usually have.
 When one sentence or list asks for several things, make each its own item. List each thing once. Tenders often end with a list of what to submit that repeats earlier sections: if you already have an item for the methodology, timeline, prices or specifications, do not add the short version from that list.
 Put how, where and when to submit (portal or email address, passwords, file names, deadline) in guidance items, with the exact details.
 
@@ -201,25 +208,27 @@ Skip pure preamble, cover pages, and table-of-contents entries.`,
 
   // Enforce high risk for sensitive topics; guidance items are always low risk
   // and never mandatory.
-  return parsed.questions.map((q) => {
-    const mandatory = q.question_class === "guidance" ? false : q.mandatory;
-    // Keep priority coherent with the other signals: mandatory ⇒ high,
-    // guidance ⇒ low, otherwise trust the model.
-    const priority: "high" | "medium" | "low" = mandatory
-      ? "high"
-      : q.question_class === "guidance"
-        ? "low"
-        : q.priority;
-    return {
-      ...q,
-      risk_level:
-        q.question_class === "guidance"
+  return parsed.questions
+    .filter((q) => !saysNothingFound(q.text))
+    .map((q) => {
+      const mandatory = q.question_class === "guidance" ? false : q.mandatory;
+      // Keep priority coherent with the other signals: mandatory ⇒ high,
+      // guidance ⇒ low, otherwise trust the model.
+      const priority: "high" | "medium" | "low" = mandatory
+        ? "high"
+        : q.question_class === "guidance"
           ? "low"
-          : HIGH_RISK_TOPICS.has(q.topic)
-            ? "high"
-            : q.risk_level,
-      mandatory,
-      priority,
-    };
-  });
+          : q.priority;
+      return {
+        ...q,
+        risk_level:
+          q.question_class === "guidance"
+            ? "low"
+            : HIGH_RISK_TOPICS.has(q.topic)
+              ? "high"
+              : q.risk_level,
+        mandatory,
+        priority,
+      };
+    });
 }
