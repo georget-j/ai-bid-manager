@@ -10,7 +10,7 @@ import { getOrgProfile } from "@/lib/procurement/data";
 import { analyseGaps } from "@/lib/evidence-gap";
 import { coverFacts } from "@/lib/profile-facts";
 import { getDocTheme } from "@/lib/supplier-pack/data";
-import { isWinFeeEnabled } from "@/lib/win-fee";
+import { requirePlan } from "@/lib/billing";
 
 interface Params {
   params: Promise<{ id: string }>;
@@ -22,31 +22,13 @@ export async function GET(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const denied = await requirePlan(request, orgId);
+  if (denied) return denied;
+
   const { id: opportunityId } = await params;
   const approvedOnly =
     new URL(request.url).searchParams.get("mode") === "approved";
   const supabase = getServiceSupabase();
-
-  if (isWinFeeEnabled()) {
-    const { data: agreement, error } = await supabase
-      .from("win_fee_agreements")
-      .select("id")
-      .eq("org_id", orgId)
-      .eq("opportunity_id", opportunityId)
-      .maybeSingle();
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-    if (!agreement) {
-      return NextResponse.json(
-        {
-          error: "win-fee-agreement-required",
-          message: "Agree to the no win, no fee terms before exporting.",
-        },
-        { status: 403 },
-      );
-    }
-  }
 
   // Fetch opportunity + pipeline (for client_id) in parallel
   const [{ data: opp }, { data: pipelineRow }] = await Promise.all([

@@ -196,7 +196,7 @@ export default function ServicesPage() {
           <Link href="/platform" className="btn ghost">
             How it works
           </Link>
-          <Link href="/plans" className="btn ghost">
+          <Link href="/pricing" className="btn ghost">
             View pricing
           </Link>
         </div>

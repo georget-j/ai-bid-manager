@@ -14,7 +14,6 @@ const PUBLIC_PAGES = [
   "/auth",
   "/how-it-works",
   "/platform",
-  "/plans",
   "/industries",
   "/resources",
   "/pricing",

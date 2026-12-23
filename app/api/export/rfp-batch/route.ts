@@ -4,6 +4,8 @@ import { generateBatchDocx } from "@/lib/export-docx";
 import { RFPResponseSchema } from "@/lib/schema";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { requireAuth } from "@/lib/admin-auth";
+import { requirePlan } from "@/lib/billing";
+import { getRequestOrgId } from "@/lib/org";
 
 const BatchExportSchema = z.object({
   rfpTitle: z.string(),
@@ -22,6 +24,8 @@ const BatchExportSchema = z.object({
 export async function POST(request: NextRequest) {
   const denied = await requireAuth();
   if (denied) return denied;
+  const unpaid = await requirePlan(request, await getRequestOrgId());
+  if (unpaid) return unpaid;
   const limited = await checkRateLimit(request, "export");
   if (limited) return limited;
   try {

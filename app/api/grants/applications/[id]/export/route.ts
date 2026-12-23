@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePlan } from "@/lib/billing";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { getResponseDraft } from "@/lib/responses/drafts";
@@ -51,6 +52,9 @@ export async function GET(req: NextRequest, { params }: Params) {
   const orgId = await getRequestOrgId();
   if (!orgId)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const denied = await requirePlan(req, orgId);
+  if (denied) return denied;
 
   const { id } = await params;
   const mode: GrantExportMode =

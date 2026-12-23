@@ -572,7 +572,10 @@ export function RFPProcessor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rfpTitle, items }),
       });
-      if (!res.ok) throw new Error("Export failed");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error ?? "Export failed");
+      }
       const html = await res.text();
       const win = window.open("", "_blank");
       if (!win) return;

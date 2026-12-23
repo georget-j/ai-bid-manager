@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatRate, isWinFeeEnabled, WIN_FEE_RATE_BPS } from "@/lib/win-fee";
+import { PRICE } from "@/lib/price";
 
 export const metadata = {
   title: "How it works | AI Bid Manager",
@@ -22,20 +22,11 @@ const STEPS = [
   },
   {
     title: "Download it and send it to the buyer",
-    body: "You download the finished response and submit it through the buyer's own site, because buyers need it to come from your account. We keep your copy here.",
+    body: `Downloading takes a plan, at ${PRICE} a month for the whole company. You submit the response through the buyer's own site, because buyers need it to come from your account. We keep your copy here.`,
   },
 ];
 
 export default function HowItWorksPage() {
-  const steps = isWinFeeEnabled()
-    ? [
-        ...STEPS,
-        {
-          title: "Pay only if you win",
-          body: `If you win, you pay ${formatRate(WIN_FEE_RATE_BPS)} of each payment you receive for the job, as it arrives. If you don't win, you pay nothing.`,
-        },
-      ]
-    : STEPS;
   return (
     <>
       <h1
@@ -62,7 +53,7 @@ export default function HowItWorksPage() {
       </p>
 
       <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
-        {steps.map((step, i) => (
+        {STEPS.map((step, i) => (
           <li
             key={step.title}
             style={{

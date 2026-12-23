@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { PlanPrompt } from "@/components/PlanPrompt";
 import { draftAnswers } from "@/lib/draft-answers-client";
 import { AnswerText } from "@/components/AnswerText";
 import { countWords } from "@/lib/answer-format";
@@ -957,7 +958,7 @@ export function ExportSection({
   requirements: number;
   questions: number;
   approvalKey: number;
-  /** True until the no-win-no-fee terms are agreed. */
+  /** True until the company has a plan. */
   locked: boolean;
 }) {
   const [reqApproved, setReqApproved] = useState(0);
@@ -1123,12 +1124,10 @@ export function ExportSection({
       )}
 
       {locked ? (
-        <p style={{ fontSize: 13, color: "var(--ink-2)", margin: 0 }}>
-          <a href="#win-fee" style={{ color: "var(--accent)" }}>
-            Agree to the no win, no fee terms
-          </a>{" "}
-          to download your response as a Word document.
-        </p>
+        <PlanPrompt
+          what="download your response as a Word document"
+          returnTo={`/opportunities/${opportunityId}/rfp`}
+        />
       ) : (
         <>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>

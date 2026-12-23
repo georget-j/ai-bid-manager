@@ -8,8 +8,8 @@ request.
 
 Trades businesses such as scaffolders and builders miss council work because
 finding and answering tenders is slow and unfamiliar. The product finds the
-tenders that suit them, helps them write the response, keeps that response, and
-charges only if they win.
+tenders that suit them, helps them write the response and keeps that response. It
+costs £20 a month for each company.
 
 ## The flow
 
@@ -17,39 +17,33 @@ charges only if they win.
 2. It sees open tenders that match.
 3. It opens one. The app pulls out the buyer's questions and drafts answers from
    the business's own details and documents. The business edits and approves them.
-4. It agrees to the no-win-no-fee terms and downloads the response.
+4. It starts the £20 a month plan, if it hasn't already, and downloads the response.
 5. It submits on the buyer's portal. The app can't do this step: buyers require
    the supplier to submit through their own account.
-6. It records the result. After a win it records each payment it receives, and
-   each payment creates a fee.
+6. It records the result on its bids board.
 
 ## Decided
 
-| Decision                                                               | Date       |
-| ---------------------------------------------------------------------- | ---------- |
-| Focus on trades businesses bidding for council work                    | 2026-12-22 |
-| No win, no fee: 3% on a win, whatever the value                        | 2026-12-22 |
-| The 3% is charged on each payment the business receives, as it arrives | 2026-12-22 |
-| Search more portals than the original four tender feeds                | 2026-12-22 |
-| The site is for roofers. Everything else has its own section           | 2026-12-22 |
+| Decision                                                       | Date       |
+| -------------------------------------------------------------- | ---------- |
+| Focus on trades businesses bidding for council work            | 2026-12-22 |
+| £20 a month for each company, one fee. Replaces the 3% win fee | 2026-12-23 |
+| Search more portals than the original four tender feeds        | 2026-12-22 |
+| The site is for roofers. Everything else has its own section   | 2026-12-22 |
 
 ## Built on an assumption, easy to change
 
-- The fee is on payments excluding VAT, and includes contract extensions and
-  framework orders.
-- The terms are agreed for each tender, before the Word export. Drafts stay
-  visible without agreeing.
-- The business reports its own result and payments. Nothing checks either yet.
+- Finding tenders and drafting answers is free, even for guests. The plan is needed
+  to download: tender responses, supplier packs and every other export.
+- One fee covers everyone in a firm's account and every tender. A second account
+  with the same company number can't start its own plan.
+- A firm whose card fails keeps its downloads while Stripe retries the payment.
 
 ## Open
 
 - Which portals to connect next. eTendersNI uses a CAPTCHA and Delta needs a
   login, so the `manual_sources` table links to them instead.
-- Whether a percentage fee is allowed on grants. The fee applies to tenders only.
-- The wording in `lib/win-fee.ts` is a draft. It needs a solicitor before
-  `WIN_FEE_ENABLED` is turned on.
-- How fees are collected. Today an operator marks the fee on each payment
-  invoiced or paid on `/admin`; no payment is taken.
+- Charging is off until `STRIPE_SECRET_KEY` is set in Vercel.
 
 ## Ideas worth doing next
 
@@ -84,7 +78,7 @@ Pushing to `main` deploys to production.
 | Trades: codes, services, keywords          | `lib/trades.ts`                                              |
 | The roofing focus                          | `lib/focus.ts`                                               |
 | Menu, and what is under "Everything else"  | `components/nav-items.tsx`                                   |
-| Win fee: rate, terms, rules                | `lib/win-fee.ts`, `app/api/opportunities/[id]/win-fee/`      |
+| The £20 plan: price, who has paid, Stripe  | `lib/price.ts`, `lib/billing.ts`, `app/billing/`             |
 | Grant sources and applications             | `lib/grants/`                                                |
 | Business profile                           | `app/profile/`, scored by `lib/setup-flow.ts`                |
 | Tender response (questions, answers, DOCX) | `app/opportunities/[id]/rfp/`, `lib/export-response-docx.ts` |
@@ -99,8 +93,10 @@ Pushing to `main` deploys to production.
 - The main menu is only the roofing journey. A page for anything else goes in
   `NAV_EXTRA_GROUPS`. `/opportunities` lists roofing tenders and `/all-tenders`
   lists every trade; both use `components/TenderBrowser.tsx`.
-- `/pricing` shows the win fee when it is on, and otherwise sends people to
-  `/plans`, the older monthly prices.
+- Stripe is the record of who has paid. We store only the customer id and ask
+  Stripe each time, so there is no webhook. A new download route must call
+  `requirePlan`.
+- Signing up turns a guest's account into the new one, so their work comes along.
 - API routes use the service role, which bypasses row-level security. Every query
   on business data must filter by `getRequestOrgId()`.
 - Merging to `main` also runs new migrations on the live database. Read
@@ -139,8 +135,8 @@ Pushing to `main` deploys to production.
   copies of a tender stay in the table because saved bids point at them.
 - A source's `last_successful_sync_at` means "everything up to here is stored".
   Only move it when a whole window has been read.
-- `win_fee_agreements` and `win_fee_payments` are financial records. Never
-  recalculate or delete a signed agreement or an invoiced payment, and bump `WIN_FEE_TERMS_VERSION` when the wording changes.
+- `win_fee_agreements` and `win_fee_payments` are left over from the 3% fee, which was
+  never switched on. Nothing uses them.
 - Text users see is plain English for people who don't write bids for a living.
 
 ### Older documents

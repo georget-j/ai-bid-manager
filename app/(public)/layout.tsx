@@ -1,11 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { isWinFeeEnabled } from "@/lib/win-fee";
 
 export default function PublicLayout({ children }: { children: ReactNode }) {
   const links = [
     { href: "/how-it-works", label: "How it works" },
-    ...(isWinFeeEnabled() ? [{ href: "/pricing", label: "Pricing" }] : []),
+    { href: "/pricing", label: "Pricing" },
     { href: "/contact", label: "Contact" },
   ];
   return (
