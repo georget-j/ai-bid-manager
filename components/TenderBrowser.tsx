@@ -112,12 +112,11 @@ export async function TenderBrowser({
   const valueMax = params.valueMax ?? "";
   // Default to open tenders so the browse view is relevant out of the box.
   const deadline = params.deadline ?? "open";
-  // Roofers see only tenders they can still bid for, not awards with no deadline.
+  // "Open" means you can still bid. Without this, every closed notice that has no
+  // deadline counts as open, and counting them all is too slow for the database.
   const status =
-    params.status ??
-    (roofingOnly && (deadline === "open" || deadline === "soon")
-      ? "active"
-      : "");
+    params.status ||
+    (deadline === "open" || deadline === "soon" ? "active" : "");
   const PAGE_SIZE = 50;
   const page = Math.max(1, Number(params.page) || 1);
 
@@ -298,7 +297,7 @@ export async function TenderBrowser({
                 className="input"
                 style={{ flex: "0 0 130px" }}
               >
-                <option value="">All statuses</option>
+                <option value="">Any status</option>
                 <option value="active">Active</option>
                 <option value="planned">Planned</option>
                 <option value="closed">Closed</option>
@@ -361,7 +360,7 @@ export async function TenderBrowser({
         <span style={{ fontSize: 13, color: "var(--muted)" }}>
           {total === 0
             ? "No tenders found"
-            : `${total.toLocaleString()} tender${total === 1 ? "" : "s"} · showing ${rangeStart.toLocaleString()}–${rangeEnd.toLocaleString()}`}
+            : `${status ? "" : "About "}${total.toLocaleString()} tender${total === 1 ? "" : "s"} · showing ${rangeStart.toLocaleString()}–${rangeEnd.toLocaleString()}`}
         </span>
         {isOperator && (
           <Link
