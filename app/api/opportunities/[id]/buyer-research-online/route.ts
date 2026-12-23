@@ -1,5 +1,6 @@
 export const maxDuration = 300;
 
+import { placeLabel } from "@/lib/procurement/places";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -105,11 +106,13 @@ export async function POST(req: NextRequest, { params }: Params) {
     .slice(0, 12000);
   const namedPeople = await extractNamedPeople(peopleSource);
 
+  const buyerPlace = placeLabel({ region: opp.buyer_region });
+
   // Run the buyer search and each person search in parallel.
   const buyerPromise = webSearchSummary({
     instructions: GROUNDING_RULES,
     query: `Research the UK public-sector buyer "${opp.buyer_name}"${
-      opp.buyer_region ? ` (${opp.buyer_region})` : ""
+      buyerPlace ? ` (${buyerPlace})` : ""
     }. Summarise who they are, what they do, how they are structured, and any recent strategic or procurement priorities a supplier bidding for "${opp.title}" should know.`,
     maxWords: 350,
   });

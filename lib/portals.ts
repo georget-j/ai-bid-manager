@@ -13,6 +13,9 @@ export interface Portal {
   area: string;
   what: string;
   how: string;
+  /** Entry rules a firm must meet. Null until someone has read them. */
+  needs: string | null;
+  fee: string | null;
 }
 
 export async function listPortals(): Promise<{
@@ -23,7 +26,7 @@ export async function listPortals(): Promise<{
 }> {
   const { data, error } = await getServiceSupabase()
     .from("manual_sources")
-    .select("kind, name, url, area, what, how, checked_on")
+    .select("kind, name, url, area, what, how, needs, fee, checked_on")
     .order("position");
   if (error) throw new Error(`Failed to list portals: ${error.message}`);
   const rows = (data ?? []) as Array<

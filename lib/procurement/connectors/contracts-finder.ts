@@ -18,6 +18,7 @@ export const contractsFinderConnector: ProcurementSourceConnector = {
   sourceName: "contracts-finder",
   displayName: "Contracts Finder",
   baseUrl: BASE_URL,
+  parserVersion: "2", // CPV codes on items, and where the work is
 
   async fetchSince({
     from,

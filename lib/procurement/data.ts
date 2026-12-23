@@ -6,6 +6,7 @@ import type {
   OrganisationProfileRow,
 } from "./types";
 import { cpvSearchPrefixes } from "./cpv";
+import { placeSearch } from "./places";
 import { titleSearchTerms, titleTermFilter } from "./terms";
 
 // ── Opportunities ─────────────────────────────────────────────────────────────
@@ -17,7 +18,7 @@ const LIST_COLUMNS =
   "id, canonical_ocid, source_name, source_notice_id, source_url, submission_url, " +
   "title, description, buyer_name, buyer_identifier, buyer_region, notice_type, " +
   "procurement_stage, status, cpv_codes, region, value_amount, value_currency, " +
-  "published_at, deadline_at, contract_start_at, contract_end_at, framework_flag, " +
+  "published_at, deadline_at, lot_titles, contract_start_at, contract_end_at, framework_flag, " +
   "created_at, updated_at";
 
 export interface ListOpportunitiesOptions {
@@ -33,7 +34,7 @@ export interface ListOpportunitiesOptions {
   source?: string;
   /** CPV division prefix, e.g. "72" for IT services. */
   sector?: string;
-  /** Match any of these CPV prefixes (digits only) or title terms. */
+  /** Match any of these CPV prefixes (digits only), or terms in the title or a lot's name. */
   anyOf?: { cpvPrefixes: string[]; titleTerms: string[] };
   valueMin?: number;
   valueMax?: number;
@@ -77,7 +78,7 @@ export async function listOpportunities(
     }
     if (status) query = query.eq("status", status);
     if (stage) query = query.eq("procurement_stage", stage);
-    if (region) query = query.ilike("region", `%${region}%`);
+    if (region) query = query.or(placeFilter(region));
     if (buyer) query = query.ilike("buyer_name", `%${buyer}%`);
     if (search) query = query.ilike("title", `%${search}%`);
     if (source) query = query.eq("source_name", source);
@@ -86,7 +87,10 @@ export async function listOpportunities(
     if (opts.anyOf) {
       const filters = [
         ...opts.anyOf.cpvPrefixes.map((p) => `cpv_search.ilike."% ${p}%"`),
-        ...opts.anyOf.titleTerms.map(titleTermFilter),
+        ...opts.anyOf.titleTerms.flatMap((t) => [
+          titleTermFilter(t),
+          titleTermFilter(t, "lot_titles"),
+        ]),
       ];
       if (filters.length > 0) query = query.or(filters.join(","));
     }
@@ -147,6 +151,16 @@ export async function listOpportunities(
     .range(offset, offset + limit - 1);
 
   return { opportunities: rowsOrThrow(result), total: result.count ?? 0 };
+}
+
+/** A typed place as a PostgREST filter. Quotes and backslashes are escaped. */
+function placeFilter(typed: string): string {
+  const { terms, sourceName } = placeSearch(typed);
+  const filters = terms.map(
+    (t) => `region.ilike."%${t.replace(/[\\"]/g, "\\$&")}%"`,
+  );
+  if (sourceName) filters.push(`source_name.eq.${sourceName}`);
+  return filters.join(",");
 }
 
 type ListError = { message: string } | null;

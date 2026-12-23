@@ -11,6 +11,13 @@ supplier list. Researched on 2026-12-23.
 | Two years of accounts, policies, safety scheme, waste carrier licence     | [Common Assessment Standard, version 4.0](https://www.designingbuildings.co.uk/w/images/c/c4/Common-Assessment-Standard-Question-Set-Version-4.0.pdf), the standard assessment for building firms |
 | Accident and enforcement history                                          | [Constructionline's supplier checklist](https://www.constructionline.co.uk/wp-content/uploads/2025/06/CL-Gold-Platinum-Supplier-Checklist-Guide-July-2025.pdf)                                    |
 
+## Entry rules and fees
+
+`manual_sources.needs` and `.fee` hold what we have read for each list. Only
+Procurement for Housing's roofing market is filled in: the entry rules come from
+Find a Tender notice 014567-2026, and the 2.5% fee from its earlier notice,
+073331-2025. The page says so where a list hasn't been read.
+
 ## The answers to roofers' worries
 
 - Joining fees, audited accounts and insurance before award: paragraphs 17 and 29

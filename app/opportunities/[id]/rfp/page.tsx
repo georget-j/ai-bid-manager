@@ -1,3 +1,4 @@
+import { placeLabel } from "@/lib/procurement/places";
 import { notFound } from "next/navigation";
 import { getOpportunity } from "@/lib/procurement/data";
 import { getRequestOrgId } from "@/lib/org";
@@ -71,7 +72,7 @@ export default async function RFPResponsePage({ params }: PageProps) {
           id: opp.id,
           title: opp.title,
           buyer_name: opp.buyer_name ?? null,
-          buyer_region: opp.buyer_region ?? null,
+          buyer_region: placeLabel({ region: opp.buyer_region }),
           description: opp.description ?? null,
           source_url: opp.source_url ?? null,
           submission_url: opp.submission_url ?? null,

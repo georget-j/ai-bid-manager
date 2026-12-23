@@ -28,6 +28,7 @@ export const findTenderConnector: ProcurementSourceConnector = {
   sourceName: "find-tender",
   displayName: "Find a Tender",
   baseUrl: BASE_URL,
+  parserVersion: "2", // CPV codes on items, and where the work is
 
   async fetchSince({
     from,

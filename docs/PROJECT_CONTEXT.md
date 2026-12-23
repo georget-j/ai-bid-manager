@@ -75,6 +75,7 @@ Pushing to `main` deploys to production.
 | Tender sources, sync, matching             | `lib/procurement/` (`connectors/` has one per portal)        |
 | Source schedule, archive, health           | `lib/catalog/`, see `docs/SOURCE_CATALOG.md`                 |
 | CPV code comparison                        | `lib/procurement/cpv.ts`                                     |
+| Places: codes, regions, counties          | `lib/procurement/places.ts`                                  |
 | Trades: codes, services, keywords          | `lib/trades.ts`                                              |
 | The roofing focus                          | `lib/focus.ts`                                               |
 | Menu, and what is under "Everything else"  | `components/nav-items.tsx`                                   |
@@ -123,6 +124,8 @@ Pushing to `main` deploys to production.
   bid it writes for a client.
 - "Approved only" is the Word file for the buyer. Notes, counts and labels go in
   the working copy only.
+- `region` and `buyer_region` hold what the source gave, often a code such as
+  `UKG13`. Compare and show them with `lib/procurement/places.ts`.
 - Compare CPV codes with `matchCpvCodes`, never `===`. They are a hierarchy.
 - A new tender portal is a `ProcurementSourceConnector` that normalises to
   `NormalizedOpportunity`, plus a row in `sources`. Check the portal's terms allow

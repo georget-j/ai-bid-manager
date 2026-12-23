@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   sourceRow: null as any, // .single() row for sources / grant_sources
   existingNames: [] as string[], // grant_sources select("name") rows (seed)
+  receipts: [] as Array<{ content_hash: string; parser_version: string }>,
   rawHashes: [] as string[], // raw_grant_notices content_hash dedup hits
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   openGrants: [] as any[], // grants select("id, source_notice_id") rows (prune)
@@ -96,6 +97,8 @@ vi.mock("@/lib/supabase-service", () => ({
             b._cols === "content_hash"
           ) {
             data = state.rawHashes.map((content_hash) => ({ content_hash }));
+          } else if (table === "raw_notices") {
+            data = state.receipts;
           } else if (table === "grants") {
             data = state.openGrants;
           }
@@ -171,6 +174,7 @@ beforeEach(() => {
   state.updateCalls.length = 0;
   state.upsertCalls.length = 0;
   state.insertCalls.length = 0;
+  state.receipts = [];
 });
 
 describe("syncSource page-0 error handling", () => {
@@ -206,6 +210,71 @@ describe("syncSource page-0 error handling", () => {
     // No write to the sources row — the historical sweep must not overwrite
     // last_error / last_cursor for the forward sync.
     expect(state.updateCalls).toHaveLength(0);
+  });
+});
+
+describe("reading again after a parser change", () => {
+  const raw = { id: "notice-1", title: "Tender" };
+  function connector(hasMore: boolean) {
+    return {
+      sourceName: "find-tender",
+      displayName: "Find a Tender",
+      baseUrl: "https://example.com",
+      parserVersion: "2",
+      fetchSince: vi.fn().mockResolvedValue({
+        rawItems: [raw],
+        fetchedAt: new Date().toISOString(),
+        hasMore,
+        nextCursor: hasMore ? "next" : null,
+      }),
+      normalize: vi.fn().mockResolvedValue([
+        { sourceName: "find-tender", sourceNoticeId: "notice-1", title: "Tender" },
+      ]),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any;
+  }
+  const daysAgo = (d: Date | string) =>
+    Math.round((Date.now() - new Date(d).getTime()) / 86_400_000);
+
+  it("starts 90 days back and stores notices the old parser read", async () => {
+    state.sourceRow = {
+      parser_version: "1",
+      last_cursor: "old-place",
+      last_successful_sync_at: new Date().toISOString(),
+    };
+    state.receipts = [{ content_hash: hashPayload(raw), parser_version: "1" }];
+    const c = connector(true);
+    const res = await syncSource(c, { maxPages: 1 });
+
+    const [window] = c.fetchSince.mock.calls[0];
+    expect(window.cursor).toBeNull();
+    expect(daysAgo(window.from)).toBe(90);
+    expect(res.opportunitiesUpserted).toBe(1);
+    expect(state.upsertCalls.find((u) => u.table === "raw_notices")).toMatchObject({
+      rows: [{ parser_version: "2" }],
+      opts: { ignoreDuplicates: false },
+    });
+    const update = state.updateCalls[0].payload;
+    expect(update).toMatchObject({ parser_version: "2", last_cursor: "next" });
+    // Not finished, so a broken walk starts again from the same day.
+    expect(daysAgo(update.last_successful_sync_at)).toBe(90);
+  });
+
+  it("carries on from its place once started, skipping what it has read", async () => {
+    state.sourceRow = {
+      parser_version: "2",
+      last_cursor: "next",
+      window_to: new Date().toISOString(),
+      last_successful_sync_at: new Date(Date.now() - 90 * 86_400_000).toISOString(),
+    };
+    state.receipts = [{ content_hash: hashPayload(raw), parser_version: "2" }];
+    const c = connector(false);
+    const res = await syncSource(c);
+
+    expect(c.fetchSince.mock.calls[0][0].cursor).toBe("next");
+    expect(res.duplicatesSkipped).toBe(1);
+    expect(res.opportunitiesUpserted).toBe(0);
+    expect(daysAgo(state.updateCalls[0].payload.last_successful_sync_at)).toBe(0);
   });
 });
 

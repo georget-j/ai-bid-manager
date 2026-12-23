@@ -1,3 +1,4 @@
+import { placeLabel } from "@/lib/procurement/places";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -98,7 +99,9 @@ export default async function BuyerDetailPage({
     .filter((v) => v > 0);
   const totalValue = valued.reduce((a, b) => a + b, 0);
   const avgValue = valued.length ? totalValue / valued.length : 0;
-  const region = opps.find((o) => o.region)?.region ?? null;
+  const region = placeLabel({
+    region: opps.find((o) => o.region)?.region ?? null,
+  });
   const seen = opps
     .map((o) => o.published_at ?? o.created_at)
     .filter(Boolean) as string[];

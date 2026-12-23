@@ -25,6 +25,9 @@ export interface SyncResult {
   nextCursor: string | null;
 }
 
+// How far back to read again after a parser change. Covers nearly every tender
+// that is still open.
+const REREAD_DAYS = 90;
 const DEFAULT_CADENCE_MINUTES = 20 * 60;
 const LOOKBACK_HOURS = Number(
   process.env.PROCUREMENT_SYNC_LOOKBACK_HOURS ?? "24",
@@ -82,18 +85,31 @@ export async function syncSource(
     .single();
 
   const now = new Date();
+  const parserVersion = connector.parserVersion ?? "1";
+  // The stored notices were read by an older parser, so read them again.
+  const rereading =
+    !options.fromDate &&
+    options.cursor === undefined &&
+    Boolean(sourceRow) &&
+    (sourceRow.parser_version ?? "1") !== parserVersion;
+  const rereadFrom = new Date(
+    now.getTime() - REREAD_DAYS * 24 * 60 * 60 * 1000,
+  );
   const from =
     options.fromDate ??
-    (sourceRow?.last_successful_sync_at
-      ? new Date(
-          new Date(sourceRow.last_successful_sync_at).getTime() -
-            OVERLAP_MINUTES * 60 * 1000,
-        )
-      : new Date(now.getTime() - LOOKBACK_HOURS * 60 * 60 * 1000));
+    (rereading
+      ? rereadFrom
+      : sourceRow?.last_successful_sync_at
+        ? new Date(
+            new Date(sourceRow.last_successful_sync_at).getTime() -
+              OVERLAP_MINUTES * 60 * 1000,
+          )
+        : new Date(now.getTime() - LOOKBACK_HOURS * 60 * 60 * 1000));
   // An unfinished walk keeps the end date it started with.
   const resuming =
     options.cursor === undefined &&
     !options.fromDate &&
+    !rereading &&
     Boolean(sourceRow?.last_cursor);
   const to =
     options.toDate ??
@@ -104,7 +120,7 @@ export async function syncSource(
   const startCursor: string | null =
     options.cursor !== undefined
       ? (options.cursor ?? null)
-      : options.fromDate
+      : options.fromDate || rereading
         ? null
         : (sourceRow?.last_cursor ?? null);
 
@@ -138,7 +154,12 @@ export async function syncSource(
         // cursor can't wedge the source — the next run restarts from the date
         // window, which dedup makes idempotent.
         if (!options.backfill) {
-          await updateSourceError(supabase, sourceRow, connector.sourceName, msg);
+          await updateSourceError(
+            supabase,
+            sourceRow,
+            connector.sourceName,
+            msg,
+          );
           await recordRun(supabase, {
             source_name: connector.sourceName,
             started_at: now.toISOString(),
@@ -194,6 +215,8 @@ export async function syncSource(
       pageItems.push({ raw, hash, noticeId: extractSourceId(raw) ?? hash });
     }
 
+    // Seen before, but by an older parser: store it again, archive it only once.
+    const outdatedHashes = new Set<string>();
     const existingHashes = new Set<string>();
     for (const group of chunk(
       pageItems.map((i) => i.hash),
@@ -201,10 +224,13 @@ export async function syncSource(
     )) {
       const { data: rows } = await supabase
         .from("raw_notices")
-        .select("content_hash")
+        .select("content_hash, parser_version")
         .eq("source_name", connector.sourceName)
         .in("content_hash", group);
-      for (const row of rows ?? []) existingHashes.add(row.content_hash);
+      for (const row of rows ?? []) {
+        const current = (row.parser_version ?? "1") === parserVersion;
+        (current ? existingHashes : outdatedHashes).add(row.content_hash);
+      }
     }
 
     const freshItems = pageItems.filter((i) => !existingHashes.has(i.hash));
@@ -220,13 +246,13 @@ export async function syncSource(
         raw_payload: {},
         content_hash: i.hash,
         fetched_at: fetchResult.fetchedAt,
-        parser_version: "1",
+        parser_version: parserVersion,
       }));
       const archiveError = await archiveNotices(
         supabase,
         connector.sourceName,
         fetchResult.fetchedAt,
-        freshItems.map((i) => i.raw),
+        freshItems.filter((i) => !outdatedHashes.has(i.hash)).map((i) => i.raw),
       );
       // The archive is a backup. Losing a page of it mustn't hold up tenders.
       if (archiveError) errors.push(`archive: ${archiveError}`);
@@ -270,7 +296,7 @@ export async function syncSource(
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           .upsert(rawRows as any, {
             onConflict: "source_name,source_notice_id,content_hash",
-            ignoreDuplicates: true,
+            ignoreDuplicates: false,
           });
         if (rawErr) errors.push(`raw_notices: ${rawErr.message}`);
         else rawStored += freshItems.length;
@@ -312,8 +338,7 @@ export async function syncSource(
   const place = sourceRow?.last_successful_sync_at
     ? new Date(sourceRow.last_successful_sync_at)
     : null;
-  const routine =
-    !options.fromDate || !place || (from <= place && to >= place);
+  const routine = !options.fromDate || !place || (from <= place && to >= place);
 
   if (!options.backfill) {
     await recordRun(supabase, {
@@ -338,7 +363,10 @@ export async function syncSource(
         // Everything up to `to` is stored only once the walk is finished.
         last_successful_sync_at: complete
           ? to.toISOString()
-          : sourceRow?.last_successful_sync_at,
+          : rereading
+            ? from.toISOString() // if the walk breaks off, start it over
+            : sourceRow?.last_successful_sync_at,
+        ...(rereading && { parser_version: parserVersion }),
         last_cursor: hasMoreAfterCap ? currentCursor : null,
         window_to: hasMoreAfterCap ? to.toISOString() : null,
         next_due_at: nextDueAt(
@@ -471,9 +499,7 @@ async function linkVersions(
   rows: Array<Record<string, unknown>>,
   errors: string[],
 ) {
-  const ocids = [
-    ...new Set(rows.map((r) => r.canonical_ocid).filter(Boolean)),
-  ];
+  const ocids = [...new Set(rows.map((r) => r.canonical_ocid).filter(Boolean))];
   if (ocids.length === 0) return;
   const { error } = await supabase.rpc("link_notice_versions", {
     p_ocids: ocids,
@@ -599,7 +625,7 @@ export async function syncPage(
     raw_payload: {},
     content_hash: hashPayload(raw),
     fetched_at: fetchResult.fetchedAt,
-    parser_version: "1",
+    parser_version: connector.parserVersion ?? "1",
   }));
 
   // Unique constraint is (source_name, source_notice_id, content_hash) — all 3 needed
