@@ -1,12 +1,8 @@
 // The Word file of a tender response. The look comes from lib/docx-kit.ts.
 
 import { HeadingLevel, Paragraph } from "docx";
-import {
-  countWords,
-  parseAnswer,
-  parseInline,
-  type Inline,
-} from "@/lib/answer-format";
+import { lengthNote, limitText } from "@/lib/answer-limits";
+import { parseAnswer, parseInline, type Inline } from "@/lib/answer-format";
 import { brandTheme, type DocTheme } from "@/lib/brand";
 import {
   answerBlocks,
@@ -36,6 +32,11 @@ export interface ResponseQuestion {
   question_class: "question" | "requirement" | "guidance";
   sort_order: number | null;
   word_limit: number | null;
+  page_limit?: number | null;
+  char_limit?: number | null;
+  weighting?: string | null;
+  /** What the firm still has to add. Working copy only. */
+  to_add?: string[];
   ai_draft: string | null;
   answer_status: string;
 }
@@ -44,6 +45,8 @@ export interface ResponseOpportunity {
   title: string;
   buyer_name: string | null;
   source_id?: string | null;
+  /** A form the firm uploaded. Its answers have no "approved" step to count. */
+  is_form?: boolean;
 }
 
 export interface ExportGapResult {
@@ -73,20 +76,28 @@ const STATUS_NOTE: Record<string, string> = {
 };
 
 function workingNote(item: ResponseQuestion): Paragraph[] {
+  const length = limitText(item) ? lengthNote(item.ai_draft ?? "", item) : null;
   const notes = [
     STATUS_NOTE[item.answer_status],
-    item.word_limit
-      ? `${countWords(item.ai_draft ?? "")} of ${item.word_limit} words`
-      : null,
+    item.weighting ? `Worth ${item.weighting}` : null,
+    length?.text,
   ].filter(Boolean);
-  if (notes.length === 0) return [];
-  const over =
-    item.word_limit && countWords(item.ai_draft ?? "") > item.word_limit;
   return [
-    para(
-      notes.join("  |  "),
-      { bold: true, size: 17, color: over ? "B42318" : "9A6200" },
-      { spacing: { after: 100 }, keepNext: true },
+    ...(notes.length > 0
+      ? [
+          para(
+            notes.join("  |  "),
+            {
+              bold: true,
+              size: 17,
+              color: length?.over ? "B42318" : "9A6200",
+            },
+            { spacing: { after: 100 }, keepNext: true },
+          ),
+        ]
+      : []),
+    ...(item.to_add ?? []).map((text) =>
+      para(`You need to add: ${text}`, { size: 17, color: "9A6200" }),
     ),
   ];
 }
@@ -308,7 +319,11 @@ export async function generateResponseDocx(
   const body: Child[] = [
     ...cover(theme, {
       firm: orgName,
-      kicker: forBuyer ? "Our proposal" : "Working copy, not for the buyer",
+      kicker: forBuyer
+        ? opportunity.is_form
+          ? "Our answers"
+          : "Our proposal"
+        : "Working copy, not for the buyer",
       title: opportunity.title,
       subtitle: opportunity.buyer_name ? `For ${opportunity.buyer_name}` : null,
       facts: coverFacts,
@@ -332,7 +347,9 @@ export async function generateResponseDocx(
         forBuyer,
       }),
     ),
-    ...(forBuyer ? [] : summaryAppendix(theme, sections)),
+    ...(forBuyer || opportunity.is_form
+      ? []
+      : summaryAppendix(theme, sections)),
     ...(!forBuyer && gapReport && gapReport.results.length > 0
       ? gapReportSection(theme, gapReport)
       : []),

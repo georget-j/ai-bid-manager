@@ -145,7 +145,6 @@ describe("buildSetupFlow", () => {
 describe("missingBasics", () => {
   it("asks only for the top half of My business", () => {
     expect(missingBasics(null)).toEqual([
-      "Company number",
       "Areas you work in",
       "Size of job",
       "Public liability cover",

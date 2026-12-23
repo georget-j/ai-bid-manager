@@ -81,7 +81,10 @@ export const AnswerBatchQuestionSchema = z.object({
   text: z.string(),
   topic: z.string().optional(),
   risk_level: z.string().optional(),
+  question_class: z.string().optional(),
   word_limit: z.number().nullable().optional(),
+  page_limit: z.number().nullable().optional(),
+  char_limit: z.number().nullable().optional(),
   mandatory: z.boolean().optional(),
   priority: z.string().optional(),
 });

@@ -12,7 +12,15 @@ import { getSupplierPack } from "@/lib/supplier-pack/data";
 import { firmChunk } from "@/lib/supplier-pack/facts";
 import { computeRoutingCandidates } from "@/lib/review-routing";
 import { getRequestOrgId } from "@/lib/org";
-import { withWordLimit } from "@/lib/prompts";
+import { limitText, withLimits } from "@/lib/answer-limits";
+import { answerFields } from "@/lib/opportunity-answers";
+import {
+  answerGuide,
+  isRoofingTender,
+  presetSectionFor,
+} from "@/lib/response-preset";
+import { MAX_DOCUMENT_CHARS } from "@/lib/rfp-extract";
+import { tenderContextFor } from "@/lib/tender-context";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AnswerBatchQuestionSchema } from "@/lib/schema";
 import type { RetrievedChunk, RFPContext, RFPResponse } from "@/lib/schema";
@@ -22,6 +30,9 @@ const BatchRequestSchema = z.object({
   rfp_run_id: z.string().uuid().optional(), // supply to resume an interrupted batch
   opportunity_id: z.string().uuid().optional(), // link run to a procurement opportunity
   grant_id: z.string().uuid().optional(), // grant draft -> include the grant's scoped KB collection
+
+  // Text of the form the questions came from, for facts about the job.
+  form_text: z.string().max(MAX_DOCUMENT_CHARS).optional(),
 
   // Per-question word_limit / mandatory / priority are optional extras
   // (see AnswerBatchQuestionSchema) — existing clients are unaffected.
@@ -56,6 +67,32 @@ type CompletedAnswer = {
   response: RFPResponse;
 };
 
+/** What a buyer's own form adds to the draft. Null for grant applications. */
+interface FormHelp {
+  title: string;
+  roofing: boolean;
+  aboutTheJob: (question: string) => string;
+}
+
+/** The same writing help that answers to a tender on the site get. */
+function formOptions(question: Question, form: FormHelp | null) {
+  if (!form) return {};
+  const section =
+    form.roofing && question.question_class !== "requirement"
+      ? presetSectionFor(question.text)
+      : null;
+  return {
+    aboutTheJob: form.aboutTheJob(question.text),
+    answerGuide: section
+      ? answerGuide(
+          section,
+          { title: form.title },
+          limitText(question) !== null,
+        )
+      : undefined,
+  };
+}
+
 type Emit = (type: string, payload: unknown) => void;
 
 function sseEvent(type: string, payload: unknown): Uint8Array {
@@ -76,6 +113,7 @@ async function processQuestion(
   collection: string | null,
   firm: RetrievedChunk | null,
   rfpContext: RFPContext | undefined,
+  form: FormHelp | null,
   signal: AbortSignal,
 ): Promise<"ok" | "failed" | "aborted"> {
   emit("start", { question_id: question.id });
@@ -120,10 +158,11 @@ async function processQuestion(
     // Mirror reevaluate: surface any stated word limit to the model so the
     // draft stays within the funder's/buyer's limit.
     const rawResponse = await streamRFPResponse(
-      withWordLimit(question.text, question.word_limit),
+      withLimits(question.text, question),
       retrievedChunks,
       rfpContext,
       {
+        ...formOptions(question, form),
         signal,
         onDraftAnswer: (text) => {
           if (throttle.shouldEmit()) {
@@ -134,6 +173,11 @@ async function processQuestion(
     );
     const retrievedIds = new Set(retrievedChunks.map((c) => c.id));
     const { response } = verifyCitations(rawResponse, retrievedIds);
+    // As on a tender, text with nothing behind it isn't kept as an answer.
+    if (form) {
+      response.draft_answer =
+        answerFields(response, retrievedChunks).ai_draft ?? "";
+    }
 
     if (queryRecord) {
       await supabase.from("query_results").insert({
@@ -201,6 +245,7 @@ export async function POST(request: NextRequest) {
   let opportunityId: string | null = null;
   let collection: string | null = null;
   let rfpContext: RFPContext | undefined;
+  let formText = "";
   try {
     const body = await request.json();
     const parsed = BatchRequestSchema.safeParse(body);
@@ -212,6 +257,7 @@ export async function POST(request: NextRequest) {
     rfpTitle = parsed.data.rfp_title;
     clientRunId = parsed.data.rfp_run_id;
     opportunityId = parsed.data.opportunity_id ?? null;
+    formText = parsed.data.form_text ?? "";
     collection = parsed.data.grant_id ? `grant:${parsed.data.grant_id}` : null;
     // Grant drafts are written in the applicant's voice for the funder —
     // grant_id is the switch that selects the grant-application prompt.
@@ -339,6 +385,19 @@ export async function POST(request: NextRequest) {
               )
             : null;
 
+        const form: FormHelp | null = collection
+          ? null
+          : {
+              title: rfpTitle ?? "",
+              roofing:
+                isRoofingTender({ title: rfpTitle ?? "" }) ||
+                isRoofingTender({ title: formText }),
+              aboutTheJob: await tenderContextFor(
+                [{ title: rfpTitle ?? "The buyer's form", text: formText }],
+                pending.map(({ q }) => q.text),
+              ),
+            };
+
         // Sliding-window worker pool: each worker pulls the next question as
         // soon as it finishes its current one, so one slow question never
         // holds up an entire wave of five.
@@ -366,6 +425,7 @@ export async function POST(request: NextRequest) {
                 collection,
                 firm,
                 rfpContext,
+                form,
                 abort.signal,
               );
               if (status === "ok") answeredIds.add(q.id);

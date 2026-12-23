@@ -14,7 +14,9 @@ interface Client {
   name: string;
 }
 
-const ACCEPT = ".txt,.md,.pdf,.docx,.csv,.xlsx,.html,.htm,.json";
+// iPhones turn their own photo format into JPG when that is what a page asks for.
+const ACCEPT =
+  ".pdf,.docx,.xlsx,.jpg,.jpeg,.png,.webp,.csv,.txt,.md,.html,.htm,.json";
 
 // ── pure helpers (exported for tests) ──────────────────────────────────────────
 
@@ -23,7 +25,7 @@ export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // keep in sync with the upload
 export const ACCEPTED_EXTENSIONS = ACCEPT.split(",");
 
 const FRIENDLY_TYPE_LIST =
-  "PDF, Word (.docx), Excel (.xlsx), CSV, plain text, Markdown, HTML or JSON";
+  "PDF, Word (.docx), Excel (.xlsx), a photo (JPG or PNG), CSV, plain text, Markdown, HTML or JSON";
 
 /** "7.3 MB" / "412 KB" — for friendly size errors. */
 export function formatFileSize(bytes: number): string {
@@ -32,6 +34,44 @@ export function formatFileSize(bytes: number): string {
     return `${mb.toFixed(1).replace(/\.0$/, "")} MB`;
   }
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+export function isPhoto(name: string): boolean {
+  return /\.(?:jpe?g|png|webp)$/i.test(name);
+}
+
+/** Sharp enough to read small print, and well under the upload limit. */
+const PHOTO_MAX_SIDE = 2400;
+
+/**
+ * A phone photo, the right way up and small enough to send. Phones call every
+ * camera photo "image.jpg", so those get the time as a name. Otherwise the
+ * second one would look like a copy of the first.
+ */
+async function preparePhoto(file: File, index: number): Promise<File> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(
+    1,
+    PHOTO_MAX_SIDE / Math.max(bitmap.width, bitmap.height),
+  );
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("No canvas");
+  // A see-through PNG would turn black as a JPG.
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/jpeg", 0.85),
+  );
+  if (!blob) throw new Error("No image");
+  const name = /^image\.\w+$/i.test(file.name)
+    ? `photo ${new Date().toLocaleString("en-GB").replace(/[/:]/g, "-").replace(",", "")} ${index}.jpg`
+    : file.name.replace(/\.\w+$/, ".jpg");
+  return new File([blob], name, { type: "image/jpeg" });
 }
 
 /**
@@ -45,9 +85,13 @@ export function validateUploadFile(
   const dot = name.lastIndexOf(".");
   const ext = dot === -1 ? "" : name.slice(dot).toLowerCase();
   if (!ACCEPTED_EXTENSIONS.includes(ext)) {
+    if (ext === ".heic" || ext === ".heif") {
+      return "We can't read this iPhone photo format — please save it as a JPG, or take a screenshot of it.";
+    }
     return `We can't read this type of file — please use ${FRIENDLY_TYPE_LIST}.`;
   }
-  if (sizeBytes > MAX_UPLOAD_BYTES) {
+  // Photos are made smaller before they are sent.
+  if (sizeBytes > MAX_UPLOAD_BYTES && !isPhoto(name)) {
     return `This file is ${formatFileSize(sizeBytes)} — the limit is 5 MB per file. Try saving a smaller copy or splitting it in two.`;
   }
   return null;
@@ -82,6 +126,7 @@ const FORMAT_CHIPS = [
   { label: "MD", className: "bg-gray-100 text-gray-600" },
   { label: "PDF", className: "bg-blue-50 text-blue-600" },
   { label: "DOCX", className: "bg-blue-50 text-blue-600" },
+  { label: "Photos", className: "bg-amber-50 text-amber-700" },
   { label: "CSV", className: "bg-green-50 text-green-700" },
   { label: "XLSX", className: "bg-green-50 text-green-700" },
   { label: "HTML", className: "bg-purple-50 text-purple-700" },
@@ -131,8 +176,20 @@ export function DocumentUpload({
   async function uploadItem(item: UploadItem) {
     patch(item.id, { status: "processing", message: "Reading the file…" });
 
+    let file = item.file;
+    if (isPhoto(file.name)) {
+      try {
+        file = await preparePhoto(file, item.id);
+      } catch {
+        patch(item.id, {
+          status: "failed",
+          message: "We couldn't open this photo — please try another copy.",
+        });
+        return;
+      }
+    }
     const form = new FormData();
-    form.append("file", item.file);
+    form.append("file", file);
     if (!compact && selectedClientId) {
       form.append("client_id", selectedClientId);
     }
@@ -320,7 +377,7 @@ export function DocumentUpload({
         </p>
         {compact ? (
           <p className="text-xs text-gray-400 mt-2">
-            PDF, Word, Excel, CSV or text · up to 5 MB each
+            PDF, Word, Excel or a clear photo · up to 5 MB each
           </p>
         ) : (
           <>
@@ -334,7 +391,10 @@ export function DocumentUpload({
                 </span>
               ))}
             </div>
-            <p className="text-xs text-gray-400 mt-2">up to 5 MB each</p>
+            <p className="text-xs text-gray-400 mt-2">
+              Up to 5 MB each. For a photo, we keep the words we read from it,
+              not the picture.
+            </p>
           </>
         )}
       </div>

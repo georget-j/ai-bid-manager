@@ -1,5 +1,6 @@
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { extractText, ALLOWED_EXTENSIONS } from "@/lib/extractors";
+import { PHOTO_TYPES } from "@/lib/extractors/photo";
 import { ingestDocument } from "@/lib/documents";
 import { safeFetch } from "@/lib/safe-fetch";
 import type { GrantRow } from "./types";
@@ -103,7 +104,8 @@ export async function ingestGrantDocuments(
     try {
       const fileName = fileNameFor(item);
       const ext = fileName.slice(fileName.lastIndexOf(".")).toLowerCase();
-      if (!ALLOWED_EXTENSIONS.includes(ext)) {
+      // Pictures on a funder's page are decoration, and reading one costs money.
+      if (!ALLOWED_EXTENSIONS.includes(ext) || ext in PHOTO_TYPES) {
         res.skipped++;
         continue;
       }

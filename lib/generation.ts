@@ -16,6 +16,8 @@ export type GenerateOptions = {
   signal?: AbortSignal;
   /** What a strong answer to this question covers. See lib/response-preset.ts. */
   answerGuide?: string;
+  /** What the buyer's documents say about the job. See lib/tender-context.ts. */
+  aboutTheJob?: string;
 };
 
 export async function generateRFPResponse(
@@ -30,6 +32,7 @@ export async function generateRFPResponse(
     chunks,
     rfpContext,
     options?.answerGuide,
+    options?.aboutTheJob,
   );
 
   const completion = await openai.chat.completions.parse(
@@ -89,7 +92,13 @@ export async function streamRFPResponse(
   options?: StreamRFPOptions,
 ): Promise<RFPResponse> {
   const systemPrompt = buildSystemPrompt(rfpContext);
-  const userPrompt = buildUserPrompt(query, chunks, rfpContext);
+  const userPrompt = buildUserPrompt(
+    query,
+    chunks,
+    rfpContext,
+    options?.answerGuide,
+    options?.aboutTheJob,
+  );
 
   const { partialObjectStream, object: objectPromise } = streamObject({
     model: aiOpenAI(CHAT_MODEL),

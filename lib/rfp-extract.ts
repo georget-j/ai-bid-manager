@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { zodResponseFormat } from "openai/helpers/zod";
+import { cleanLimits, limitPassages } from "./answer-limits";
 import { openai, CHAT_MODEL } from "./openai";
 
 export const RFP_TOPICS = [
@@ -35,7 +36,23 @@ const ExtractedQuestionsSchema = z.object({
       word_limit: z
         .number()
         .nullable()
-        .describe("stated word/page limit as an integer, else null"),
+        .describe("maximum in WORDS, else null. Never a page or side count"),
+      page_limit: z
+        .number()
+        .nullable()
+        .describe(
+          "maximum in pages or sides of A4, such as 2 or 1.5, else null",
+        ),
+      char_limit: z
+        .number()
+        .nullable()
+        .describe("maximum in characters, else null"),
+      weighting: z
+        .string()
+        .nullable()
+        .describe(
+          'what it counts for, in the buyer\'s figures, such as "15%" or "10 marks", else null',
+        ),
       mandatory: z
         .boolean()
         .describe(
@@ -58,6 +75,10 @@ export type ExtractedQuestion = {
   risk_level: "high" | "medium" | "low";
   question_class: "question" | "requirement" | "guidance";
   word_limit: number | null;
+  // Missing on forms saved before these were read.
+  page_limit?: number | null;
+  char_limit?: number | null;
+  weighting?: string | null;
   mandatory: boolean;
   priority: "high" | "medium" | "low";
 };
@@ -72,6 +93,8 @@ export interface ExtractQuestionsOptions {
    * Tender behaviour is unchanged when mode is absent.
    */
   mode?: "tender" | "grant";
+  /** Limits and weightings set in the tender's other files. See limitPassages. */
+  rules?: string;
 }
 
 const GRANT_SYSTEM_PROMPT = `You are a grant application analyzer. Extract every question, requirement, and assessment criterion that an APPLICANT must respond to when applying for this grant. Prioritise the funder's ACTUAL application-form questions and required sections (e.g. "Describe your project", "What difference will the funding make?") over background prose, and capture assessment criteria the funder will score against.
@@ -87,7 +110,9 @@ For each item provide:
     "question"     — open-ended, requires a prose answer (e.g. "Describe your project…", "Tell us about the need…", "How will you measure impact?")
     "requirement"  — specific factual confirmation or value (e.g. "Confirm your organisation is UK-registered", "State your total project cost", "Provide your charity number")
     "guidance"     — informational context, no answer needed (e.g. "Note: answers must be under 500 words", "You will need your accounts to hand", section instructions)
-- word_limit: if the item states a maximum word or page count (e.g. "maximum 500 words", "no more than 2 pages"), return it as an integer; otherwise null
+- word_limit, page_limit, char_limit: the longest the answer may be, in the unit the text uses. "Maximum 500 words" is word_limit 500. "2 sides of A4" is page_limit 2. "2,000 characters" is char_limit 2000. Never convert one to another. Null for the others
+- weighting: what the item counts for in the scoring, as stated, such as "15%" or "10 marks". If one figure covers several questions, say so: "20% across questions 1 to 3". Figures only for this item: the share for price goes on the item that asks for prices, not on forms or certificates. Null if none is given
+  Limits and weightings are often set apart from the questions, in a table, a list or the instructions. Match them by number, letter or title and put them on the question they belong to. If one limit applies to every answer, put it on every question
 - mandatory: true ONLY when the funder frames this as mandatory — i.e. a pass/fail eligibility gate, a required field/section, or uses "must"/"shall"/"required". Use false for desirable, optional, "should", or items that are only weighted/scored. Guidance items are never mandatory.
 - priority: how much this item matters to a successful application. "high" = mandatory/eligibility items or heavily weighted / core assessed criteria; "medium" = standard assessed questions; "low" = minor, administrative, or guidance items. Mandatory items are always "high"; guidance is always "low".
 
@@ -128,8 +153,16 @@ export async function extractRFPQuestions(
     .replace(/\0/g, "")
     .replace(/[\x01-\x08\x0B\x0C\x0E-\x1F]/g, " ");
 
+  const texts = splitForExtraction(safeText);
+  // A long file is read in parts, and the scoring table is only in one of them.
+  const rules = [
+    options.rules,
+    texts.length > 1 ? limitPassages(safeText) : null,
+  ]
+    .filter(Boolean)
+    .join("\n…\n");
   const parts = await Promise.all(
-    splitForExtraction(safeText).map((part) => extractPart(part, options)),
+    texts.map((part) => extractPart(part, { ...options, rules })),
   );
   if (parts.length === 1) return parts[0];
 
@@ -157,6 +190,9 @@ async function extractPart(
   options: ExtractQuestionsOptions = {},
 ): Promise<ExtractedQuestion[]> {
   const grantMode = options.mode === "grant";
+  const rules = options.rules
+    ? `\n\nLimits and weightings found elsewhere in the same tender. Use them only to fill in word_limit, page_limit, char_limit and weighting for the questions above. Never make an item from this part:\n\n${options.rules}`
+    : "";
 
   const completion = await openai.chat.completions.parse({
     model: CHAT_MODEL,
@@ -179,7 +215,9 @@ For each item provide:
     "question"     — open-ended, requires a prose answer (e.g. "Describe your approach to…", "Provide evidence of…", "How would you…")
     "requirement"  — specific factual confirmation or value (e.g. "Confirm you hold ISO 27001", "State your day rate", "Do you have capacity for X?")
     "guidance"     — informational context, no answer needed (e.g. "Note: all responses must be under 500 words", "Use the provided templates", section instructions)
-- word_limit: if the item states a maximum word or page count (e.g. "maximum 500 words", "no more than 2 pages"), return it as an integer; otherwise null
+- word_limit, page_limit, char_limit: the longest the answer may be, in the unit the text uses. "Maximum 500 words" is word_limit 500. "2 sides of A4" is page_limit 2. "2,000 characters" is char_limit 2000. Never convert one to another. Null for the others
+- weighting: what the item counts for in the scoring, as stated, such as "15%" or "10 marks". If one figure covers several questions, say so: "20% across questions 1 to 3". Figures only for this item: the share for price goes on the item that asks for prices, not on forms or certificates. Null if none is given
+  Limits and weightings are often set apart from the questions, in a table, a list or the instructions. Match them by number, letter or title and put them on the question they belong to. If one limit applies to every answer, put it on every question
 - mandatory: true ONLY when the tender frames this as mandatory — i.e. a pass/fail gate, minimum/essential requirement, exclusion criterion, or uses "must"/"shall"/"required". Use false for desirable, optional, "should", or items that are only weighted/scored. Guidance items are never mandatory.
 - priority: how much this item matters to winning the bid. "high" = mandatory/pass-fail items or heavily weighted / core scored criteria; "medium" = standard scored questions; "low" = minor, administrative, or guidance items. Mandatory items are always "high"; guidance is always "low".
 
@@ -196,8 +234,8 @@ Skip pure preamble, cover pages, and table-of-contents entries.`,
       {
         role: "user",
         content: grantMode
-          ? `Extract everything an applicant must respond to from this grant material:\n\n${documentText}`
-          : `Extract all vendor requirements from this RFP:\n\n${documentText}`,
+          ? `Extract everything an applicant must respond to from this grant material:\n\n${documentText}${rules}`
+          : `Extract all vendor requirements from this RFP:\n\n${documentText}${rules}`,
       },
     ],
     response_format: FORMAT,
@@ -221,6 +259,9 @@ Skip pure preamble, cover pages, and table-of-contents entries.`,
           : q.priority;
       return {
         ...q,
+        ...cleanLimits(q),
+        weighting:
+          q.question_class === "guidance" ? null : q.weighting?.trim() || null,
         risk_level:
           q.question_class === "guidance"
             ? "low"
