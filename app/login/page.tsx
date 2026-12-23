@@ -112,7 +112,9 @@ export default function LoginPage() {
           </svg>
         </div>
         <h1 className="login-title">AI Bid Manager</h1>
-        <p className="login-subtitle">Sign in to your workspace</p>
+        <p className="login-subtitle">
+          Council roofing tenders, found and answered
+        </p>
 
         {status === "sent" ? (
           <div className="login-sent">

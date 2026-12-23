@@ -5,9 +5,9 @@ import Link from "next/link";
 // visitors to /login, so this stays a plain server component.
 
 export const metadata: Metadata = {
-  title: "Help — UK Bid Intelligence",
+  title: "Help | AI Bid Manager",
   description:
-    "How to find tenders and grants, draft evidence-backed answers, and keep your documents private to your team.",
+    "How to find council roofing tenders, draft your answers, and keep your documents private to your team.",
 };
 
 // Long-form copy. Plain English only — no internal or engineering words
@@ -15,48 +15,42 @@ export const metadata: Metadata = {
 
 const GET_STARTED = [
   {
-    title: "Tell us about your organisation",
-    body: "What you do, where you work, and what you can prove. Everything — matching, eligibility checks, fit — starts from your profile, so this is the best ten minutes you'll spend in the app.",
-    links: [{ label: "Set up your profile →", href: "/profile" }],
+    title: "Tell us about your business",
+    body: "Where you work, the size of job you want, your insurance and your accreditations. We use this to find jobs that suit you and to help answer the buyer's questions.",
+    links: [{ label: "Add your business →", href: "/profile" }],
   },
   {
-    title: "Upload your evidence",
-    body: "Add past bids, case studies, policies and certificates to your evidence library. Your answers are drafted from these documents and nothing else — the more you add, the better the drafts. Good things to upload: past bids and tender responses, case studies and project write-ups, policies (security, quality, environmental, HR), certificates and accreditations such as Cyber Essentials or ISO 27001, team CVs and key company facts.",
-    links: [{ label: "Open your evidence library →", href: "/documents" }],
+    title: "Upload your documents",
+    body: "Your answers are drafted from these and your business details, so the more you add, the better they get. Good things to upload: past tender responses, roofing jobs you're proud of, health and safety, quality and environmental policies, insurance certificates, accreditations such as CHAS or Constructionline, and short CVs for the people who would run the job.",
+    links: [{ label: "Open my documents →", href: "/documents" }],
   },
   {
     title: "See what matches",
-    body: "We compare new tenders and grants against your profile and show you the best fits, each with a plain-English reason why it suits you. Check in every few days — new opportunities arrive all the time.",
-    links: [
-      { label: "Tenders matched to you →", href: "/my-opportunities" },
-      { label: "Grants matched to you →", href: "/my-grants" },
-    ],
+    body: "We compare new tenders with your business and show you the best fits, each with a reason why it suits you. Check in every few days, because new ones arrive all the time.",
+    links: [{ label: "Tenders matched to you →", href: "/my-opportunities" }],
   },
   {
     title: "Start a response",
     body: "Open anything promising and start. We walk you through it step by step, and you review everything before it goes anywhere.",
-    links: [
-      { label: "Find tenders →", href: "/opportunities" },
-      { label: "Find grants →", href: "/grants" },
-    ],
+    links: [{ label: "See roofing tenders →", href: "/opportunities" }],
   },
 ];
 
 const TENDERS = [
   {
-    title: "Find tenders",
-    body: "Browse open UK public-sector tenders under Find tenders, with filters for region, stage and keyword. Or go straight to Matched to you, where we've already shortlisted the ones that fit your profile.",
-    links: [{ label: "Find tenders →", href: "/opportunities" }],
+    title: "Find a roofing tender",
+    body: "Browse open roofing work under Roofing tenders, and filter it by place, value and deadline. Or go straight to Matched to you, where we've already shortlisted the jobs that fit your business.",
+    links: [{ label: "See roofing tenders →", href: "/opportunities" }],
   },
   {
     title: "Check the fit",
-    body: "Save a tender that looks promising, then check the fit. We compare it with your profile and tell you, in plain English, what's strong, what's missing, and whether it's worth your time — before you spend days writing.",
+    body: "Save a tender that looks promising, then check the fit. We compare it with your business and tell you, in plain English, what's strong, what's missing, and whether it's worth your time — before you spend days writing.",
     links: [{ label: "Tenders matched to you →", href: "/my-opportunities" }],
   },
   {
     title: "Answer with AI help",
-    body: "Add the tender's question document and we pull out every question for you — no copying and pasting. Drafts are written from your own evidence library, and each answer shows which of your documents it came from, so you can check the source in one click.",
-    links: [{ label: "Open your evidence library →", href: "/documents" }],
+    body: "Add the tender's question document and we pull out every question for you — no copying and pasting. Drafts are written from your own documents and business details, and each answer shows which of your documents it came from, so you can check the source in one click.",
+    links: [{ label: "Open my documents →", href: "/documents" }],
   },
   {
     title: "Review before anything leaves",
@@ -181,14 +175,10 @@ export default function HelpPage() {
         className="page-head"
         style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}
       >
-        <div className="eyebrow">Help</div>
-        <h1>
-          How to use <em>Bid Intelligence</em>
-        </h1>
+        <h1>How to win roofing tenders</h1>
         <p className="subtitle">
-          Find UK tenders and grants that fit your organisation, draft answers
-          from your own evidence, and review everything before it goes out. No
-          jargon, no surprises.
+          Find council roofing work that suits your firm, get help drafting the
+          answers, and check everything before it goes out.
         </p>
       </div>
 
@@ -201,14 +191,14 @@ export default function HelpPage() {
           margin: "0 0 14px",
         }}
       >
-        Four steps to get set up — after that, the app does the heavy lifting.
+        Four steps to your first roofing tender.
       </p>
       {GET_STARTED.map((s, i) => (
         <StepBlock key={s.title} n={i + 1} {...s} />
       ))}
 
       <div className="section-title" style={{ marginTop: 36 }}>
-        Tenders — selling to the public sector
+        Answering a tender
       </div>
       <p
         style={{
@@ -225,7 +215,69 @@ export default function HelpPage() {
       ))}
 
       <div className="section-title" style={{ marginTop: 36 }}>
-        Grants — funding for your work
+        How the AI works, honestly
+      </div>
+      <div className="card card-pad" style={{ marginBottom: 12 }}>
+        <p
+          style={{
+            fontSize: 13,
+            color: "var(--muted)",
+            lineHeight: 1.65,
+            margin: 0,
+          }}
+        >
+          We search your documents for the most relevant passages and draft an
+          answer that cites them. Nothing is made up — anything weakly evidenced
+          is flagged for your review. Each answer shows which of your documents
+          it drew on, so you can check the source in one click. The AI drafts;
+          you decide.
+        </p>
+      </div>
+
+      <div className="section-title" style={{ marginTop: 36 }}>
+        Your documents &amp; privacy
+      </div>
+      <div className="card card-pad" style={{ marginBottom: 12 }}>
+        <ul
+          style={{
+            margin: "0 0 12px",
+            paddingLeft: 18,
+            display: "flex",
+            flexDirection: "column",
+            gap: 6,
+          }}
+        >
+          {PRIVACY_FACTS.map((f) => (
+            <li
+              key={f}
+              style={{ fontSize: 13, color: "var(--ink)", lineHeight: 1.6 }}
+            >
+              {f}
+            </li>
+          ))}
+        </ul>
+        <p
+          style={{
+            fontSize: 13,
+            color: "var(--muted)",
+            lineHeight: 1.65,
+            marginBottom: 12,
+          }}
+        >
+          Nobody outside your organisation — not other customers, not anyone
+          browsing the app — can see or search what you upload.
+        </p>
+        <Link
+          href="/documents"
+          className="btn ghost sm"
+          style={{ fontSize: 11.5 }}
+        >
+          Open my documents →
+        </Link>
+      </div>
+
+      <div className="section-title" style={{ marginTop: 36 }}>
+        Everything else: grants
       </div>
       <p
         style={{
@@ -271,68 +323,6 @@ export default function HelpPage() {
         </ol>
       </div>
 
-      <div className="section-title" style={{ marginTop: 36 }}>
-        How the AI works, honestly
-      </div>
-      <div className="card card-pad" style={{ marginBottom: 12 }}>
-        <p
-          style={{
-            fontSize: 13,
-            color: "var(--muted)",
-            lineHeight: 1.65,
-            margin: 0,
-          }}
-        >
-          We search your evidence library for the most relevant passages and
-          draft an answer that cites them. Nothing is made up — anything weakly
-          evidenced is flagged for your review. Each answer shows which of your
-          documents it drew on, so you can check the source in one click. The AI
-          drafts; you decide.
-        </p>
-      </div>
-
-      <div className="section-title" style={{ marginTop: 36 }}>
-        Your documents &amp; privacy
-      </div>
-      <div className="card card-pad" style={{ marginBottom: 12 }}>
-        <ul
-          style={{
-            margin: "0 0 12px",
-            paddingLeft: 18,
-            display: "flex",
-            flexDirection: "column",
-            gap: 6,
-          }}
-        >
-          {PRIVACY_FACTS.map((f) => (
-            <li
-              key={f}
-              style={{ fontSize: 13, color: "var(--ink)", lineHeight: 1.6 }}
-            >
-              {f}
-            </li>
-          ))}
-        </ul>
-        <p
-          style={{
-            fontSize: 13,
-            color: "var(--muted)",
-            lineHeight: 1.65,
-            marginBottom: 12,
-          }}
-        >
-          Nobody outside your organisation — not other customers, not anyone
-          browsing the app — can see or search what you upload.
-        </p>
-        <Link
-          href="/documents"
-          className="btn ghost sm"
-          style={{ fontSize: 11.5 }}
-        >
-          Open your evidence library →
-        </Link>
-      </div>
-
       <div
         className="card"
         style={{
@@ -349,15 +339,14 @@ export default function HelpPage() {
             margin: 0,
           }}
         >
-          Also in the app:{" "}
+          Other trades, investor events and tools for bid teams are under{" "}
           <Link
-            href="/investor-events"
+            href="/everything-else"
             style={{ color: "var(--accent)", textDecoration: "none" }}
           >
-            Investor events
-          </Link>{" "}
-          — UK pitch days and investor meetups, on a map, under Investors in the
-          menu.
+            Everything else
+          </Link>
+          .
         </p>
       </div>
     </div>

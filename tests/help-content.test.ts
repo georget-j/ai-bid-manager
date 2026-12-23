@@ -17,7 +17,7 @@ import { crumbLabelFor } from "@/components/AppTopbar";
 const HELP_PAGE_SOURCE = readFileSync(
   join(__dirname, "..", "app", "help", "page.tsx"),
   "utf8",
-);
+).replace(/\s+/g, " "); // so line wrapping doesn't matter
 
 // Engineering/internal words that must never reach a non-technical user.
 // (Help copy says "evidence library", never "knowledge base" or "KB".)
@@ -82,17 +82,13 @@ describe("help drawer content", () => {
     expect(PRIVACY_FACTS.join(" ")).toMatch(/your organisation's answers/i);
   });
 
-  it("mentions investor events only in the 'Also in the app' aside", () => {
-    const asideStrings = new Set([
-      ALSO_IN_THE_APP.text,
-      ALSO_IN_THE_APP.action.label,
-    ]);
+  it("mentions investor events only in the 'Everything else' aside", () => {
     const stray = allHelpStrings().filter(
-      (s) => /investor/i.test(s) && !asideStrings.has(s),
+      (s) => /investor/i.test(s) && s !== ALSO_IN_THE_APP.text,
     );
     expect(stray).toEqual([]);
     expect(ALSO_IN_THE_APP.text).toMatch(/investor events/i);
-    expect(ALSO_IN_THE_APP.action.href).toBe("/investor-events");
+    expect(ALSO_IN_THE_APP.action.href).toBe("/everything-else");
   });
 });
 

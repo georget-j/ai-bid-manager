@@ -1,80 +1,61 @@
 import { describe, it, expect } from "vitest";
 import {
-  NAV_HOME,
-  NAV_GROUPS,
+  NAV_EXTRA,
+  NAV_EXTRA_GROUPS,
+  NAV_MAIN,
   NAV_OPERATOR,
+  isExtraPath,
   isNavActive,
-} from "@/components/AppSidebar";
+} from "@/components/nav-items";
 import { CRUMB_MAP, crumbLabelFor } from "@/components/AppTopbar";
 
-const ALL_ITEMS = [
-  NAV_HOME,
-  ...NAV_GROUPS.flatMap((g) => g.items),
-  ...NAV_OPERATOR,
-];
+const EXTRA_ITEMS = NAV_EXTRA_GROUPS.flatMap((g) => g.items);
+const ALL_ITEMS = [...NAV_MAIN, NAV_EXTRA, ...EXTRA_ITEMS, ...NAV_OPERATOR];
 
 describe("sidebar navigation structure", () => {
-  it("groups appear in product order: Tenders, Grants, Investors, workspace", () => {
-    expect(NAV_GROUPS.map((g) => g.label)).toEqual([
-      "Tenders",
-      "Grants",
-      "Investors",
-      "Your workspace",
-    ]);
-  });
-
-  it("Home sits above the groups and matches exactly", () => {
-    expect(NAV_HOME).toMatchObject({ href: "/", label: "Home", exact: true });
-  });
-
-  it("Tenders group contains the tender routes", () => {
-    expect(NAV_GROUPS[0].items.map((i) => [i.label, i.href])).toEqual([
-      ["Find tenders", "/opportunities"],
+  it("the main menu is only the roofing journey", () => {
+    expect(NAV_MAIN.map((i) => [i.label, i.href])).toEqual([
+      ["Home", "/"],
+      ["Roofing tenders", "/opportunities"],
       ["Matched to you", "/my-opportunities"],
-      ["Bid pipeline", "/pipeline"],
-      ["Buyers", "/buyers"],
+      ["My bids", "/pipeline"],
+      ["My responses", "/responses"],
+      ["My documents", "/documents"],
+      ["My business", "/profile"],
+      ["Alerts", "/alerts"],
       ["More portals", "/more-portals"],
     ]);
   });
 
-  it("Grants group contains the grant routes", () => {
-    expect(NAV_GROUPS[1].items.map((i) => [i.label, i.href])).toEqual([
-      ["Find grants", "/grants"],
-      ["Matched to you", "/my-grants"],
-      ["My applications", "/my-applications"],
-      ["Funders", "/funders"],
-    ]);
-  });
-
-  it("Investors group contains events and programmes", () => {
-    expect(NAV_GROUPS[2].items.map((i) => i.href)).toEqual([
+  it("nothing from the earlier site is lost: it is all under Everything else", () => {
+    expect(EXTRA_ITEMS.map((i) => i.href)).toEqual([
+      "/all-tenders",
+      "/buyers",
+      "/grants",
+      "/my-grants",
+      "/my-applications",
+      "/funders",
       "/investor-events",
       "/programmes",
-    ]);
-  });
-
-  it("workspace group keeps the shared tools, with Ask and Evidence library labels", () => {
-    const workspace = NAV_GROUPS[3].items;
-    expect(workspace.map((i) => i.href)).toEqual([
       "/ask",
-      "/documents",
-      "/clients",
-      "/responses",
       "/review",
-      "/alerts",
       "/compliance",
       "/history",
-      "/profile",
+      "/clients",
       "/team",
     ]);
-    expect(workspace.find((i) => i.href === "/ask")?.label).toBe("Ask");
-    expect(workspace.find((i) => i.href === "/documents")?.label).toBe(
-      "Evidence library",
-    );
+    for (const item of EXTRA_ITEMS) expect(item.about, item.href).toBeTruthy();
+  });
+
+  it("knows which pages belong to Everything else", () => {
+    for (const path of ["/everything-else", "/grants/123", "/all-tenders"])
+      expect(isExtraPath(path), path).toBe(true);
+    for (const path of ["/", "/opportunities/123", "/profile", "/admin"])
+      expect(isExtraPath(path), path).toBe(false);
   });
 
   it("keeps the Team owner/admin gate and operator gates on Sources + Admin", () => {
-    const team = NAV_GROUPS[3].items.find((i) => i.href === "/team");
+    const team = EXTRA_ITEMS.find((i) => i.href === "/team");
     expect(team?.ownerAdmin).toBe(true);
     expect(NAV_OPERATOR.map((i) => i.href)).toEqual(["/sources", "/admin"]);
     expect(NAV_OPERATOR.every((i) => i.operatorOnly)).toBe(true);
@@ -88,7 +69,7 @@ describe("sidebar navigation structure", () => {
   it("no internal jargon in any user-facing label", () => {
     const labels = [
       ...ALL_ITEMS.map((i) => i.label),
-      ...NAV_GROUPS.map((g) => g.label),
+      ...NAV_EXTRA_GROUPS.map((g) => g.label),
     ];
     for (const label of labels) {
       expect(label).not.toMatch(/\b(rfp|chunks?|extraction|intelligence)\b/i);
@@ -119,14 +100,14 @@ describe("isNavActive", () => {
 describe("crumbLabelFor", () => {
   it("labels the core pages in plain English", () => {
     expect(crumbLabelFor("/")).toBe("Home");
-    expect(crumbLabelFor("/opportunities")).toBe("Find tenders");
+    expect(crumbLabelFor("/opportunities")).toBe("Roofing tenders");
     expect(crumbLabelFor("/grants")).toBe("Find grants");
-    expect(crumbLabelFor("/my-grants")).toBe("Matched to you");
+    expect(crumbLabelFor("/my-grants")).toBe("Grants matched to you");
     expect(crumbLabelFor("/my-applications")).toBe("My applications");
     expect(crumbLabelFor("/funders")).toBe("Funders");
     expect(crumbLabelFor("/programmes")).toBe("Programmes");
     expect(crumbLabelFor("/investor-events")).toBe("Investor events");
-    expect(crumbLabelFor("/documents")).toBe("Evidence library");
+    expect(crumbLabelFor("/documents")).toBe("My documents");
   });
 
   it("nested routes inherit the most specific label", () => {
@@ -143,7 +124,7 @@ describe("crumbLabelFor", () => {
     expect(crumbLabelFor("/opportunities/abc123/gaps")).toBe("Evidence gaps");
     expect(crumbLabelFor("/clients/9f3/evidence")).toBe("Evidence vault");
     // sibling detail pages fall back to the section label
-    expect(crumbLabelFor("/opportunities/abc123")).toBe("Find tenders");
+    expect(crumbLabelFor("/opportunities/abc123")).toBe("Roofing tenders");
     expect(crumbLabelFor("/clients/9f3")).toBe("Clients");
   });
 
@@ -164,6 +145,7 @@ describe("crumbLabelFor", () => {
       "/",
       "/admin",
       "/alerts",
+      "/all-tenders",
       "/ask",
       "/buyers",
       "/buyers/crown-commercial",
@@ -173,6 +155,7 @@ describe("crumbLabelFor", () => {
       "/compliance",
       "/compliance/1",
       "/documents",
+      "/everything-else",
       "/funders",
       "/funders/innovate-uk",
       "/grant-sources",

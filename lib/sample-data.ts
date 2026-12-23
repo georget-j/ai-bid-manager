@@ -10,7 +10,16 @@ type SampleDoc = {
   title: string
 }
 
-export const SAMPLE_DOCUMENTS: SampleDoc[] = [
+export type SampleSet = 'roofing' | 'technology'
+
+const ROOFING_DOCUMENTS: SampleDoc[] = [
+  { fileName: 'roofing/company-overview.md', title: 'Sample: Example Roofing company overview' },
+  { fileName: 'roofing/school-reroof-case-study.md', title: 'Sample: school flat roof case study' },
+  { fileName: 'roofing/health-and-safety.md', title: 'Sample: health and safety, working at height' },
+  { fileName: 'roofing/past-answers.md', title: 'Sample: past roofing tender answers' },
+]
+
+const TECHNOLOGY_DOCUMENTS: SampleDoc[] = [
   { fileName: 'fintech-aml-case-study.md', title: 'Fintech AML Case Study — Meridian Digital Bank' },
   { fileName: 'legaltech-contract-review.md', title: 'Legaltech Case Study — Contract Review Automation' },
   { fileName: 'enterprise-ai-security-note.md', title: 'Enterprise AI Security & Compliance Overview' },
@@ -21,11 +30,16 @@ export const SAMPLE_DOCUMENTS: SampleDoc[] = [
   { fileName: 'rfp-answer-library.md', title: 'RFP Answer Library — Standard Responses' },
 ]
 
-export async function seedSampleDocuments(): Promise<SeedResult> {
+export const SAMPLE_SETS: Record<SampleSet, SampleDoc[]> = {
+  roofing: ROOFING_DOCUMENTS,
+  technology: TECHNOLOGY_DOCUMENTS,
+}
+
+export async function seedSampleDocuments(set: SampleSet): Promise<SeedResult> {
   const seeded: string[] = []
   const skipped: string[] = []
 
-  for (const doc of SAMPLE_DOCUMENTS) {
+  for (const doc of SAMPLE_SETS[set]) {
     const exists = await documentExists(doc.title)
     if (exists) {
       skipped.push(doc.title)
@@ -38,7 +52,7 @@ export async function seedSampleDocuments(): Promise<SeedResult> {
     await ingestDocument({
       text,
       title: doc.title,
-      fileName: doc.fileName,
+      fileName: path.basename(doc.fileName),
       mimeType: 'text/markdown',
       sourceType: 'sample',
     })

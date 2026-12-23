@@ -34,7 +34,7 @@ import {
   applyAiFields,
   applyRegisterEnrichment,
   computeSectionTicks,
-  emptyForm,
+  newProfileForm,
   formToCompleteness,
   formToPayload,
   rowToForm,
@@ -45,7 +45,7 @@ import {
 } from "./form-state";
 
 export default function ProfilePage() {
-  const [form, setForm] = useState<ProfileForm>(emptyForm);
+  const [form, setForm] = useState<ProfileForm>(newProfileForm);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -154,9 +154,9 @@ export default function ProfilePage() {
   // scoring, computed from exactly what the Save button would store.
   const completenessFields = formToCompleteness(form);
   const pct = profileCompletenessPct(completenessFields);
-  const missing = computeProfileSections(completenessFields).flatMap(
-    (s) => s.missing,
-  );
+  const missing = computeProfileSections(completenessFields)
+    .filter((s) => s.id !== "grant-readiness")
+    .flatMap((s) => s.missing);
   const ticks = computeSectionTicks(completenessFields);
   const meterColor = pct >= 80 ? "#059669" : pct >= 50 ? "#d97706" : "#dc2626";
 
@@ -166,13 +166,10 @@ export default function ProfilePage() {
         className="page-head"
         style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}
       >
-        <div className="eyebrow">Intelligence</div>
-        <h1>
-          Organisation <em>profile</em>
-        </h1>
+        <h1>My business</h1>
         <p className="subtitle">
-          Your profile powers opportunity matching, bid/no-bid scoring, and
-          evidence gap analysis. Complete as much as possible for best results.
+          We use this to find roofing tenders that suit you and to help answer
+          the buyer&apos;s questions. Fill in as much as you can.
         </p>
       </div>
 
@@ -250,7 +247,7 @@ export default function ProfilePage() {
 
         <SectionCard
           title="Your trade"
-          hint="Pick every trade you want work in. This fills in the services, keywords and CPV codes below that match you to tenders. You can edit them."
+          hint="Roofing is picked for you. If you also want work in other trades, pick those too. This fills in the services, keywords and CPV codes below, which you can edit."
         >
           <ChipToggleGroup
             label="Trades"
@@ -377,7 +374,7 @@ export default function ProfilePage() {
             <>
               Add the names here for matching.{" "}
               <Link href="/documents" style={{ color: "var(--accent)" }}>
-                Track expiry dates and certificates in your Evidence library →
+                Track expiry dates and certificates in My documents →
               </Link>
             </>
           }
@@ -417,10 +414,10 @@ export default function ProfilePage() {
 
         {/* 10 — Grant eligibility */}
         <SectionCard
-          title="Grant eligibility"
+          title="Grants (optional)"
           tick={ticks.grants}
           anchorId="grant-eligibility"
-          hint="We use this to check which grants you can apply for and how well each one matches you. Your legal form and company number live under Registered details above."
+          hint="Skip this unless you also apply for grants. We use it to check which grants you can apply for and how well each one matches you. Your legal form and company number live under Registered details above."
         >
           <div
             style={{

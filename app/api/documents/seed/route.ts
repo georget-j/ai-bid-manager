@@ -7,7 +7,8 @@ export async function POST(request: NextRequest) {
   if (limited) return limited
 
   try {
-    const result = await seedSampleDocuments()
+    const body = (await request.json().catch(() => null)) as { set?: string } | null
+    const result = await seedSampleDocuments(body?.set === 'technology' ? 'technology' : 'roofing')
     return NextResponse.json(result)
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error'

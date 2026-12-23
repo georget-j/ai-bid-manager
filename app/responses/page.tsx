@@ -102,13 +102,9 @@ export default function ResponsesPage() {
         className="page-head"
         style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}
       >
-        <div className="eyebrow">Respond</div>
-        <h1>
-          Your <em>responses</em>
-        </h1>
+        <h1>My responses</h1>
         <p className="subtitle">
-          Every answer document you&apos;ve drafted, for tenders and grants —
-          your work saves automatically as you go.
+          Every response you&apos;ve drafted. Your work saves as you go.
         </p>
       </div>
 

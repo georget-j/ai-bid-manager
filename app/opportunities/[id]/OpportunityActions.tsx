@@ -262,7 +262,7 @@ export function OpportunityActions({
           href={`/opportunities/${opportunityId}/rfp`}
           className="btn ghost"
         >
-          Start RFP response
+          Start your response
         </Link>
         {sourceUrl && (
           <a

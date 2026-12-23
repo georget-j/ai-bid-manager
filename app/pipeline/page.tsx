@@ -245,10 +245,7 @@ export default function PipelinePage() {
         className="page-head"
         style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}
       >
-        <div className="eyebrow">Intelligence</div>
-        <h1>
-          Bid <em>pipeline</em>
-        </h1>
+        <h1>My bids</h1>
         <p className="subtitle">
           Track the tenders you&apos;re pursuing from first look to submitted.
         </p>
@@ -419,7 +416,7 @@ export default function PipelinePage() {
           style={{ textAlign: "center", padding: "48px 32px" }}
         >
           <p style={{ color: "var(--muted)", fontSize: 14 }}>
-            Loading pipeline…
+            Loading your bids…
           </p>
         </div>
       )}
@@ -454,7 +451,7 @@ export default function PipelinePage() {
               marginBottom: 12,
             }}
           >
-            Your pipeline is empty.
+            No bids yet.
           </p>
           <p
             style={{
@@ -465,11 +462,10 @@ export default function PipelinePage() {
               margin: "0 auto 20px",
             }}
           >
-            Add opportunities to your pipeline from the Opportunities page.
-            Track each bid from initial review through to submission.
+            Save a tender to track it here, from first look to submitted.
           </p>
           <Link href="/opportunities" className="btn primary">
-            Browse opportunities
+            See roofing tenders
           </Link>
         </div>
       )}

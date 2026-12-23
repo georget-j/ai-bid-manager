@@ -40,7 +40,7 @@ export function OpportunityTabs({ id }: { id: string }) {
         Details
       </Link>
       <Link href={rfpPath} style={tabStyle(isRfp)}>
-        RFP Response
+        Your response
       </Link>
       <Link href={gapsPath} style={tabStyle(isGaps)}>
         Evidence Gaps

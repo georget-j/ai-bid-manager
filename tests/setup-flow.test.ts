@@ -18,8 +18,7 @@ function input(overrides: Partial<SetupFlowInput> = {}): SetupFlowInput {
     profileExists: false,
     profileCompletenessPct: 0,
     kbDocCount: 0,
-    tenderMatchCount: 0,
-    grantMatchCount: 0,
+    matchCount: 0,
     hasAnyDraft: false,
     ...overrides,
   };
@@ -80,42 +79,28 @@ describe("buildSetupFlow", () => {
     expect(two.steps[1].detail).toBe("2 documents added");
   });
 
-  it("matches step completes when either offering has matches", () => {
-    const tendersOnly = buildSetupFlow(
-      input({ profileExists: true, tenderMatchCount: 3 }),
-    );
-    expect(tendersOnly.steps[2].status).toBe("done");
-    expect(tendersOnly.steps[2].detail).toBe("3 tenders look like a fit");
-    expect(tendersOnly.steps[2].href).toBe("/my-opportunities");
+  it("matches step completes once a tender matches", () => {
+    const many = buildSetupFlow(input({ profileExists: true, matchCount: 3 }));
+    expect(many.steps[2].status).toBe("done");
+    expect(many.steps[2].detail).toBe("3 tenders look like a fit");
+    expect(many.steps[2].href).toBe("/my-opportunities");
 
-    const grantsOnly = buildSetupFlow(
-      input({ profileExists: true, grantMatchCount: 1 }),
-    );
-    expect(grantsOnly.steps[2].status).toBe("done");
-    expect(grantsOnly.steps[2].detail).toBe("1 grant looks like a fit");
-    expect(grantsOnly.steps[2].href).toBe("/my-grants");
-
-    const both = buildSetupFlow(
-      input({ profileExists: true, tenderMatchCount: 2, grantMatchCount: 3 }),
-    );
-    expect(both.steps[2].detail).toBe("2 tenders and 3 grants look like a fit");
-    expect(both.steps[2].href).toBe("/my-opportunities");
+    const one = buildSetupFlow(input({ profileExists: true, matchCount: 1 }));
+    expect(one.steps[2].detail).toBe("1 tender looks like a fit");
   });
 
   it("matches step explains itself differently with and without a profile", () => {
     const without = buildSetupFlow(input());
-    expect(without.steps[2].detail).toContain("Add your profile first");
+    expect(without.steps[2].detail).toContain("Add your business first");
 
     const withProfile = buildSetupFlow(input({ profileExists: true }));
     expect(withProfile.steps[2].detail).toContain("No matches yet");
   });
 
-  it("respond step points at the side that has matches and completes on a draft", () => {
-    const grantsMatched = buildSetupFlow(input({ grantMatchCount: 2 }));
-    expect(grantsMatched.steps[3].href).toBe("/my-grants");
-
-    const tendersMatched = buildSetupFlow(input({ tenderMatchCount: 2 }));
-    expect(tendersMatched.steps[3].href).toBe("/my-opportunities");
+  it("respond step completes on a draft", () => {
+    const matched = buildSetupFlow(input({ matchCount: 2 }));
+    expect(matched.steps[3].href).toBe("/my-opportunities");
+    expect(matched.steps[3].status).toBe("todo");
 
     const drafted = buildSetupFlow(input({ hasAnyDraft: true }));
     expect(drafted.steps[3].status).toBe("done");
@@ -134,8 +119,7 @@ describe("buildSetupFlow", () => {
         profileExists: true,
         profileCompletenessPct: 100,
         kbDocCount: 3,
-        tenderMatchCount: 3,
-        grantMatchCount: 3,
+        matchCount: 3,
         hasAnyDraft: true,
       }),
     );
@@ -159,8 +143,7 @@ describe("buildSetupFlow", () => {
           profileExists: true,
           profileCompletenessPct: 50,
           kbDocCount: 1,
-          tenderMatchCount: 2,
-          grantMatchCount: 1,
+          matchCount: 2,
           hasAnyDraft: true,
         }),
       ),
@@ -237,8 +220,14 @@ describe("profileCompletenessPct", () => {
     expect(profileCompletenessPct(full)).toBe(100);
   });
 
+  it("does not count grant fields, which most roofers never fill in", () => {
+    expect(
+      profileCompletenessPct({ ...full, legal_form: null, grant_themes: [] }),
+    ).toBe(100);
+  });
+
   it("weights matching fields highest", () => {
-    // "What you do" carries 4 of the 21 weight → 19% on its own.
+    // "What you do" carries 4 of the 19 weight → 21% on its own.
     const matchingOnly = profileCompletenessPct({
       ...empty,
       services: ["security"],
@@ -248,9 +237,9 @@ describe("profileCompletenessPct", () => {
       regions: ["UK"],
       delivery_models: ["remote"],
     });
-    expect(matchingOnly).toBe(19);
+    expect(matchingOnly).toBe(21);
 
-    // ...more than the two financial fields (2 of 21 → 10%).
+    // ...more than the two financial fields (2 of 19 → 11%).
     const financialOnly = profileCompletenessPct({
       ...empty,
       annual_turnover: 1_000_000,

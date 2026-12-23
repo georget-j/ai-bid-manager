@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useCallback } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { NAV_EXTRA, isExtraPath } from "@/components/nav-items";
 
 // Breadcrumb labels by route. Keys may contain dynamic segments
 // (e.g. "/opportunities/[id]/gaps") which match any value in that position.
@@ -9,31 +11,31 @@ import { usePathname, useRouter } from "next/navigation";
 // "/opportunities/[id]/gaps" beats "/opportunities".
 export const CRUMB_MAP: Record<string, string> = {
   "/": "Home",
-  // Tenders
+  // Roofing tenders
   "/opportunities/[id]/gaps": "Evidence gaps",
-  "/opportunities": "Find tenders",
+  "/opportunities": "Roofing tenders",
   "/my-opportunities": "Matched to you",
-  "/pipeline": "Bid pipeline",
-  "/buyers": "Buyers",
+  "/pipeline": "My bids",
+  "/responses": "My responses",
+  "/documents": "My documents",
+  "/profile": "My business",
+  "/alerts": "Alerts",
   "/more-portals": "More portals",
-  // Grants
+  // Everything else
+  "/everything-else": "Everything else",
+  "/all-tenders": "All tenders",
+  "/buyers": "Buyers",
   "/grants": "Find grants",
-  "/my-grants": "Matched to you",
+  "/my-grants": "Grants matched to you",
   "/my-applications": "My applications",
   "/funders": "Funders",
-  // Investors
   "/investor-events/organizers": "Event organiser",
   "/investor-events": "Investor events",
   "/programmes": "Programmes",
-  // Your workspace
   "/ask": "Ask",
-  "/documents": "Evidence library",
-  "/responses": "Responses",
   "/review": "Review queue",
-  "/alerts": "Alerts",
   "/compliance": "Compliance",
   "/history": "History",
-  "/profile": "Organisation profile",
   "/team": "Team",
   // Answer builder (legacy path — URL doesn't change, label does)
   "/rfp/drafts": "Application",
@@ -126,7 +128,16 @@ export function AppTopbar() {
         </svg>
       </button>
       <div className="crumb">
-        <span>Bid Intelligence</span>
+        {isExtraPath(path) && path !== NAV_EXTRA.href ? (
+          <Link
+            href={NAV_EXTRA.href}
+            style={{ color: "inherit", textDecoration: "none" }}
+          >
+            {NAV_EXTRA.label}
+          </Link>
+        ) : (
+          <span>AI Bid Manager</span>
+        )}
         <span className="crumb-sep">›</span>
         <b>{label}</b>
       </div>
@@ -151,7 +162,7 @@ export function AppTopbar() {
             <circle cx="6.5" cy="6.5" r="5" />
             <path d="M10.5 10.5l3.5 3.5" />
           </svg>
-          <span>Search your evidence…</span>
+          <span>Search your documents…</span>
           <kbd>⌘K</kbd>
         </div>
 

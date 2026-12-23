@@ -330,7 +330,7 @@ export default async function BuyerDetailPage({
       {total > recent.length && (
         <div style={{ marginTop: 14, textAlign: "center" }}>
           <Link
-            href={`/opportunities?buyer=${encodeURIComponent(buyerName)}`}
+            href={`/all-tenders?buyer=${encodeURIComponent(buyerName)}`}
             className="btn ghost"
           >
             View all {total} notices from this buyer

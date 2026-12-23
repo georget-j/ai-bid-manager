@@ -24,6 +24,8 @@ import {
   type PolicyEntry,
   type RegisteredAddress,
 } from "@/lib/procurement/types";
+import { FOCUS_TRADE } from "@/lib/focus";
+import { toggleTrade } from "@/lib/trades";
 import {
   computeProfileSections,
   type ProfileCompletenessFields,
@@ -174,6 +176,20 @@ export function emptyForm(): ProfileForm {
     preferred_buyers: "",
     excluded_buyers: "",
     excluded_keywords: "",
+  };
+}
+
+/** The form for a business with nothing saved yet: roofing is already picked. */
+export function newProfileForm(): ProfileForm {
+  const trade = toggleTrade(
+    { cpv_codes: [], services: [], keywords: [] },
+    FOCUS_TRADE.id,
+  );
+  return {
+    ...emptyForm(),
+    cpv_codes: trade.cpv_codes.join(", "),
+    services: trade.services.join(", "),
+    keywords: trade.keywords.join(", "),
   };
 }
 
