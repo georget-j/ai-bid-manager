@@ -156,15 +156,26 @@ function shares(parts: number[], total = WIDTH): number[] {
 
 const plain = (content: Inline[]) => content.map((i) => i.text).join("");
 
-/** Wider columns for wordier cells, within reason so none gets squeezed. */
+/** Every column fits its longest word. Wordier ones share what is left. */
 function columnWidths(rows: Inline[][][]): number[] {
-  return shares(
-    rows[0].map((_, c) => {
-      const lengths = rows.map((row) => plain(row[c]).length);
-      const average = lengths.reduce((a, b) => a + b, 0) / lengths.length;
-      return Math.min(Math.max(average, 22), 80);
+  const cells = rows[0].map((_, c) => rows.map((row) => plain(row[c])));
+  const least = cells.map((column) => {
+    const longest = Math.max(
+      ...column.flatMap((text) => text.split(/\s+/)).map((w) => w.length),
+    );
+    // About 115 a letter in this size, plus the cell's side margins.
+    return Math.min(longest, 16) * 115 + 260;
+  });
+  const spare = WIDTH - least.reduce((a, b) => a + b, 0);
+  if (spare <= 0) return shares(least);
+  const extra = shares(
+    cells.map((column) => {
+      const letters = column.reduce((n, text) => n + text.length, 0);
+      return Math.min(letters / column.length, 80) + 1;
     }),
+    spare,
   );
+  return least.map((width, c) => width + extra[c]);
 }
 
 function dataTable(
