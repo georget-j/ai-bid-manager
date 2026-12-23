@@ -83,7 +83,7 @@ flowchart LR
 - **AI opportunity matching** — scored against your Organisation Profile (CPV codes, keywords, regions, contract value range, certifications)
 - **Fit analysis** — per-opportunity fit score, readiness score, bid/no-bid recommendation, risks, and missing evidence gaps
 - **Bid pipeline** — track opportunities through new-match → reviewing → bid → in-progress → awaiting-review → won/lost
-- **Alerts** — saved searches with email notifications for new matching opportunities
+- **Alerts** — a morning email of new roofing tenders in the areas a firm picks, and saved searches shown in the app
 - **Buyer intelligence** — browse buyers by region and sector
 
 ### Respond
@@ -194,7 +194,8 @@ Log in at `/login` with `demo@fortis-cyber.co.uk` / `FortisDemo2024!` to explore
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes         | Supabase anon/public key                       |
 | `SUPABASE_SERVICE_ROLE_KEY`     | Yes         | Supabase service role key — server-side only   |
 | `NEXT_PUBLIC_APP_URL`           | Recommended | App URL for CSRF origin check                  |
-| `RESEND_API_KEY`                | Optional    | Resend key for review email notifications      |
+| `RESEND_API_KEY`                | Optional    | Resend key. Turns on every email the app sends |
+| `RESEND_FROM_EMAIL`             | Optional    | Sender address, on a domain verified in Resend |
 | `DEMO_MODE`                     | Dev only    | `true` bypasses auth — never set in production |
 | `CRON_SECRET`                   | Production  | Secret for the `/api/cron/escalate` endpoint   |
 

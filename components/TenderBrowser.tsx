@@ -6,6 +6,7 @@ import Link from "next/link";
 import { listOpportunities } from "@/lib/procurement/data";
 import { getIsOperator } from "@/lib/admin-auth";
 import type { OpportunityRow } from "@/lib/procurement/types";
+import { EmailAlerts } from "@/components/EmailAlerts";
 import { FOCUS_TENDER_FILTER, focusNote } from "@/lib/focus";
 import { placeLabel } from "@/lib/procurement/places";
 
@@ -349,6 +350,8 @@ export async function TenderBrowser({
           )}
         </div>
       </form>
+
+      {roofingOnly && <EmailAlerts />}
 
       {/* Results header */}
       <div

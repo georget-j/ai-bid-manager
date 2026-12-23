@@ -7,7 +7,13 @@ const DEMO_MODE =
   process.env.DEMO_MODE === "true" && process.env.NODE_ENV !== "production";
 
 // API endpoints that never need auth
-const PUBLIC_API = ["/api/auth", "/api/health", "/api/cron"];
+const PUBLIC_API = [
+  "/api/auth",
+  "/api/health",
+  "/api/cron",
+  // Opened from an email, where the secret in the link stands in for a session.
+  "/api/email-alerts/",
+];
 // Page routes accessible without a session
 const PUBLIC_PAGES = [
   "/login",
@@ -19,6 +25,7 @@ const PUBLIC_PAGES = [
   "/pricing",
   "/services",
   "/contact",
+  "/email-alerts/",
 ];
 
 // Platform-operator-only page prefixes (global system config) — others redirect to /.
