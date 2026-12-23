@@ -359,6 +359,13 @@ export const NAV_MAIN: NavItem[] = [
   { href: "/more-portals", label: "More portals", icon: ICONS.nodes },
 ];
 
+/** At the foot of the sidebar, out of the way of the work. */
+export const NAV_PLAN: NavItem = {
+  href: "/billing",
+  label: "Your plan",
+  icon: ICONS.pound,
+};
+
 export const NAV_EXTRA: NavItem = {
   href: "/everything-else",
   label: "Everything else",
@@ -483,7 +490,6 @@ export const EXTRA_PUBLIC_PAGES = [
   { href: "/services", label: "Services" },
   { href: "/industries", label: "Industries" },
   { href: "/resources", label: "Bidding guides" },
-  { href: "/plans", label: "Monthly plans" },
 ];
 
 export const NAV_OPERATOR: NavItem[] = [

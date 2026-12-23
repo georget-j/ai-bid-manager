@@ -1,7 +1,6 @@
 import { RoutingConfigTable } from "@/components/RoutingConfigTable";
 import { IntegrationPanel } from "@/components/IntegrationPanel";
 import { ClientsAdmin } from "@/components/ClientsAdmin";
-import { WinFeesAdmin } from "@/components/WinFeesAdmin";
 import { getAuthUser } from "@/lib/supabase-server";
 
 export default async function AdminPage() {
@@ -28,11 +27,6 @@ export default async function AdminPage() {
       <section style={{ marginBottom: 48 }}>
         <div className="section-title">Client accounts</div>
         <ClientsAdmin />
-      </section>
-
-      <section style={{ marginBottom: 48 }}>
-        <div className="section-title">Win fees</div>
-        <WinFeesAdmin />
       </section>
 
       <section style={{ marginBottom: 48 }}>

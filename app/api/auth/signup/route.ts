@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getOrCreateOrgForUser, hasPendingInvite } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase";
+import { getAuthUser } from "@/lib/supabase-server";
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,11 +20,23 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = getServiceSupabase();
-    const { data, error } = await supabase.auth.admin.createUser({
+    const login = {
       email: email.toLowerCase().trim(),
       password,
       email_confirm: true,
-    });
+    };
+    // A guest becomes the new account, so the work they have done stays with
+    // them. Someone invited to a team joins that team instead.
+    const visitor = await getAuthUser().catch(() => null);
+    const keepWork =
+      visitor?.user_metadata?.is_guest === true &&
+      !(await hasPendingInvite(login.email));
+    const { data, error } = keepWork
+      ? await supabase.auth.admin.updateUserById(visitor.id, {
+          ...login,
+          user_metadata: { is_guest: false },
+        })
+      : await supabase.auth.admin.createUser(login);
 
     if (error) {
       console.error("[auth/signup]", error.message);
@@ -30,7 +44,6 @@ export async function POST(request: NextRequest) {
     }
 
     if (data.user) {
-      const { getOrCreateOrgForUser } = await import("@/lib/org");
       await getOrCreateOrgForUser(data.user.id, data.user.email ?? "").catch(
         (err) => console.error("[auth/signup] org provision failed:", err),
       );

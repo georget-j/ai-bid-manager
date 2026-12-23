@@ -8,6 +8,7 @@ import {
   NAV_EXTRA_GROUPS,
   NAV_MAIN,
   NAV_OPERATOR,
+  NAV_PLAN,
   isExtraPath,
   isNavActive,
   type NavItem,
@@ -152,6 +153,7 @@ export function AppSidebar({
         <div style={{ flex: 1 }} />
 
         <nav className="nav-section">
+          {renderItem(NAV_PLAN)}
           <button
             className="nav-item"
             onClick={() => window.dispatchEvent(new Event("show-welcome"))}

@@ -4,13 +4,20 @@ import {
   NAV_EXTRA_GROUPS,
   NAV_MAIN,
   NAV_OPERATOR,
+  NAV_PLAN,
   isExtraPath,
   isNavActive,
 } from "@/components/nav-items";
 import { CRUMB_MAP, crumbLabelFor } from "@/components/AppTopbar";
 
 const EXTRA_ITEMS = NAV_EXTRA_GROUPS.flatMap((g) => g.items);
-const ALL_ITEMS = [...NAV_MAIN, NAV_EXTRA, ...EXTRA_ITEMS, ...NAV_OPERATOR];
+const ALL_ITEMS = [
+  ...NAV_MAIN,
+  NAV_PLAN,
+  NAV_EXTRA,
+  ...EXTRA_ITEMS,
+  ...NAV_OPERATOR,
+];
 
 describe("sidebar navigation structure", () => {
   it("the main menu is only the roofing journey", () => {
@@ -148,6 +155,7 @@ describe("crumbLabelFor", () => {
       "/alerts",
       "/all-tenders",
       "/ask",
+      "/billing",
       "/buyers",
       "/buyers/crown-commercial",
       "/clients",

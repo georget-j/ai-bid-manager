@@ -1,23 +1,18 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { formatRate, isWinFeeEnabled, WIN_FEE_RATE_BPS } from "@/lib/win-fee";
+import { PriceCard } from "@/components/PriceCard";
+import { isBillingEnabled } from "@/lib/billing";
+import { PRICE } from "@/lib/price";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Pricing | AI Bid Manager",
-  description: "No win, no fee help with council roofing tenders.",
+  description: `${PRICE} a month for each company. No cut of what you win.`,
 };
 
 export default function PricingPage() {
-  // The fee is off until its terms are checked. Until then the older plans stand.
-  if (!isWinFeeEnabled()) redirect("/plans");
   return (
-    <div style={{ maxWidth: 560, margin: "0 auto", textAlign: "center" }}>
-      <div
-        className="eyebrow"
-        style={{ marginBottom: 12, color: "var(--accent)" }}
-      >
-        Pricing
-      </div>
+    <>
       <h1
         style={{
           fontFamily: "var(--font-serif)",
@@ -26,21 +21,37 @@ export default function PricingPage() {
           marginBottom: 16,
         }}
       >
-        No win, <em>no fee.</em>
+        One company, <em>one price.</em>
       </h1>
       <p
         style={{
           fontSize: 16,
           color: "var(--ink-2)",
           lineHeight: 1.7,
-          marginBottom: 24,
+          maxWidth: 540,
+          marginBottom: 32,
         }}
       >
-        {`Finding tenders and preparing your response is free. If you win, you pay ${formatRate(WIN_FEE_RATE_BPS)} of each payment you receive for the contract, as it arrives. If you don't, you pay nothing. You see and agree the terms for each tender before you download your response.`}
+        Finding roofing tenders and drafting your answers is free. Start the
+        plan when you&apos;re ready to download your response and send it.
       </p>
-      <Link href="/login" className="btn primary">
-        Get started
-      </Link>
-    </div>
+      <PriceCard>
+        <Link href="/opportunities" className="btn primary lg">
+          See open roofing tenders
+        </Link>
+        <p
+          style={{
+            fontSize: 13,
+            lineHeight: 1.6,
+            color: "var(--ink-2)",
+            margin: "14px 0 0",
+          }}
+        >
+          {isBillingEnabled()
+            ? "Paid by card each month. Cancel at any time."
+            : "We aren't charging yet, so everything is free for now."}
+        </p>
+      </PriceCard>
+    </>
   );
 }

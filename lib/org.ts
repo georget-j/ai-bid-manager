@@ -62,6 +62,18 @@ export async function requireOrgRole(
   return null;
 }
 
+/** Whether someone has been invited to a team and hasn't joined it yet. */
+export async function hasPendingInvite(email: string): Promise<boolean> {
+  const { data } = await getServiceSupabase()
+    .from("org_invitations")
+    .select("id")
+    .eq("status", "pending")
+    .ilike("email", email)
+    .gt("expires_at", new Date().toISOString())
+    .limit(1);
+  return Boolean(data?.length);
+}
+
 /** Looks up the first org the user belongs to. */
 export async function getOrgIdForUser(userId: string): Promise<string | null> {
   const supabase = getServiceSupabase();
@@ -100,6 +112,11 @@ export async function getOrCreateOrgForUser(
         .eq("org_id", existing)
         .eq("user_id", userId)
         .like("email", "guest-%@anonymous.local");
+      await supabase
+        .from("orgs")
+        .update({ name: normalizedEmail })
+        .eq("id", existing)
+        .eq("name", "Guest workspace");
     }
     return existing;
   }

@@ -12,6 +12,7 @@ import { buildChecklist, DOCUMENTS } from "@/lib/supplier-pack/checklist";
 import type { ListStatus, SupplierPack } from "@/lib/supplier-pack/types";
 import { Branding } from "./Branding";
 import { Jobs } from "./Jobs";
+import { PlanPrompt } from "@/components/PlanPrompt";
 import { Policies } from "./Policies";
 import { SafetyRecord } from "./SafetyRecord";
 import { Section, Tick } from "./ui";
@@ -27,11 +28,14 @@ export function PackEditor({
   initialPack,
   initialLogo,
   lists,
+  locked,
 }: {
   profile: OrganisationProfileRow | null;
   initialPack: SupplierPack;
   initialLogo: string | null;
   lists: Portal[];
+  /** True until the company has a plan. */
+  locked: boolean;
 }) {
   const [pack, setPack] = useState(initialPack);
   const [saving, setSaving] = useState(0);
@@ -174,6 +178,7 @@ export function PackEditor({
         onSave={save}
         hasName={hasName}
         saving={saving > 0}
+        locked={locked}
       />
 
       <Section
@@ -203,7 +208,9 @@ export function PackEditor({
           and policies. Anything you haven’t filled in is left out. Read it,
           sign and date each policy, then send it with your certificates.
         </p>
-        {hasName ? (
+        {hasName && locked ? (
+          <PlanPrompt what="download your pack" returnTo="/supplier-lists" />
+        ) : hasName ? (
           <a
             href={saving ? undefined : "/api/supplier-pack/export"}
             aria-disabled={saving > 0}
