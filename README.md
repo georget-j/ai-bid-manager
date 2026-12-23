@@ -161,29 +161,15 @@ CRON_SECRET=<random string>                        # secures the escalation cron
 
 ### 3. Database setup
 
-Run migrations in order from `supabase/migrations/` in your Supabase SQL editor:
-
-```
-001–010  core schema (vector, tables, hybrid search, rate limits, review workflow)
-011      Row Level Security policies
-012      Orgs + org_memberships
-013      Answer library
-014      RFP run questions (checkpoint/resume)
-015      Fix conflicting RLS policies
-016      Org-scoped retrieval (hybrid_search_chunks)
-017      Procurement tables (opportunities, buyers, sources, profiles, pipeline)
-018      RFP → opportunity link
-019      Compliance matrix
-020      Alert rules
-021      Tighten RLS (org-scope remaining tables)
-022+     Additional procurement and feature tables
-```
-
-Or push all at once with the Supabase CLI:
+For a local database, run every migration in `supabase/migrations/` with the Supabase
+CLI (needs Docker):
 
 ```bash
-supabase db push
+npx supabase db start
 ```
+
+The live database gets new migrations on a merge to `main`. See
+`docs/DATABASE_CHANGES.md`.
 
 ### 4. Run locally
 
