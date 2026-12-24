@@ -3,6 +3,8 @@
 import { useState, type ComponentProps } from "react";
 import type { NormalizedDocument } from "@/lib/procurement/types";
 import { BidDates } from "../BidDates";
+import type { PastJob } from "@/lib/supplier-pack/types";
+import { JobsToShow } from "./JobsToShow";
 import { MustHaves } from "./MustHaves";
 import { RequirementsSection } from "./RequirementsSection";
 import { QuestionsSection, ExportSection } from "./QuestionsSection";
@@ -125,6 +127,8 @@ export function RFPWorkflow({
   opp,
   initialDocs,
   initialUploads,
+  pastJobs,
+  initialShownJobs,
   initialCounts,
   buyerSite,
   canDownload,
@@ -133,6 +137,9 @@ export function RFPWorkflow({
   initialDocs: NormalizedDocument[];
   /** Names of the files the firm has added. */
   initialUploads: string[];
+  /** Null when the bid is for a client. */
+  pastJobs: PastJob[] | null;
+  initialShownJobs: string[];
   initialCounts: QuestionCounts;
   /** How to reach the buyer's documents. Null when the notice doesn't say. */
   buyerSite: ComponentProps<typeof BuyerSiteHelp> | null;
@@ -723,6 +730,14 @@ export function RFPWorkflow({
       )}
       {(counts.total > 0 || extractionKey > 0) && (
         <BidDates key={`dates-${extractionKey}`} opportunityId={opp.id} />
+      )}
+
+      {pastJobs && counts.total > 0 && (
+        <JobsToShow
+          opportunityId={opp.id}
+          jobs={pastJobs}
+          initialShown={initialShownJobs}
+        />
       )}
 
       {/* ── Requirements ── */}

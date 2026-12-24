@@ -21,6 +21,11 @@ import {
   type CoverFact,
 } from "@/lib/docx-kit";
 import { PRESET_SOURCE } from "@/lib/response-preset";
+import {
+  projectSheet,
+  type PhotoFiles,
+} from "@/lib/supplier-pack/project-sheets";
+import type { PastJob } from "@/lib/supplier-pack/types";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -289,6 +294,8 @@ function gapReportSection(theme: DocTheme, report: ExportGapReport): Child[] {
   ];
 }
 
+const PROJECTS_HEADING = "Our past projects";
+
 // ── Main export function ───────────────────────────────────────────────────────
 
 export async function generateResponseDocx(
@@ -301,6 +308,8 @@ export async function generateResponseDocx(
   coverFacts: CoverFact[] = [],
   /** The firm's own look. */
   theme: DocTheme = brandTheme(null),
+  /** Past jobs the firm picked for this buyer. */
+  projects: { jobs: PastJob[]; photos: PhotoFiles } | null = null,
 ): Promise<ArrayBuffer> {
   const sorted = [...questions].sort(
     (a, b) => (a.sort_order ?? Infinity) - (b.sort_order ?? Infinity) || 0,
@@ -316,6 +325,7 @@ export async function generateResponseDocx(
 
   const showHeadings = sections.length > 1;
   const showContents = sections.length > 3;
+  const showProjects = projects !== null && projects.jobs.length > 0;
   const body: Child[] = [
     ...cover(theme, {
       firm: orgName,
@@ -332,10 +342,10 @@ export async function generateResponseDocx(
         : [],
     }),
     ...(showContents
-      ? contents(
-          theme,
-          sections.map((s) => s.label),
-        )
+      ? contents(theme, [
+          ...sections.map((s) => s.label),
+          ...(showProjects ? [PROJECTS_HEADING] : []),
+        ])
       : []),
     ...(showHeadings
       ? []
@@ -347,6 +357,16 @@ export async function generateResponseDocx(
         forBuyer,
       }),
     ),
+    ...(showProjects
+      ? [
+          showHeadings
+            ? sectionHeading(theme, PROJECTS_HEADING, sections.length, true)
+            : appendixHeading(PROJECTS_HEADING),
+          ...projects.jobs.flatMap((job) =>
+            projectSheet(theme, job, projects.photos),
+          ),
+        ]
+      : []),
     ...(forBuyer || opportunity.is_form
       ? []
       : summaryAppendix(theme, sections)),

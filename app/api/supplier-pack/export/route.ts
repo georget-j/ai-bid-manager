@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requirePlan } from "@/lib/billing";
+import { photosFor } from "@/lib/job-photos";
 import { getRequestOrgId } from "@/lib/org";
 import { getOrgProfile } from "@/lib/procurement/data";
 import { getDocTheme, getSupplierPack } from "@/lib/supplier-pack/data";
@@ -41,7 +42,10 @@ export async function GET(request: NextRequest) {
   const input = { profile, pack, theme };
   const file = policy
     ? await generatePolicyDocx(policy, input)
-    : await generatePackDocx(input);
+    : await generatePackDocx({
+        ...input,
+        photos: await photosFor(orgId, pack.past_jobs),
+      });
   const name = `${profile.name} ${policy?.title ?? "supplier pack"}`
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")

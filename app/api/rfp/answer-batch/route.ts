@@ -8,6 +8,7 @@ import { verifyCitations } from "@/lib/citations";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getOrgProfile } from "@/lib/procurement/data";
+import { pastAnswerSources } from "@/lib/past-answers";
 import { getSupplierPack } from "@/lib/supplier-pack/data";
 import { firmChunk } from "@/lib/supplier-pack/facts";
 import { computeRoutingCandidates } from "@/lib/review-routing";
@@ -111,7 +112,7 @@ async function processQuestion(
   completed: CompletedAnswer[],
   orgId: string | null,
   collection: string | null,
-  firm: RetrievedChunk | null,
+  firm: RetrievedChunk[],
   rfpContext: RFPContext | undefined,
   form: FormHelp | null,
   signal: AbortSignal,
@@ -150,7 +151,7 @@ async function processQuestion(
       }),
     ]);
 
-    const retrievedChunks = firm ? [firm, ...found] : found;
+    const retrievedChunks = [...firm, ...found];
 
     // Stream the draft as it is written so the user sees progress instead of
     // a 12–25s blank wait. 'delta' carries the FULL text so far (not a diff).
@@ -385,6 +386,16 @@ export async function POST(request: NextRequest) {
               )
             : null;
 
+        const pastAnswers = firm
+          ? await pastAnswerSources(
+              orgId!,
+              null,
+              pending
+                .filter(({ q }) => q.question_class !== "requirement")
+                .map(({ q }) => q.text),
+            )
+          : () => [];
+
         const form: FormHelp | null = collection
           ? null
           : {
@@ -423,7 +434,7 @@ export async function POST(request: NextRequest) {
                 completed,
                 orgId,
                 collection,
-                firm,
+                firm ? [firm, ...pastAnswers(q.text)] : [],
                 rfpContext,
                 form,
                 abort.signal,

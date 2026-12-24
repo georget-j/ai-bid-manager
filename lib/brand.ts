@@ -97,7 +97,11 @@ export function readPng(png: Uint8Array): Logo | null {
 }
 
 /** The largest size that fits the box without stretching the logo. */
-export function fitLogo(logo: Logo, maxWidth: number, maxHeight: number) {
+export function fitLogo(
+  logo: Pick<Logo, "width" | "height">,
+  maxWidth: number,
+  maxHeight: number,
+) {
   const scale = Math.min(maxWidth / logo.width, maxHeight / logo.height);
   return {
     width: Math.max(1, Math.round(logo.width * scale)),

@@ -10,7 +10,9 @@ import {
 import { getOrgProfile } from "@/lib/procurement/data";
 import { analyseGaps } from "@/lib/evidence-gap";
 import { coverFacts } from "@/lib/profile-facts";
-import { getDocTheme } from "@/lib/supplier-pack/data";
+import { photosFor } from "@/lib/job-photos";
+import { getDocTheme, getSupplierPack } from "@/lib/supplier-pack/data";
+import { pickJobs } from "@/lib/supplier-pack/facts";
 import { requirePlan } from "@/lib/billing";
 
 interface Params {
@@ -41,7 +43,7 @@ export async function GET(request: NextRequest, { params }: Params) {
       .maybeSingle(),
     supabase
       .from("bid_pipeline")
-      .select("client_id")
+      .select("client_id, shown_jobs")
       .eq("opportunity_id", opportunityId)
       .eq("org_id", orgId)
       .maybeSingle(),
@@ -160,6 +162,16 @@ export async function GET(request: NextRequest, { params }: Params) {
       )
     : (questions as ResponseQuestion[]);
 
+  const jobs =
+    clientId || !pipelineRow?.shown_jobs?.length
+      ? []
+      : pickJobs(
+          (await getSupplierPack(orgId)).past_jobs,
+          pipelineRow.shown_jobs,
+        );
+  const projects =
+    jobs.length > 0 ? { jobs, photos: await photosFor(orgId, jobs) } : null;
+
   const docxBuffer = await generateResponseDocx(
     {
       title: opp.title ?? "Tender",
@@ -174,6 +186,7 @@ export async function GET(request: NextRequest, { params }: Params) {
     clientId ? [] : coverFacts(profile),
     // A bid for a client goes out as the client's, so it doesn't get our look.
     clientId ? undefined : await getDocTheme(orgId),
+    projects,
   );
 
   const slug = (opp.title ?? "response")
