@@ -437,10 +437,13 @@ describe("lookupCompany — Companies House mapper", () => {
 
   it("keeps the graceful note when no API key is configured", async () => {
     vi.stubEnv("COMPANIES_HOUSE_API_KEY", "");
-    const { lookupCompany } = await import("@/lib/research/registers");
+    const { canLookUpCompanies, lookupCompany } =
+      await import("@/lib/research/registers");
     const enrichment = await lookupCompany("09876543");
 
-    expect(enrichment.notes.join(" ")).toContain("COMPANIES_HOUSE_API_KEY");
+    expect(canLookUpCompanies()).toBe(false);
+    // A roofer reads this, so it can't name a setting.
+    expect(enrichment.notes.join(" ")).not.toContain("API_KEY");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

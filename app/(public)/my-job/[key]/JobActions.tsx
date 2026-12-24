@@ -6,13 +6,14 @@ import { useChange } from "./use-change";
 
 export function JobActions({
   jobKey,
-  live,
+  canAddWeek,
   open,
   publicLink,
   another,
 }: {
   jobKey: string;
-  live: boolean;
+  /** Not once a school or public body has seen the prices. */
+  canAddWeek: boolean;
   /** Not chosen, closed or refused. */
   open: boolean;
   /** What roofers see, while they can still reply. */
@@ -30,7 +31,7 @@ export function JobActions({
         </div>
       )}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-        {live && (
+        {canAddWeek && (
           <button
             className="btn"
             disabled={busy}

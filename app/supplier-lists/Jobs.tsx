@@ -73,30 +73,27 @@ const twoCol: React.CSSProperties = {
 export function Jobs({
   jobs,
   onSave,
+  onRemove,
 }: {
   jobs: PastJob[];
-  onSave: (jobs: PastJob[]) => Promise<boolean>;
+  onSave: (job: PastJob) => Promise<boolean>;
+  onRemove: (id: string) => Promise<boolean>;
 }) {
   /** Which job is being typed: an index, "new", or none. */
   const [editing, setEditing] = useState<number | "new" | null>(null);
 
-  function remove(index: number) {
-    const job = jobs[index];
+  function remove(job: PastJob) {
     if (
       job.photos?.length &&
       !confirm("Remove this job and its photos? They can't be brought back.")
     ) {
       return;
     }
-    void onSave(jobs.filter((_, i) => i !== index));
+    if (job.id) void onRemove(job.id);
   }
 
   async function save(job: PastJob) {
-    const next =
-      editing === "new"
-        ? [...jobs, job]
-        : jobs.map((j, i) => (i === editing ? job : j));
-    const saved = await onSave(next);
+    const saved = await onSave(job);
     if (saved) setEditing(null);
     return saved;
   }
@@ -155,7 +152,7 @@ export function Jobs({
                 className="btn ghost sm"
                 aria-label={`Remove ${job.work}`}
                 disabled={editing !== null}
-                onClick={() => remove(i)}
+                onClick={() => remove(job)}
               >
                 Remove
               </button>
@@ -198,6 +195,8 @@ function JobForm({
   onSave: (job: PastJob) => Promise<boolean>;
   onCancel: () => void;
 }) {
+  // Kept if a save fails, so trying again can't add the job twice.
+  const [id] = useState(() => job?.id ?? crypto.randomUUID());
   const [form, setForm] = useState<Form>(() => {
     const filled = { ...EMPTY };
     for (const key of Object.keys(EMPTY) as (keyof Form)[]) {
@@ -294,7 +293,7 @@ function JobForm({
       ) as unknown as PastJob;
       await onSave({
         ...typed,
-        id: job?.id ?? crypto.randomUUID(),
+        id,
         ...(saved.length > 0 ? { photos: saved } : {}),
       });
     } catch (error) {

@@ -150,6 +150,8 @@ Pushing to `main` deploys to production.
   account with a firm's name, and calls `requirePlan`.
 - Prices for schools and public bodies stay hidden from them until the deadline.
   Schools [must not open bids early](https://www.gov.uk/guidance/buying-procedures-and-procurement-law-for-schools/buying-high-value-things-under-the-eu-procurement-threshold).
+  Once they have seen a price, they can't give roofers another week.
+- A job approved after its date for prices gets a week from that day.
 - Nothing about a roofer is checked, so never call one vetted or approved.
 - Nothing emails the customer or the roofer about a posted job yet. Both look at the site.
 - A quote and a safety plan are typed or ticked by the firm, with no AI and nothing
