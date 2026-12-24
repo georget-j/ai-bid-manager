@@ -7,8 +7,8 @@ import type {
 } from "./types";
 import { cpvSearchPrefixes } from "./cpv";
 import { placeSearch } from "./places";
-import { patternFilter, titleSearchTerms, titleTermFilter } from "./terms";
-import type { TenderFilter } from "@/lib/focus";
+import { patternFilter, titleSearchTerms, tradeFilters } from "./terms";
+import { FOCUS_TENDER_FILTER, type TenderFilter } from "@/lib/focus";
 import { tenderFilterFor } from "@/lib/firm-jobs";
 import { getRequestOrgId } from "@/lib/org";
 
@@ -93,13 +93,7 @@ export async function listOpportunities(
     // CPV division prefix: cpv_search is space-padded so "% 72%" = a code starting with 72.
     if (sector) query = query.ilike("cpv_search", `% ${sector}%`);
     if (opts.anyOf) {
-      const filters = [
-        ...opts.anyOf.cpvPrefixes.map((p) => `cpv_search.ilike."% ${p}%"`),
-        ...opts.anyOf.titleTerms.flatMap((t) => [
-          titleTermFilter(t),
-          titleTermFilter(t, "lot_titles"),
-        ]),
-      ];
+      const filters = tradeFilters(opts.anyOf);
       const h = opts.anyOf.heritage;
       if (h) {
         const isHeritage = [
@@ -182,10 +176,11 @@ export async function listOpportunities(
 
 /** A typed place as a PostgREST filter. Quotes and backslashes are escaped. */
 function placeFilter(typed: string): string {
-  const { terms, sourceName } = placeSearch(typed);
+  const { terms, wider, sourceName } = placeSearch(typed);
   const filters = terms.map(
     (t) => `region.ilike."%${t.replace(/[\\"]/g, "\\$&")}%"`,
   );
+  if (wider) filters.push(patternFilter("region", wider));
   if (sourceName) filters.push(`source_name.eq.${sourceName}`);
   return filters.join(",");
 }
@@ -225,6 +220,7 @@ export async function listCandidatesForProfile(
 ): Promise<OpportunityRow[]> {
   const live = { status: "active", deadline: "open", limit };
   const cpvPrefixes = cpvSearchPrefixes(profile.cpv_codes);
+  const focusPrefixes = FOCUS_TENDER_FILTER.cpvPrefixes;
   const titleTerms = titleSearchTerms([
     ...profile.services,
     ...profile.keywords,
@@ -236,6 +232,9 @@ export async function listCandidatesForProfile(
           anyOf: {
             cpvPrefixes,
             titleTerms,
+            described: cpvPrefixes.some((p) => focusPrefixes.includes(p))
+              ? FOCUS_TENDER_FILTER.described
+              : undefined,
             heritage: tenderFilterFor(profile).heritage,
           },
         })

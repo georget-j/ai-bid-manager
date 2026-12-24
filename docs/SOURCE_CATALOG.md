@@ -60,7 +60,10 @@ Above that, "Coming up" (`lib/coming-up.ts`) lists:
 
 Older Find a Tender notices were stored without these details.
 `lib/procurement/fill-in.ts` reads the roofing ones again, up to 40 in each run, and
-marks each with `details_read_at`. Contracts Finder and Scottish awards older than 90
+marks each with `details_read_at`. It does the same for open jobs in every trade that
+have no last day or no value: when firms apply first and price later, the last day is
+in `expressionOfInterestDeadline`, and some buyers only give the value with VAT, which
+we then show as it is. Contracts Finder and Scottish awards older than 90
 days are not filled in.
 
 ## Buildings given repair money

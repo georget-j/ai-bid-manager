@@ -538,18 +538,38 @@ export function isInPlaces(tender: Place, wanted: string[]): boolean | null {
   return places.some((p) => p.region === null) ? null : false;
 }
 
+/** Finds these regions as a whole, their country and the UK. */
+function widerThan(regions: Region[]): string | undefined {
+  if (regions.length === 0) return undefined;
+  const codes = ["(UK|TL)", ...regions.map((r) => `(UK|TL)${r.letter}`)];
+  const names = [
+    "United Kingdom",
+    ...regions.flatMap((r) => [r.name, r.country, ...r.also]),
+  ];
+  // A code can be one of a list. A name must be all there is, because "Swindon,
+  // South West England" is only Swindon.
+  const plain = unique(names).map((n) => n.replace(/[()]/g, "\\$&"));
+  return `(^|, )(${codes.join("|")})(,|$)|^(${plain.join("|")})$`;
+}
+
 /**
  * What to look for in the stored place when someone types `typed`: a region, a
  * county, a city or a postcode. Codes are matched anywhere in it because it can
- * be a list.
+ * be a list. Work across a whole region, or the whole UK, takes in every place in
+ * it, so that is found too.
  */
 export function placeSearch(typed: string): {
   terms: string[];
+  /** A pattern for the wider areas the place is in. */
+  wider?: string;
   /** Also take everything from this source. */
   sourceName?: string;
 } {
-  const want = lower(regionOfPostcode(typed) ?? typed);
-  const terms = [typed.trim()];
+  const postcodeRegion = regionOfPostcode(typed);
+  const want = lower(postcodeRegion ?? typed);
+  // A postcode isn't in the stored place, and "L2" is part of Swansea's code.
+  const terms = [postcodeRegion ?? typed.trim()];
+  const around: Region[] = [];
   let sourceName: string | undefined;
   if (want.length < 3) return { terms };
   for (const r of REGIONS) {
@@ -559,19 +579,25 @@ export function placeSearch(typed: string): {
     ) {
       terms.push(`UK${r.letter}`, `TL${r.letter}`, ...namesIn(r));
       if (r.name === "Scotland") sourceName = "public-contracts-scotland";
+      around.push(r);
       continue;
     }
     for (const [digit, a] of Object.entries(r.areas)) {
       if ([a.name, ...(a.also ?? [])].some((n) => mentionsTerm(n, want))) {
-        terms.push(`UK${r.letter}${digit}`, `TL${r.letter}${digit}`);
+        terms.push(`UK${r.letter}${digit}`, `TL${r.letter}${digit}`, a.name);
+        around.push(r);
       }
     }
   }
   // "Derby" already finds "Derbyshire".
-  const short = unique(terms).filter(
-    (t, _, all) => !all.some((o) => o !== t && lower(t).includes(lower(o))),
+  const short = terms.filter(
+    (t, i) =>
+      !terms.some(
+        (o, j) =>
+          lower(t).includes(lower(o)) && (lower(t) !== lower(o) || j < i),
+      ),
   );
-  return { terms: short, sourceName };
+  return { terms: short, wider: widerThan(around), sourceName };
 }
 
 /** The region a UK postcode is in. A few areas cross a border; we take the larger side. */

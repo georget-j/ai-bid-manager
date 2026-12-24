@@ -33,6 +33,28 @@ export function patternFilter(column: string, pattern: string): string {
   return `${column}.imatch."${sql.replace(/[\\"]/g, "\\$&")}"`;
 }
 
+/** PostgREST filters for a TenderFilter's trade, for a query's `or`. */
+export function tradeFilters(filter: {
+  cpvPrefixes: string[];
+  titleTerms: string[];
+  described?: { cpvPrefixes: string[]; roofWork: string };
+}): string[] {
+  const under = (p: string) => `cpv_search.ilike."% ${p}%"`;
+  const { described } = filter;
+  return [
+    ...filter.cpvPrefixes.map(under),
+    ...filter.titleTerms.flatMap((t) => [
+      titleTermFilter(t),
+      titleTermFilter(t, "lot_titles"),
+    ]),
+    ...(described
+      ? [
+          `and(or(${described.cpvPrefixes.map(under).join(",")}),${patternFilter("description", described.roofWork)})`,
+        ]
+      : []),
+  ];
+}
+
 /**
  * The same rule as mentionsTerm, as a PostgREST filter on a column. \m is
  * Postgres's start-of-word. Inside PostgREST's quoted values, backslashes and
