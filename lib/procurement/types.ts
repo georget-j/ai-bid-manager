@@ -1,3 +1,5 @@
+import type { OwnJobDetails } from "@/lib/own-jobs";
+
 export type ProcurementSourceName =
   | "find-tender"
   | "contracts-finder"
@@ -140,6 +142,9 @@ export interface OpportunityRow {
   lot_titles?: string | null;
   documents: NormalizedDocument[] | null;
   raw_json: unknown | null;
+  /** The firm that added this job itself. Null for a public notice. */
+  added_by_org_id?: string | null;
+  own_job?: OwnJobDetails | null;
   /** The notice to show instead: a newer version, the award, or another source's copy. */
   replaced_by?: string | null;
   replaced_reason?: "updated" | "awarded" | "duplicate" | null;

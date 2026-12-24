@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
-import { addToPipeline } from "@/lib/procurement/data";
+import { addToPipeline, getOpportunity } from "@/lib/procurement/data";
 
 interface Params {
   params: Promise<{ id: string }>;
@@ -23,6 +23,10 @@ export async function POST(request: NextRequest, { params }: Params) {
     clientId = body.client_id ?? null;
   } catch {
     // no body — fine, clientId stays null
+  }
+
+  if (!(await getOpportunity(id))) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
   try {

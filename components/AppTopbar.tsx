@@ -18,6 +18,7 @@ export const CRUMB_MAP: Record<string, string> = {
   "/opportunities": "Find work",
   "/my-opportunities": "Best for you",
   "/pipeline": "My bids",
+  "/pipeline/add": "Add a job",
   "/responses": "Answer a buyer's form",
   "/documents": "My documents",
   "/profile": "My business",

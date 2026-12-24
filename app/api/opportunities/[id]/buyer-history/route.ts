@@ -1,6 +1,7 @@
 import { placeLabel } from "@/lib/procurement/places";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
+import { visibleTo } from "@/lib/own-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
     .from("opportunities")
     .select("buyer_name, buyer_identifier, buyer_region, source_url, cpv_codes")
     .eq("id", opportunityId)
+    .or(visibleTo(orgId))
     .maybeSingle();
 
   if (!opp?.buyer_name) {
@@ -36,6 +38,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
     )
     .eq("buyer_name", opp.buyer_name)
     .neq("id", opportunityId)
+    .is("added_by_org_id", null)
     .order("published_at", { ascending: false })
     .limit(50);
 

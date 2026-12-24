@@ -10,6 +10,7 @@ import { placeSearch } from "./places";
 import { patternFilter, titleSearchTerms, titleTermFilter } from "./terms";
 import type { TenderFilter } from "@/lib/focus";
 import { tenderFilterFor } from "@/lib/firm-jobs";
+import { getRequestOrgId } from "@/lib/org";
 
 // ── Opportunities ─────────────────────────────────────────────────────────────
 
@@ -75,7 +76,9 @@ export async function listOpportunities(
   function filtered(select: { count?: "exact" | "estimated"; head?: boolean }) {
     let query = supabase
       .from("opportunities")
-      .select(opts.full ? "*" : LIST_COLUMNS, select);
+      .select(opts.full ? "*" : LIST_COLUMNS, select)
+      // Jobs firms added themselves are private.
+      .is("added_by_org_id", null);
 
     // One row per tender: leave out older versions and other sources' copies.
     if (!status || status === "active" || status === "planned") {
@@ -245,6 +248,7 @@ export async function listCandidatesForProfile(
   return [...byId.values()];
 }
 
+/** Null for a job another firm added itself, as if it didn't exist. */
 export async function getOpportunity(
   id: string,
 ): Promise<OpportunityRow | null> {
@@ -255,7 +259,10 @@ export async function getOpportunity(
     .eq("id", id)
     .single();
   if (error) return null;
-  return data as OpportunityRow;
+  const opp = data as OpportunityRow;
+  if (opp.added_by_org_id && opp.added_by_org_id !== (await getRequestOrgId()))
+    return null;
+  return opp;
 }
 
 // ── Pipeline ──────────────────────────────────────────────────────────────────

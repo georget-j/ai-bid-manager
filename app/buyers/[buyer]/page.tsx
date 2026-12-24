@@ -78,6 +78,7 @@ export default async function BuyerDetailPage({
     )
     .eq("buyer_name", buyerName)
     .is("replaced_by", null)
+    .is("added_by_org_id", null)
     .order("published_at", { ascending: false, nullsFirst: false })
     .limit(1000);
 

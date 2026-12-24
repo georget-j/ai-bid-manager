@@ -96,6 +96,7 @@ export async function dropAlreadyListed(
       .from("opportunities")
       .select("title, buyer_name, deadline_at, procurement_stage")
       .neq("source_name", opps[0].sourceName)
+      .is("added_by_org_id", null)
       .gte(
         "deadline_at",
         new Date(Math.min(...deadlines) - 2 * DAY_MS).toISOString(),
@@ -186,6 +187,7 @@ export async function markDuplicates(
         "id, source_name, title, buyer_name, deadline_at, procurement_stage, replaced_by",
       )
       .in("status", ["active", "planned"])
+      .is("added_by_org_id", null)
       .gt("deadline_at", new Date().toISOString())
       .or("replaced_by.is.null,replaced_reason.eq.duplicate")
       .order("id")

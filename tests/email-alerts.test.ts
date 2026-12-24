@@ -43,6 +43,7 @@ vi.mock("@/lib/supabase-service", () => ({
         limit: () => q,
         eq: (c: string, v: unknown) => where((r) => r[c] === v),
         neq: (c: string, v: unknown) => where((r) => r[c] !== v),
+        is: (c: string, v: null) => where((r) => (r[c] ?? null) === v),
         in: (c: string, v: unknown[]) => where((r) => v.includes(r[c])),
         gte: (c: string, v: string) =>
           where((r) => r[c] != null && String(r[c]) >= v),
