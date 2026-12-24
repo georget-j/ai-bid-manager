@@ -252,7 +252,11 @@ export async function TenderBrowser({
           {roofingOnly ? (
             <>
               Open roofing jobs from councils and other public buyers, soonest
-              deadline first.
+              deadline first. You can also see{" "}
+              <Link href="/local-buyers" style={{ color: "var(--accent)" }}>
+                jobs coming up
+              </Link>
+              .
             </>
           ) : (
             <>

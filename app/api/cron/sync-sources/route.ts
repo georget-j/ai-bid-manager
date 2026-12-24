@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { fillInRoofingDetails } from "@/lib/procurement/fill-in";
 import { rereadOldNotices, syncSource } from "@/lib/procurement/sync";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { pruneRawReceipts } from "@/lib/catalog-retention";
@@ -91,6 +92,17 @@ export async function GET(request: NextRequest) {
         },
   );
 
+  const timeLeft = () => OVERALL_BUDGET_MS - (Date.now() - startedAt);
+
+  // ── Details missing from older roofing notices ───────────────────────────
+  const filledIn =
+    timeLeft() < 60_000
+      ? 0
+      : await fillInRoofingDetails(45_000).catch((err) => {
+          console.error("[cron/sync-sources]", err);
+          return 0;
+        });
+
   // ── Old notices to read again after a parser change ──────────────────────
   // Only once the new ones are in, with whatever time is left.
   const reread: Array<Record<string, unknown>> = [];
@@ -99,14 +111,15 @@ export async function GET(request: NextRequest) {
     .select("name")
     .eq("enabled", true)
     .not("reread_from", "is", null);
-  for (const { name } of toReread ?? []) {
+  for (const [i, { name }] of (toReread ?? []).entries()) {
     const connector = CONNECTORS.find((c) => c.sourceName === name);
-    const remaining = OVERALL_BUDGET_MS - (Date.now() - startedAt);
-    if (!connector || remaining < 30_000) continue;
+    // An even share, so one slow source can't hold up the others.
+    const share = timeLeft() / (toReread!.length - i);
+    if (!connector || share < 30_000) continue;
     try {
       const res = await rereadOldNotices(connector, {
         maxPages: MAX_PAGES,
-        timeBudgetMs: remaining,
+        timeBudgetMs: share,
       });
       if (res) {
         reread.push({
@@ -121,7 +134,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  if (enabled.length === 0 && reread.length === 0) {
+  if (enabled.length === 0 && reread.length === 0 && filledIn === 0) {
     return NextResponse.json({
       message: "Nothing is due",
       results: [],
@@ -228,6 +241,7 @@ export async function GET(request: NextRequest) {
     ok: true,
     results,
     reread,
+    filledIn,
     catchUp,
     copiesChanged,
     listPagesChecked: await listPages,

@@ -500,6 +500,7 @@ function toOpportunityRow(opp: NormalizedOpportunity): Record<string, unknown> {
     contract_end_at: opp.contractEndAt ?? null,
     winners: opp.winners ?? null,
     how_bought: opp.howBought ?? null,
+    expected_at: opp.expectedAt ?? null,
     framework_flag: opp.frameworkFlag ?? false,
     lots: opp.lots ?? null,
     documents: opp.documents ?? null,
