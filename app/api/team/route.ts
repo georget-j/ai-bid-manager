@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
-import { getRequestOrgId, requireOrgRole } from "@/lib/org";
+import {
+  canManageRole,
+  getRequestOrgId,
+  getRequestOrgRole,
+  OWNERS_ONLY,
+  requireOrgRole,
+} from "@/lib/org";
 import { getAuthUser } from "@/lib/supabase-server";
 import { getServiceSupabase } from "@/lib/supabase-service";
 
@@ -63,6 +69,10 @@ export async function POST(request: NextRequest) {
   const role = (
     ROLES.includes(body.role as Role) ? body.role : "member"
   ) as Role;
+
+  if (!canManageRole(await getRequestOrgRole(), role)) {
+    return NextResponse.json({ error: OWNERS_ONLY }, { status: 403 });
+  }
 
   if (!email || !email.includes("@")) {
     return NextResponse.json(

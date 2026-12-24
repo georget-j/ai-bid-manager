@@ -147,6 +147,10 @@ export default function TeamPage() {
   }
 
   const members = data?.members ?? [];
+  // Only an owner decides who the owners are. The server checks this too.
+  const isOwner = members.some(
+    (m) => m.user_id === data?.currentUserId && m.role === "owner",
+  );
   const invitations = data?.invitations ?? [];
 
   return (
@@ -161,8 +165,8 @@ export default function TeamPage() {
         </h1>
         <p className="subtitle">
           Invite colleagues into your organisation and manage their roles.
-          Owners and admins can manage the team; members can use the tools but
-          not change the team.
+          Owners and admins can manage the team, but only an owner can change
+          who the owners are. Members can use the tools but not change the team.
         </p>
       </div>
 
@@ -207,7 +211,7 @@ export default function TeamPage() {
           >
             <option value="member">Member</option>
             <option value="admin">Admin</option>
-            <option value="owner">Owner</option>
+            {isOwner && <option value="owner">Owner</option>}
           </select>
           <button
             type="submit"
@@ -230,8 +234,8 @@ export default function TeamPage() {
             }}
           >
             <p style={{ color: "var(--muted)", marginBottom: 4 }}>
-              Share this link — the invitee signs in with the invited email to
-              join:
+              Send them this link. They create an account, or sign in, with the
+              email address you invited:
             </p>
             <code
               style={{
@@ -287,6 +291,7 @@ export default function TeamPage() {
             <select
               className="input"
               value={m.role}
+              disabled={!isOwner && m.role === "owner"}
               onChange={(e) => changeRole(m.id, e.target.value as Role)}
               style={{
                 width: 120,
@@ -298,10 +303,13 @@ export default function TeamPage() {
             >
               <option value="member">Member</option>
               <option value="admin">Admin</option>
-              <option value="owner">Owner</option>
+              {(isOwner || m.role === "owner") && (
+                <option value="owner">Owner</option>
+              )}
             </select>
             <button
               className="btn ghost"
+              disabled={!isOwner && m.role === "owner"}
               onClick={() => removeMember(m.id)}
               style={{ fontSize: 12, padding: "4px 10px", flexShrink: 0 }}
             >
