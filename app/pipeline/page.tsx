@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { BID_STAGES, bidStage } from "@/lib/bid-stages";
 import { byDeadline, daysUntil, formatDaysLeft } from "@/lib/dates";
+import { formatNext, nextMoment, type NextDate } from "@/lib/bid-dates";
 import { ownJobLabel, type OwnJobDetails } from "@/lib/own-jobs";
 import type { BidPipelineStatus } from "@/lib/procurement/types";
 
@@ -22,6 +23,10 @@ interface Bid {
   question_count: number;
   answered_count: number;
   first_matrix_id: string | null;
+  /** A site visit or the like that comes before the deadline. */
+  next_date: NextDate | null;
+  /** Must-haves the firm falls short on. */
+  short_count: number;
 }
 
 /** Answers started from a buyer's form instead of a tender on the site. */
@@ -130,7 +135,10 @@ export default function MyBidsPage() {
   const current = shown
     .filter((b) => !bidStage(b.status).done)
     .sort((a, b) =>
-      byDeadline(a.opportunity?.deadline_at, b.opportunity?.deadline_at),
+      byDeadline(
+        nextMoment(a.opportunity?.deadline_at, a.next_date),
+        nextMoment(b.opportunity?.deadline_at, b.next_date),
+      ),
     );
   const finished = shown.filter((b) => bidStage(b.status).done);
   const onBoard = new Set(bids.map((b) => b.opportunity_id));
@@ -192,6 +200,27 @@ export default function MyBidsPage() {
               </>
             )}
           </div>
+          {!stage.done && stage.key !== "submitted" && bid.next_date && (
+            <div
+              style={{
+                ...meta,
+                color:
+                  bid.next_date.days === null || bid.next_date.days <= 7
+                    ? "var(--danger)"
+                    : "var(--ink-2)",
+                fontWeight: 600,
+              }}
+            >
+              {formatNext(bid.next_date)}
+            </div>
+          )}
+          {!stage.done && stage.key !== "submitted" && bid.short_count > 0 && (
+            <div style={{ ...meta, color: "var(--danger)" }}>
+              {bid.short_count === 1
+                ? "1 must-have falls short"
+                : `${bid.short_count} must-haves fall short`}
+            </div>
+          )}
           {rowError === bid.id && (
             <p role="alert" style={{ ...meta, color: "var(--danger)" }}>
               That didn&apos;t save. Try again.
