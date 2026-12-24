@@ -6,6 +6,8 @@ import { UK_REGIONS } from "@/app/profile/form-state";
 import { comingUpIn, type ComingJob } from "@/lib/coming-up";
 import { writeIntroduction, type LetterAbout } from "@/lib/introduction";
 import { buyersIn, type BoughtJob, type LocalBuyer } from "@/lib/buyers-near";
+import { fundedIn, type FundedBuilding } from "@/lib/repair-grants/funded";
+import { FUNDERS } from "@/lib/repair-grants/funders";
 import type {
   HowBought,
   OrganisationProfileRow,
@@ -14,7 +16,11 @@ import type { SupplierPack } from "@/lib/supplier-pack/types";
 
 const FIRST = 10;
 const FIRST_COMING = 3;
+const FIRST_FUNDED = 3;
 const FIRST_JOBS = 5;
+/** Its terms don't let us copy the list, so we send people to it. */
+const HISTORIC_ENGLAND_LIST =
+  "https://historicengland.org.uk/advice/grants/what-we-fund/places-of-worship-renewal-fund/projects-2026/";
 const MINE = "mine";
 const ANYWHERE = "anywhere";
 
@@ -79,11 +85,13 @@ function summary(jobs: BoughtJob[]): string {
 export function BuyerList({
   buyers,
   coming,
+  funded,
   profile,
   pack,
 }: {
   buyers: LocalBuyer[];
   coming: ComingJob[];
+  funded: FundedBuilding[];
   profile: OrganisationProfileRow | null;
   pack: SupplierPack;
 }) {
@@ -91,10 +99,15 @@ export function BuyerList({
   const [area, setArea] = useState(mine.length > 0 ? MINE : ANYWHERE);
   const [showAll, setShowAll] = useState(false);
   const [allComing, setAllComing] = useState(false);
-  const [here, comingHere] = useMemo(() => {
+  const [allFunded, setAllFunded] = useState(false);
+  const [here, comingHere, fundedHere] = useMemo(() => {
     const wanted = area === MINE ? mine : area === ANYWHERE ? [] : [area];
-    return [buyersIn(buyers, wanted), comingUpIn(coming, wanted)];
-  }, [buyers, coming, area, mine]);
+    return [
+      buyersIn(buyers, wanted),
+      comingUpIn(coming, wanted),
+      fundedIn(funded, wanted),
+    ];
+  }, [buyers, coming, funded, area, mine]);
   const shown = showAll ? here : here.slice(0, FIRST);
   const shownComing = allComing
     ? comingHere
@@ -119,6 +132,7 @@ export function BuyerList({
             setArea(e.target.value);
             setShowAll(false);
             setAllComing(false);
+            setAllFunded(false);
           }}
           style={{ width: "auto", minWidth: 0, flex: "0 1 240px" }}
         >
@@ -154,6 +168,53 @@ export function BuyerList({
         >
           Show {comingHere.length - shownComing.length} more
         </button>
+      )}
+
+      {fundedHere.length > 0 && (
+        <>
+          <h2 style={{ ...heading, marginTop: 32 }}>Given repair money</h2>
+          <p style={{ ...small, color: "var(--muted)", marginBottom: 12 }}>
+            Buildings with a grant for work that includes the roof. Some will
+            already have a roofer, so ask soon.
+          </p>
+          <div className="card" style={{ overflow: "hidden" }}>
+            {(allFunded ? fundedHere : fundedHere.slice(0, FIRST_FUNDED)).map(
+              (grant) => (
+                <FundedRow
+                  key={grant.id}
+                  grant={grant}
+                  profile={profile}
+                  pack={pack}
+                />
+              ),
+            )}
+          </div>
+          {!allFunded && fundedHere.length > FIRST_FUNDED && (
+            <button
+              type="button"
+              className="btn"
+              style={{ marginTop: 14 }}
+              onClick={() => setAllFunded(true)}
+            >
+              Show {fundedHere.length - FIRST_FUNDED} more
+            </button>
+          )}
+          <p style={{ ...small, color: "var(--muted)", marginTop: 14 }}>
+            More churches in England:{" "}
+            <a
+              href={HISTORIC_ENGLAND_LIST}
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: "var(--accent)" }}
+            >
+              see Historic England’s list ↗
+            </a>
+            .
+            <br />
+            Contains public sector information licensed under the Open
+            Government Licence v3.0.
+          </p>
+        </>
       )}
 
       <h2 style={{ ...heading, marginTop: 32 }}>Buyers</h2>
@@ -365,6 +426,94 @@ function ComingRow({
   );
 }
 
+function FundedRow({
+  grant,
+  profile,
+  pack,
+}: {
+  grant: FundedBuilding;
+  profile: OrganisationProfileRow | null;
+  pack: SupplierPack;
+}) {
+  const [writing, setWriting] = useState(false);
+  const funder = FUNDERS[grant.list_name];
+  return (
+    <section
+      style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)" }}
+    >
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 12,
+          alignItems: "flex-start",
+        }}
+      >
+        <div style={{ flex: "1 1 240px", minWidth: 0 }}>
+          <h3
+            style={{
+              fontSize: 16,
+              fontWeight: 600,
+              margin: 0,
+              overflowWrap: "anywhere",
+            }}
+          >
+            {grant.project}
+          </h3>
+          <p style={{ ...small, color: "var(--muted)" }}>
+            {[grant.recipient, grant.council ?? grant.region]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <p style={{ ...small, color: "var(--ink-2)" }}>
+            {grant.amount ? `Given ${money(grant.amount)}` : "Given a grant"} by{" "}
+            <a
+              href={funder.url}
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: "var(--accent)" }}
+            >
+              {funder.name} ↗
+            </a>{" "}
+            in {month(grant.awarded_on)}.
+          </p>
+          {grant.roof_work && (
+            <p style={{ ...small, color: "var(--ink-2)" }}>
+              “{grant.roof_work}”
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          className="btn sm"
+          aria-expanded={writing}
+          aria-label={`Introduce yourself to ${grant.recipient}`}
+          onClick={() => setWriting((w) => !w)}
+        >
+          {writing ? "Close letter" : "Introduce yourself"}
+        </button>
+      </div>
+      {writing && (
+        <Letter
+          to={grant.recipient}
+          about={grant}
+          notice={null}
+          whoToAsk={
+            grant.building === "school"
+              ? "look for the school business manager on the school’s website."
+              : grant.building === "church"
+                ? "look for the churchwarden or office on the church’s website or page."
+                : "look for the person running the project on their website."
+          }
+          scottish={false}
+          profile={profile}
+          pack={pack}
+        />
+      )}
+    </section>
+  );
+}
+
 function Job({ job }: { job: BoughtJob }) {
   const others = job.winners.length - 2;
   return (
@@ -412,6 +561,7 @@ function Letter({
   to,
   about,
   notice,
+  whoToAsk = "look for “procurement” or “doing business with us” on their website.",
   scottish,
   profile,
   pack,
@@ -419,6 +569,8 @@ function Letter({
   to: string;
   about: LetterAbout;
   notice: string | null | undefined;
+  /** Where to look for a contact when there is no notice. */
+  whoToAsk?: string;
   scottish: boolean;
   profile: OrganisationProfileRow | null;
   pack: SupplierPack;
@@ -495,7 +647,7 @@ function Letter({
             usually gives a contact for the buying team.
           </>
         ) : (
-          "look for “procurement” or “doing business with us” on their website."
+          whoToAsk
         )}{" "}
         Fill in anything in [brackets] first.
       </p>

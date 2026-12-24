@@ -1,5 +1,6 @@
 import { FIND_WORK_TABS, PageTabs } from "@/components/PageTabs";
 import { listLocalWork } from "@/lib/local-buyers";
+import { listFundedBuildings } from "@/lib/repair-grants/data";
 import { getRequestOrgId } from "@/lib/org";
 import { getOrgProfile } from "@/lib/procurement/data";
 import { getSupplierPack } from "@/lib/supplier-pack/data";
@@ -12,12 +13,16 @@ export const metadata = { title: "Coming up and buyers" };
 
 export default async function LocalBuyersPage() {
   const orgId = await getRequestOrgId();
-  const [profile, pack, work] = await Promise.all([
+  const [profile, pack, work, funded] = await Promise.all([
     orgId ? getOrgProfile(orgId) : null,
     orgId ? getSupplierPack(orgId) : EMPTY_PACK,
     listLocalWork().catch((error) => {
       console.error(error);
       return null;
+    }),
+    listFundedBuildings().catch((error) => {
+      console.error(error);
+      return [];
     }),
   ]);
   return (
@@ -38,7 +43,7 @@ export default async function LocalBuyersPage() {
           We couldn’t load the buyers. Try again in a minute.
         </p>
       ) : (
-        <BuyerList {...work} profile={profile} pack={pack} />
+        <BuyerList {...work} funded={funded} profile={profile} pack={pack} />
       )}
     </div>
   );

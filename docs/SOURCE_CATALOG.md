@@ -14,6 +14,7 @@ taken on 22 December 2026.
 | ProContract | Public web pages | about 11 a day, 600 open | Daily |
 | Grant sources | See `lib/grants/connectors/` | not measured | Daily |
 | Supplier lists | From the notices above, and buyers' own pages. See below | | Hourly, and weekly |
+| Repair grants | Funders' own files. See below | about 40 roofs a year, and 114 schools in 2026 | Weekly |
 | Other portals | By hand, `manual_sources` table | | Every 30 days |
 
 About three quarters of the tender notices are awards, not work to bid for.
@@ -61,6 +62,29 @@ Older Find a Tender notices were stored without these details.
 `lib/procurement/fill-in.ts` reads the roofing ones again, up to 40 in each run, and
 marks each with `details_read_at`. Contracts Finder and Scottish awards older than 90
 days are not filled in.
+
+## Buildings given repair money
+
+"Given repair money" on `/local-buyers` lists buildings with a grant for work that
+includes the roof. `lib/repair-grants/` looks at two lists once a week, on the same
+timer, and reads one again only when the file's address changes. Both are under the
+Open Government Licence, which asks for the line of credit on the page.
+
+| List | New edition | Shown for |
+| --- | --- | --- |
+| National Lottery Heritage Fund, all grants since 2013 | Every quarter | 12 months after the award |
+| Condition Improvement Fund, schools and colleges in England | May, and appeals in summer | 4 months |
+
+Schools are shown for less time because they must usually finish by the next March, so
+most have a roofer by the autumn. How long to show each is our judgement
+(`FRESH_DAYS`). The lists give no contact, and the school list gives no amounts.
+
+Left out, checked on 24 December 2026:
+
+- **Historic England's Places of Worship Renewal Fund list.** Its website terms don't
+  allow copying without written consent, so the page links to it. Don't store it.
+- **National Churches Trust.** Free to reuse, but its newest award is from November 2024.
+- **Historic Environment Scotland.** Free to reuse, but it comes out once a year.
 
 ## How supplier lists stay current
 
