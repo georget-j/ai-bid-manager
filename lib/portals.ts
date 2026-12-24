@@ -34,7 +34,17 @@ export interface Portal {
   found_automatically: boolean;
   /** When a check found a change that the facts above may not include. */
   page_changed_on: string | null;
+  /** Set when a closed list asked for firms again, with the notice that said so. */
+  reopened_on: string | null;
+  /** The last day of that round. Null when it has none. */
+  round_closes_on: string | null;
+  round_url: string | null;
 }
+
+const COLUMNS =
+  "kind, name, url, area, what, how, asks, needs, fee, places, closes_on, " +
+  "is_open, opens_next, source_url, checked_on, found_automatically, " +
+  "page_changed_on, reopened_on, round_closes_on, round_url";
 
 export async function listPortals(): Promise<{
   supplierLists: Portal[];
@@ -44,11 +54,7 @@ export async function listPortals(): Promise<{
 }> {
   const { data, error } = await getServiceSupabase()
     .from("manual_sources")
-    .select(
-      "kind, name, url, area, what, how, asks, needs, fee, places, closes_on, " +
-        "is_open, opens_next, source_url, checked_on, found_automatically, " +
-        "page_changed_on",
-    )
+    .select(COLUMNS)
     .order("position");
   if (error) throw new Error(`Failed to list portals: ${error.message}`);
   const rows = (data ?? []) as unknown as Array<Portal & { kind: string }>;
@@ -58,4 +64,16 @@ export async function listPortals(): Promise<{
     portals,
     checkedOn: portals.map((r) => r.checked_on).sort()[0] ?? "",
   };
+}
+
+/** Lists that have ever opened again. isReopened says which still are. */
+export async function listReopened(): Promise<Portal[]> {
+  const { data, error } = await getServiceSupabase()
+    .from("manual_sources")
+    .select(COLUMNS)
+    .eq("kind", "supplier-list")
+    .not("reopened_on", "is", null)
+    .order("reopened_on", { ascending: false });
+  if (error) throw new Error(`Failed to list reopened: ${error.message}`);
+  return (data ?? []) as unknown as Portal[];
 }

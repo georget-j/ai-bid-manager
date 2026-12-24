@@ -16,9 +16,12 @@ import {
   coversPlaces,
   isKnownAsk,
   isOpen,
+  isReopened,
   matchList,
+  reopenedFor,
   sortMatches,
 } from "@/lib/supplier-pack/match";
+import { nextCertificates } from "@/lib/supplier-pack/next-certificate";
 import { EMPTY_PACK } from "@/lib/supplier-pack/types";
 
 vi.mock("@/lib/procurement/data", () => ({ listOpportunities: vi.fn() }));
@@ -32,6 +35,9 @@ const list = (fields: Partial<Portal>) =>
     places: "UK",
     closes_on: null,
     is_open: true,
+    reopened_on: null,
+    round_closes_on: null,
+    round_url: null,
     ...fields,
   }) as Portal;
 
@@ -145,6 +151,103 @@ describe("which lists show", () => {
     expect(covers("UK", "Scotland")).toBe(true);
     expect(covers(null, "Scotland")).toBe(true);
     expect(covers("UKL24")).toBe(true);
+  });
+});
+
+describe("a list that opened again", () => {
+  const back = (fields: Partial<Portal> = {}) =>
+    list({
+      name: "Back",
+      url: "https://a.example/back",
+      is_open: false,
+      reopened_on: "2026-12-10",
+      round_closes_on: "2027-01-15",
+      ...fields,
+    });
+
+  it("is open until the round's last day, then closed again", () => {
+    expect(isOpen(back(), NOW)).toBe(true);
+    expect(isOpen(back(), new Date("2027-01-16T00:00:00Z"))).toBe(false);
+  });
+
+  it("stops being news after a while when it stays open for good", () => {
+    const stays = (reopened_on: string) =>
+      back({ is_open: true, round_closes_on: null, reopened_on });
+    expect(isReopened(stays("2026-12-10"), NOW)).toBe(true);
+    expect(isReopened(stays("2026-09-10"), NOW)).toBe(false);
+    expect(isOpen(stays("2026-09-10"), NOW)).toBe(true);
+  });
+
+  it("comes first", () => {
+    const m = [list({ name: "Ready", asks: ["ssip"] }), back()].map((l) =>
+      matchList(l, firm({ accreditations: ["CHAS"] }), NOW),
+    );
+    expect(sortMatches(m, NOW)[0].list.name).toBe("Back");
+  });
+
+  it("is shown to firms that work there and haven't applied", () => {
+    const shown = (
+      regions: string[],
+      progress: Record<string, "applied" | "joined"> = {},
+    ) =>
+      reopenedFor([back({ places: "UKL" })], { regions, progress }, NOW).length;
+    expect(shown(["Wales"])).toBe(1);
+    expect(shown([])).toBe(1);
+    expect(shown(["London"])).toBe(0);
+    expect(shown(["Wales"], { "https://a.example/back": "applied" })).toBe(0);
+  });
+});
+
+describe("which certificate to get next", () => {
+  const lists = [
+    list({ name: "A", asks: ["ssip"] }),
+    list({ name: "B", asks: ["ssip", "public-liability:5000000"] }),
+    list({ name: "C", asks: ["ssip", "constructionline-silver"] }),
+    list({ name: "D", asks: ["iso9001", "iso14001"] }),
+    list({ name: "E", asks: ["past-jobs"] }),
+    list({ name: "F" }),
+  ];
+  const advice = (ls: Portal[], ...accreditations: string[]) =>
+    nextCertificates(ls, {
+      accreditations,
+    } as unknown as OrganisationProfileRow);
+  const names = (ls: Portal[], ...held: string[]) =>
+    advice(ls, ...held).next.map((c) => c.name);
+
+  it("starts with the one that helps on most lists", () => {
+    const { next, known } = advice(lists);
+    expect(next[0]).toMatchObject({
+      name: "a safety certificate such as CHAS",
+      opens: ["A", "B"],
+    });
+    expect(known).toBe(5);
+    // Two certificates that open the same lists are one choice.
+    expect(names(lists)).toEqual([
+      "a safety certificate such as CHAS",
+      "ISO 9001 and ISO 14001",
+    ]);
+  });
+
+  it("moves on once the firm has it", () => {
+    expect(names(lists, "CHAS")).toEqual([
+      "Constructionline Silver",
+      "ISO 9001 and ISO 14001",
+    ]);
+    expect(names(lists, "CHAS", "ISO 9001:2015")).toEqual([
+      "Constructionline Silver",
+      "ISO 14001",
+    ]);
+  });
+
+  it("names SafeContractor when a list takes nothing else", () => {
+    const southwark = list({ name: "S", asks: ["safecontractor"] });
+    expect(names([...lists, southwark])[0]).toBe("SafeContractor");
+  });
+
+  it("never suggests one the firm may already have, or that wouldn't help", () => {
+    expect(names([lists[2]], "Constructionline")).toEqual([]);
+    expect(names([lists[4], lists[5]])).toEqual([]);
+    expect(nextCertificates(lists, null).next).toHaveLength(2);
   });
 });
 
