@@ -14,6 +14,48 @@ const BASE_URL =
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRecord = Record<string, any>;
 
+const PAGE_SIZE = 100;
+
+/**
+ * Where to read next after a page with no next link. The feed leaves the link out
+ * whenever a page is short, and one notice it can't show makes a page short, so a
+ * missing link isn't the end of the list. Past the real end the page is empty.
+ */
+function pageAfterShortPage(
+  fetchUrl: string,
+  items: AnyRecord[],
+): string | null {
+  const url = new URL(fetchUrl);
+  const cursor = url.searchParams.get("cursor");
+  if (cursor) {
+    // Base64 of "publishedFrom=…|publishedTo=…|limit=100|nextCursor=789867",
+    // where the number falls by one page each time.
+    const place = Buffer.from(cursor, "base64").toString("utf8");
+    const at = /nextCursor=(\d+)/.exec(place);
+    if (!at) return null;
+    const size = Number(url.searchParams.get("limit")) || PAGE_SIZE;
+    const next = Number(at[1]) - size;
+    if (next <= 0) return null;
+    url.searchParams.set(
+      "cursor",
+      Buffer.from(place.replace(at[0], `nextCursor=${next}`)).toString(
+        "base64",
+      ),
+    );
+    return url.toString();
+  }
+
+  // The first page has no number to count from, so ask for older notices by date.
+  // Only when nearly full: most first pages are short because little is new.
+  if (items.length < PAGE_SIZE / 2) return null;
+  const oldest = Math.min(
+    ...items.map((i) => Date.parse(i.date)).filter((t) => !Number.isNaN(t)),
+  );
+  if (!Number.isFinite(oldest)) return null;
+  url.searchParams.set("publishedTo", new Date(oldest).toISOString());
+  return url.toString() === fetchUrl ? null : url.toString();
+}
+
 export const contractsFinderConnector: ProcurementSourceConnector = {
   sourceName: "contracts-finder",
   displayName: "Contracts Finder",
@@ -43,7 +85,7 @@ export const contractsFinderConnector: ProcurementSourceConnector = {
             // The OCDS Search API paginates with `limit` (max/default 100; the old
             // `size` param is silently ignored). It 400s anything over 100, so
             // clamp regardless of a misconfigured PROCUREMENT_SYNC_LIMIT.
-            url.searchParams.set("limit", String(Math.min(limit, 100)));
+            url.searchParams.set("limit", String(Math.min(limit, PAGE_SIZE)));
             return url.toString();
           })();
 
@@ -64,10 +106,11 @@ export const contractsFinderConnector: ProcurementSourceConnector = {
             ? payload
             : [];
 
-    // The presence of links.next signals more pages — but stop if a page came
-    // back empty even with a stale next link.
     const nextCursor: string | null =
-      rawItems.length > 0 ? (payload.links?.next ?? null) : null;
+      rawItems.length > 0
+        ? (payload.links?.next ??
+          pageAfterShortPage(fetchUrl, rawItems as AnyRecord[]))
+        : null;
 
     return {
       sourceName: "contracts-finder",

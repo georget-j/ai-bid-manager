@@ -113,6 +113,8 @@ archive adds about 140 MB a year of file storage.
   `publishedFrom` and `publishedTo`. The older `postedFrom` returned everything.
 - Both national APIs return 429 after roughly a dozen quick requests.
 - The last page of a walk has no next link. A 4xx is never the end of the data.
+- Contracts Finder also leaves the next link out part way, when one notice it can't
+  show makes a page short. Its connector carries on until a page is empty.
 - Find a Tender numbers notices in sequence, so a gap in the numbers is a quick way
   to check nothing was missed.
 - Public Contracts Scotland is read for types 101 to 104 only. The other types are
