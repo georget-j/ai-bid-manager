@@ -32,7 +32,8 @@ About three quarters of the tender notices are awards, not work to bid for.
 5. `last_successful_sync_at` moves only when the whole window has been read. If the
    site asks us to slow down, the place is kept for the next call. A failure is
    retried after 30 minutes, doubling to 12 hours, and admins are emailed at the
-   third in a row.
+   third in a row. A source that still sends some notices never waits longer than
+   its usual schedule.
 
 Each connector has a `parserVersion`. Raise it when a change to how notices are read
 matters for tenders already stored: the last 90 days are then read again. For Find a
