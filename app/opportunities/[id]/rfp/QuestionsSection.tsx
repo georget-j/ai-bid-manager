@@ -951,8 +951,6 @@ export function ExportSection({
   own: boolean;
 }) {
   const sendLink = route?.kind === "email" ? null : (route?.link ?? sourceUrl);
-  const [reqApproved, setReqApproved] = useState(0);
-  const [qApproved, setQApproved] = useState(0);
   const [mandatoryUnapproved, setMandatoryUnapproved] = useState<string[]>([]);
   const [howToSubmit, setHowToSubmit] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -963,19 +961,6 @@ export function ExportSection({
       .then((r) => r.json())
       .then((data: { questions: OppQuestion[] }) => {
         const all = data.questions ?? [];
-        setReqApproved(
-          all.filter(
-            (q) =>
-              q.question_class === "requirement" &&
-              q.answer_status === "approved",
-          ).length,
-        );
-        setQApproved(
-          all.filter(
-            (q) =>
-              q.question_class === "question" && q.answer_status === "approved",
-          ).length,
-        );
         setHowToSubmit(
           all
             .filter((q) => q.question_class === "guidance")
@@ -1021,72 +1006,19 @@ export function ExportSection({
 
       {loaded && (
         <div style={{ marginBottom: 14 }}>
-          <div
-            style={{
-              display: "flex",
-              gap: 16,
-              flexWrap: "wrap",
-              marginBottom: 8,
-            }}
-          >
-            {requirements > 0 && (
-              <span style={{ fontSize: 15, color: "var(--ink-2)" }}>
-                Requirements:{" "}
-                <strong style={{ color: "var(--success)" }}>
-                  {reqApproved}/{requirements}
-                </strong>{" "}
-                done
-              </span>
-            )}
-            {questions > 0 && (
-              <span style={{ fontSize: 15, color: "var(--ink-2)" }}>
-                Questions:{" "}
-                <strong style={{ color: "var(--success)" }}>
-                  {qApproved}/{questions}
-                </strong>{" "}
-                done
-              </span>
-            )}
-          </div>
-
           {mandatoryUnapproved.length > 0 && (
-            <div
-              style={{
-                padding: "10px 14px",
-                background: "var(--warn-tint)",
-                border: "1px solid #fcd34d",
-                borderRadius: "var(--r-sm)",
-                marginBottom: 14,
-              }}
-            >
-              <p
-                style={{
-                  fontSize: 14,
-                  fontWeight: 600,
-                  color: "var(--warn)",
-                  margin: "0 0 6px",
-                }}
-              >
-                ⚠ {mandatoryUnapproved.length} must-have item
-                {mandatoryUnapproved.length !== 1 ? "s" : ""} not done yet.
-                Finish {mandatoryUnapproved.length !== 1 ? "these" : "this"} to
-                download your response:
-              </p>
-              <ul style={{ margin: 0, padding: "0 0 0 16px" }}>
+            <details style={{ fontSize: 15 }}>
+              <summary style={{ cursor: "pointer", color: "var(--warn)" }}>
+                {mandatoryUnapproved.length} must-have
+                {mandatoryUnapproved.length !== 1 ? "s" : ""} to finish before
+                you can download it to send
+              </summary>
+              <ul className="how-to" style={{ marginTop: 6 }}>
                 {mandatoryUnapproved.map((t, i) => (
-                  <li
-                    key={i}
-                    style={{
-                      fontSize: 14,
-                      color: "var(--warn)",
-                      marginBottom: 2,
-                    }}
-                  >
-                    {t}
-                  </li>
+                  <li key={i}>{t}</li>
                 ))}
               </ul>
-            </div>
+            </details>
           )}
         </div>
       )}

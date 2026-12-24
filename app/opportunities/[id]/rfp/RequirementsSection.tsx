@@ -35,6 +35,19 @@ function wordCount(text: string) {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
+function statusOf(req: OppQuestion): { label: string; color: string } {
+  switch (req.answer_status) {
+    case "approved":
+      return { label: "✓ Done", color: "var(--success)" };
+    case "drafted":
+      return { label: "Check the draft", color: "var(--warn)" };
+    case "needs-review":
+      return { label: "Needs you", color: "var(--warn)" };
+    default:
+      return { label: "Not started", color: "var(--muted)" };
+  }
+}
+
 // ── Per-requirement card ──────────────────────────────────────────────────────
 
 function RequirementCard({
@@ -43,12 +56,17 @@ function RequirementCard({
   onUpdate,
   onAnswered,
   onApproval,
+  onDone,
+  onClose,
 }: {
   req: OppQuestion;
   opportunityId: string;
   onUpdate: (updated: OppQuestion) => void;
   onAnswered: () => Promise<void>;
   onApproval?: () => void;
+  /** Marked as done, so the next one can open. */
+  onDone: () => void;
+  onClose: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(req.ai_draft ?? "");
@@ -105,11 +123,16 @@ function RequirementCard({
     };
     if (!(await save(change))) return;
     setEditing(false);
-    if (done) onApproval?.();
+    if (done) finish();
+  }
+
+  function finish() {
+    onApproval?.();
+    onDone();
   }
 
   async function markDone() {
-    if (await save({ answer_status: "approved" })) onApproval?.();
+    if (await save({ answer_status: "approved" })) finish();
   }
 
   async function unapprove() {
@@ -121,7 +144,7 @@ function RequirementCard({
     const { change, theirs } = conflict;
     if (!(await save(change, theirs))) return;
     setEditing(false);
-    if (change.answer_status === "approved") onApproval?.();
+    if (change.answer_status === "approved") finish();
   }
 
   function keepTheirs() {
@@ -131,27 +154,12 @@ function RequirementCard({
     setEditing(false);
   }
 
-  const statusColor =
-    req.answer_status === "approved"
-      ? "var(--success)"
-      : req.answer_status === "drafted" || req.answer_status === "needs-review"
-        ? "var(--warn)"
-        : "var(--muted)";
-
-  const statusLabel =
-    req.answer_status === "approved"
-      ? "✓ Done"
-      : req.answer_status === "drafted"
-        ? "Check the draft"
-        : req.answer_status === "needs-review"
-          ? "Needs you"
-          : "Not started";
+  const status = statusOf(req);
 
   const wc = wordCount(draft);
 
   return (
     <div
-      className="card"
       style={{
         padding: "14px 18px",
         borderLeft: `3px solid ${
@@ -230,6 +238,18 @@ function RequirementCard({
                 Must have
               </span>
             )}
+            {!editing && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Close"
+                title="Close"
+                onClick={onClose}
+                style={{ marginLeft: "auto" }}
+              >
+                ✕
+              </button>
+            )}
           </div>
           <p
             style={{
@@ -253,10 +273,10 @@ function RequirementCard({
             flexBasis: "100%",
           }}
         >
-          <span style={{ fontSize: 14, color: statusColor, fontWeight: 600 }}>
-            {statusLabel}
+          <span style={{ fontSize: 14, color: status.color, fontWeight: 600 }}>
+            {status.label}
           </span>
-          {req.answer_status === "unanswered" && (
+          {req.answer_status === "unanswered" && !editing && (
             <button
               className="btn primary"
               onClick={startAnswering}
@@ -333,7 +353,7 @@ function RequirementCard({
               onClick={startAnswering}
               disabled={answering}
             >
-              {answering ? "Regenerating…" : "Regenerate"}
+              {answering ? "Writing…" : "Write it again"}
             </button>
             {req.citations && req.citations.length > 0 && (
               <button
@@ -511,6 +531,8 @@ export function RequirementsSection({
 }) {
   const [requirements, setRequirements] = useState<OppQuestion[]>([]);
   const [loading, setLoading] = useState(false);
+  /** Several can be open, so opening one never loses what's typed in another. */
+  const [openIds, setOpenIds] = useState<string[]>([]);
   const [answeringAll, setAnsweringAll] = useState(false);
   const [answerProgress, setAnswerProgress] = useState<{
     answered: number;
@@ -542,6 +564,22 @@ export function RequirementsSection({
     );
   }
 
+  const close = (id: string) =>
+    setOpenIds((ids) => ids.filter((open) => open !== id));
+
+  /** Shuts this one and opens the next that isn't done. */
+  function openNext(id: string) {
+    const at = requirements.findIndex((r) => r.id === id);
+    const next = [
+      ...requirements.slice(at + 1),
+      ...requirements.slice(0, at),
+    ].find((r) => r.answer_status !== "approved");
+    setOpenIds((ids) => [
+      ...ids.filter((open) => open !== id && open !== next?.id),
+      ...(next ? [next.id] : []),
+    ]);
+  }
+
   async function draftAll() {
     const unanswered = requirements
       .filter((r) => r.answer_status === "unanswered")
@@ -563,9 +601,6 @@ export function RequirementsSection({
 
   const approved = requirements.filter(
     (r) => r.answer_status === "approved",
-  ).length;
-  const drafted = requirements.filter(
-    (r) => r.answer_status === "drafted" || r.answer_status === "needs-review",
   ).length;
   const unanswered = requirements.filter(
     (r) => r.answer_status === "unanswered",
@@ -600,50 +635,14 @@ export function RequirementsSection({
 
       {/* Progress bar */}
       {requirements.length > 0 && (
-        <div style={{ marginBottom: 14 }}>
-          <div
-            style={{
-              display: "flex",
-              gap: 4,
-              height: 6,
-              borderRadius: 99,
-              overflow: "hidden",
-              background: "var(--border)",
-              marginBottom: 6,
-            }}
-          >
-            {approved > 0 && (
-              <div
-                style={{
-                  width: `${(approved / requirements.length) * 100}%`,
-                  background: "var(--success)",
-                  transition: "width 300ms",
-                }}
-              />
-            )}
-            {drafted > 0 && (
-              <div
-                style={{
-                  width: `${(drafted / requirements.length) * 100}%`,
-                  background: "var(--accent)",
-                  transition: "width 300ms",
-                }}
-              />
-            )}
+        <div>
+          <div style={{ fontSize: 15, color: "var(--muted)" }}>
+            {approved} of {requirements.length} done
           </div>
-          <div
-            style={{
-              display: "flex",
-              gap: 14,
-              fontSize: 14,
-              color: "var(--muted)",
-            }}
-          >
-            <span style={{ color: "var(--success)" }}>✓ {approved} done</span>
-            {drafted > 0 && (
-              <span style={{ color: "var(--accent)" }}>{drafted} drafted</span>
-            )}
-            {unanswered > 0 && <span>{unanswered} not started</span>}
+          <div className="steps-line" aria-hidden>
+            <div
+              style={{ width: `${(approved / requirements.length) * 100}%` }}
+            />
           </div>
         </div>
       )}
@@ -658,20 +657,46 @@ export function RequirementsSection({
           No requirements found.
         </p>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {requirements.map((req) => (
-            <RequirementCard
-              key={req.id}
-              req={req}
-              opportunityId={opportunityId}
-              onUpdate={updateReq}
-              onAnswered={async () => {
-                await loadRequirements();
-                onApproval?.();
-              }}
-              onApproval={onApproval}
-            />
-          ))}
+        <div className="card" style={{ overflow: "hidden" }}>
+          {requirements.map((req) => {
+            if (openIds.includes(req.id)) {
+              return (
+                <div
+                  key={req.id}
+                  style={{ borderTop: "1px solid var(--border)" }}
+                >
+                  <RequirementCard
+                    req={req}
+                    opportunityId={opportunityId}
+                    onUpdate={updateReq}
+                    onAnswered={async () => {
+                      await loadRequirements();
+                      onApproval?.();
+                    }}
+                    onApproval={onApproval}
+                    onDone={() => openNext(req.id)}
+                    onClose={() => close(req.id)}
+                  />
+                </div>
+              );
+            }
+            const status = statusOf(req);
+            return (
+              <button
+                key={req.id}
+                className="row-link"
+                aria-expanded={false}
+                onClick={() => setOpenIds((ids) => [...ids, req.id])}
+              >
+                <span className="row-main">
+                  <span className="clamp-2">{req.question_text}</span>
+                </span>
+                <span className="row-side" style={{ color: status.color }}>
+                  {status.label}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

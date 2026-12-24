@@ -85,7 +85,7 @@ export async function POST(_request: NextRequest, { params }: Params) {
 
   if (answered.length === 0) {
     return NextResponse.json(
-      { error: "Draft or approve some answers before re-evaluating." },
+      { error: "Write at least one answer first." },
       { status: 400 },
     );
   }
@@ -164,7 +164,7 @@ Return ONLY JSON: { "overall_score": <int>, "items": [ { "question_id", "score",
     scored = parsed.items ?? [];
   } catch {
     return NextResponse.json(
-      { error: "Re-evaluation failed — please try again." },
+      { error: "We couldn't score your answers. Please try again." },
       { status: 500 },
     );
   }

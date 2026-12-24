@@ -7,6 +7,7 @@ import { canDownload } from "@/lib/billing";
 import { getJobPaperwork, getLast } from "@/lib/job-paperwork";
 import { getOpportunity, getOrgProfile } from "@/lib/procurement/data";
 import { startQuote } from "@/lib/quote";
+import { isRoofingTender } from "@/lib/response-preset";
 import { EMPTY_PLAN } from "@/lib/safety-plan";
 import {
   feedbackRights,
@@ -80,15 +81,6 @@ const REPLACED_TEXT = {
   duplicate: "This tender is also listed with fuller details.",
 };
 
-const STAGE_LABELS: Record<string, string> = {
-  planning: "Planning notice",
-  tender: "Contract notice",
-  award: "Award notice",
-  contract: "Contract",
-  implementation: "Implementation",
-  unknown: "Unknown",
-};
-
 const STATUS_STYLES: Record<
   string,
   { label: string; color: string; bg: string }
@@ -119,7 +111,8 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
     <div
       style={{
         display: "flex",
-        gap: 16,
+        flexWrap: "wrap",
+        gap: "2px 16px",
         padding: "10px 0",
         borderBottom: "1px solid var(--border)",
         fontSize: 15,
@@ -128,9 +121,65 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
       <span style={{ width: 180, flexShrink: 0, color: "var(--muted)" }}>
         {label}
       </span>
-      <span style={{ color: "var(--ink)", flex: 1 }}>{value}</span>
+      <span
+        style={{
+          color: "var(--ink)",
+          flex: "1 1 200px",
+          minWidth: 0,
+          overflowWrap: "anywhere",
+        }}
+      >
+        {value}
+      </span>
     </div>
   );
+}
+
+const FIRST_LOTS = 5;
+
+function Lots({
+  lots,
+  jobText,
+  from = 0,
+}: {
+  lots: NormalizedLot[];
+  /** Buyers often repeat this for every lot. */
+  jobText: string;
+  /** How many lots come before these. */
+  from?: number;
+}) {
+  return lots.map((lot, i) => {
+    const text = lot.description?.trim();
+    return (
+      <div
+        key={lot.id ?? i}
+        style={{
+          padding: "12px 0",
+          borderBottom:
+            i < lots.length - 1 ? "1px solid var(--border)" : "none",
+        }}
+      >
+        <p style={{ fontWeight: 500, fontSize: 15, marginBottom: 4 }}>
+          {lot.title ?? `Part ${from + i + 1}`}
+        </p>
+        {text && !jobText.includes(text) && (
+          <p style={{ fontSize: 15, color: "var(--muted)", marginBottom: 4 }}>
+            {text}
+          </p>
+        )}
+        {(lot.valueAmount || lot.deadlineAt) && (
+          <p style={{ fontSize: 14, color: "var(--muted)" }}>
+            {[
+              formatValue(lot.valueAmount, lot.valueCurrency ?? "GBP"),
+              lot.deadlineAt && `Deadline ${formatDate(lot.deadlineAt)}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        )}
+      </div>
+    );
+  });
 }
 
 /** The quote and safety plan, or what a new one starts with. */
@@ -280,7 +329,9 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
   const ownTime = own ? toOwnJobForm(opp).deadlineTime : "";
   const days = opp.deadline_at ? daysUntil(opp.deadline_at) : null;
   const [lead, rest] = splitLead(opp.description ?? "");
-  const lots = (opp.lots ?? []) as NormalizedLot[];
+  const allLots = (opp.lots ?? []) as NormalizedLot[];
+  // One lot is the whole job, which the page has already described.
+  const lots = allLots.length > 1 || !opp.description ? allLots : [];
 
   return (
     <div style={{ maxWidth: 840 }}>
@@ -540,7 +591,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
       {/* Site visits and the like, once the firm is interested */}
       {(stage || started) && stage !== "won" && stage !== "lost" && (
         <div style={{ marginBottom: 16 }}>
-          <BidDates opportunityId={opp.id} />
+          <BidDates opportunityId={opp.id} hideEmpty={started} />
         </div>
       )}
 
@@ -590,81 +641,43 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
           <div className="eyebrow" style={{ marginBottom: 12 }}>
             Parts you can bid for ({lots.length})
           </div>
-          {lots.map((lot, i) => (
-            <div
-              key={lot.id ?? i}
-              style={{
-                padding: "12px 0",
-                borderBottom:
-                  i < lots.length - 1 ? "1px solid var(--border)" : "none",
-              }}
-            >
-              <p style={{ fontWeight: 500, fontSize: 15, marginBottom: 4 }}>
-                {lot.title ?? `Part ${i + 1}`}
-              </p>
-              {lot.description && lot.description !== opp.description && (
-                <p
-                  style={{
-                    fontSize: 15,
-                    color: "var(--muted)",
-                    marginBottom: 4,
-                  }}
-                >
-                  {lot.description}
-                </p>
-              )}
-              {lot.valueAmount && (
-                <p style={{ fontSize: 14, color: "var(--muted)" }}>
-                  {formatValue(lot.valueAmount, lot.valueCurrency ?? "GBP")}
-                  {lot.deadlineAt
-                    ? ` · Deadline ${formatDate(lot.deadlineAt)}`
-                    : ""}
-                </p>
-              )}
-            </div>
-          ))}
+          <Lots
+            lots={lots.slice(0, FIRST_LOTS)}
+            jobText={opp.description ?? ""}
+          />
+          {lots.length > FIRST_LOTS && (
+            <details>
+              <summary style={{ cursor: "pointer", color: "var(--accent)" }}>
+                Show {lots.length - FIRST_LOTS} more
+              </summary>
+              <Lots
+                lots={lots.slice(FIRST_LOTS)}
+                jobText={opp.description ?? ""}
+                from={FIRST_LOTS}
+              />
+            </details>
+          )}
         </div>
       )}
 
       {/* Procurement details */}
       {!own && (
         <details className="card fold">
-          <summary>Full notice details</summary>
+          <summary>More about this notice</summary>
           <div className="fold-body">
-            <Row label="Buyer" value={opp.buyer_name} />
-            <Row label="Buyer identifier" value={opp.buyer_identifier} />
-            <Row label="Where" value={placeLabel(opp)} />
-            <Row
-              label="Stage"
-              value={
-                STAGE_LABELS[opp.procurement_stage] ?? opp.procurement_stage
-              }
-            />
-            <Row label="Status" value={status.label} />
-            <Row
-              label="Contract value"
-              value={formatValue(
-                Number(opp.value_amount) || null,
-                opp.value_currency ?? "GBP",
-              )}
-            />
-            <Row label="Framework" value={opp.framework_flag ? "Yes" : null} />
-            <Row
-              label="CPV codes"
-              value={opp.cpv_codes?.length ? opp.cpv_codes.join(", ") : null}
-            />
             <Row label="Published" value={formatDate(opp.published_at)} />
-            <Row label="Deadline" value={formatDate(opp.deadline_at)} />
             <Row
-              label="Contract start"
+              label="Work starts"
               value={formatDate(opp.contract_start_at)}
             />
-            <Row label="Contract end" value={formatDate(opp.contract_end_at)} />
-            <Row label="Source" value={opp.source_name} />
-            <Row label="Notice ID" value={opp.source_notice_id} />
+            <Row
+              label="Contract ends"
+              value={formatDate(opp.contract_end_at)}
+            />
+            <Row label="Notice number" value={opp.source_notice_id} />
             {opp.submission_url && (
               <Row
-                label="Submission link"
+                label="Where to send your bid"
                 value={
                   route && route.kind !== "email" ? (
                     <a
@@ -684,7 +697,12 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
             <div style={{ height: 20 }} />
             {/* Find a Tender's record of each notice about this contract */}
             <OpportunityLifecycle opportunityId={opp.id} />
-            <BidTeamTools opportunityId={opp.id} opportunityTitle={opp.title} />
+            {(forClient || !isRoofingTender(opp)) && (
+              <BidTeamTools
+                opportunityId={opp.id}
+                opportunityTitle={opp.title}
+              />
+            )}
           </div>
         </details>
       )}

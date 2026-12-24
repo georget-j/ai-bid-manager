@@ -108,12 +108,12 @@ describe("/help page", () => {
     }
   });
 
-  it("states the privacy facts and the honest-AI explanation", () => {
+  it("states the privacy facts and where the answers come from", () => {
     for (const fact of PRIVACY_FACTS) {
       expect(HELP_PAGE_SOURCE).toContain(fact);
     }
     expect(HELP_PAGE_SOURCE).toContain(
-      "draft an answer that cites them. Nothing is made up",
+      "AI writes each draft from your own details and documents",
     );
   });
 

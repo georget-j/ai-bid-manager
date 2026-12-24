@@ -49,8 +49,8 @@ export default function HowItWorksPage() {
           marginBottom: 40,
         }}
       >
-        For roofing firms that want public work but don&apos;t have the time, or
-        a bid writer, to go after it.
+        Find council, school and housing association roofing jobs, and get help
+        with the paperwork. Here&apos;s how it works.
       </p>
 
       <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>

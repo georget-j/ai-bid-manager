@@ -86,7 +86,7 @@ export interface StatusChip {
 /** Chip styles per DB status — the trigger keeps status in step with expiry. */
 export const STATUS_CHIPS: Record<string, StatusChip> = {
   valid: { label: "Valid", color: "#059669", bg: "#d1fae5" },
-  expiring_soon: { label: "Expiring soon", color: "#d97706", bg: "#fef3c7" },
+  expiring_soon: { label: "Runs out soon", color: "#d97706", bg: "#fef3c7" },
   expired: { label: "Expired", color: "#dc2626", bg: "#fee2e2" },
   missing: { label: "Missing", color: "#6b7280", bg: "#f3f4f6" },
 };
@@ -172,9 +172,7 @@ export function CredentialsPanel() {
         }
         setItems(data);
       })
-      .catch(() =>
-        setLoadError("Couldn't load your credentials. Refresh to try again."),
-      )
+      .catch(() => setLoadError("Couldn't load these. Refresh to try again."))
       .finally(() => setLoading(false));
   }, []);
 
@@ -204,9 +202,7 @@ export function CredentialsPanel() {
 
   async function handleDelete(id: string) {
     if (
-      !confirm(
-        "Remove this credential? Any document you uploaded stays in your library.",
-      )
+      !confirm("Remove this? Any document you uploaded stays in your library.")
     )
       return;
     const res = await fetch(`/api/evidence/${id}`, { method: "DELETE" });
@@ -229,11 +225,7 @@ export function CredentialsPanel() {
   }
 
   if (loading) {
-    return (
-      <p style={{ fontSize: 13, color: "var(--muted)" }}>
-        Loading your credentials…
-      </p>
-    );
+    return <p style={{ fontSize: 13, color: "var(--muted)" }}>Loading…</p>;
   }
 
   if (loadError) {
@@ -264,12 +256,12 @@ export function CredentialsPanel() {
           <span>
             <strong>
               {expiring.length === 1
-                ? "1 credential expires"
-                : `${expiring.length} credentials expire`}{" "}
-              within 60 days
+                ? "1 runs out"
+                : `${expiring.length} run out`}{" "}
+              within 60 days:
             </strong>{" "}
-            — {expiring.map((i) => i.title).join(", ")}. Renew before they lapse
-            so your bids stay compliant.
+            {expiring.map((i) => i.title).join(", ")}. Renew before then,
+            because buyers can turn you down without them.
           </span>
         </div>
       )}
@@ -293,9 +285,8 @@ export function CredentialsPanel() {
             lineHeight: 1.5,
           }}
         >
-          The certifications, insurance, memberships and policies your business
-          holds. Buyers and funders ask for these on almost every bid — keep
-          expiry dates here and we&apos;ll warn you before anything lapses.
+          Add your certificates, insurance and memberships with the date each
+          runs out, and we&apos;ll warn you in good time.
         </p>
         {!showAdd && (
           <button
@@ -303,7 +294,7 @@ export function CredentialsPanel() {
             onClick={() => setShowAdd(true)}
             style={{ fontSize: 13, padding: "6px 14px", flexShrink: 0 }}
           >
-            + Add credential
+            + Add one
           </button>
         )}
       </div>
@@ -315,7 +306,7 @@ export function CredentialsPanel() {
             className="eyebrow"
             style={{ marginBottom: 12, color: "var(--accent)" }}
           >
-            Add a credential
+            Add a certificate, policy or membership
           </div>
           <form onSubmit={handleAdd}>
             <CredentialFields form={form} setForm={setForm} autoFocus />
@@ -331,7 +322,7 @@ export function CredentialsPanel() {
                 disabled={saving || !form.title.trim()}
                 style={{ fontSize: 13 }}
               >
-                {saving ? "Saving…" : "Add credential"}
+                {saving ? "Saving…" : "Save"}
               </button>
               <button
                 className="btn ghost"
@@ -371,7 +362,7 @@ export function CredentialsPanel() {
             onClick={() => setShowAdd(true)}
             style={{ fontSize: 13 }}
           >
-            Add your first credential
+            Add your first one
           </button>
         </div>
       )}

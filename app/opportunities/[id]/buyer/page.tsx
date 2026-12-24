@@ -6,10 +6,7 @@ import { BuyerWebResearch } from "./BuyerWebResearch";
 
 interface BuyerInfo {
   name: string;
-  identifier: string | null;
   region: string | null;
-  source_url: string | null;
-  cpv_codes: string[];
 }
 
 interface TenderSummary {
@@ -23,28 +20,18 @@ interface TenderSummary {
   source_url: string | null;
 }
 
-interface BuyerStats {
-  total: number;
-  open: number;
-  awarded: number;
-  closed: number;
-  avg_value: number | null;
-  top_cpv: string[];
-}
-
 interface BuyerHistoryResponse {
   buyer: BuyerInfo | null;
-  stats: BuyerStats | null;
+  stats: { total: number } | null;
   opportunities: TenderSummary[];
 }
 
-const STATUS_STYLES: Record<string, { label: string; color: string }> = {
-  active: { label: "Open", color: "var(--success)" },
-  awarded: { label: "Awarded", color: "var(--accent)" },
-  closed: { label: "Closed", color: "var(--muted)" },
-  cancelled: { label: "Cancelled", color: "var(--danger)" },
-  planned: { label: "Planned", color: "var(--warn)" },
-  unknown: { label: "Unknown", color: "var(--muted)" },
+const STATUS_LABELS: Record<string, string> = {
+  active: "Open now",
+  awarded: "Contract given",
+  closed: "Closed",
+  cancelled: "Cancelled",
+  planned: "Coming up",
 };
 
 function formatValue(amount: number | null, currency = "GBP") {
@@ -118,16 +105,13 @@ export default function BuyerPage({
       ) : !history?.buyer ? (
         <div className="card card-pad">
           <p style={{ fontSize: 15, color: "var(--muted)" }}>
-            No buyer information available for this opportunity.
+            The notice doesn&apos;t name a buyer.
           </p>
         </div>
       ) : (
         <>
           {/* Buyer profile */}
           <div className="card card-pad" style={{ marginBottom: 16 }}>
-            <div className="eyebrow" style={{ marginBottom: 10 }}>
-              Buyer profile
-            </div>
             <h2
               style={{
                 fontSize: 20,
@@ -138,186 +122,59 @@ export default function BuyerPage({
             >
               {history.buyer.name}
             </h2>
-            <div
-              style={{
-                display: "flex",
-                gap: 16,
-                flexWrap: "wrap",
-                fontSize: 15,
-                color: "var(--muted)",
-                marginBottom: history.buyer.source_url ? 12 : 0,
-              }}
-            >
-              {history.buyer.region && <span>{history.buyer.region}</span>}
-              {history.buyer.identifier && (
-                <span>ID: {history.buyer.identifier}</span>
-              )}
-            </div>
-            {history.buyer.source_url && (
-              <a
-                href={history.buyer.source_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ fontSize: 15, color: "var(--accent)" }}
-              >
-                View source notice →
-              </a>
+            {history.buyer.region && (
+              <p style={{ fontSize: 15, color: "var(--muted)", margin: 0 }}>
+                {history.buyer.region}
+              </p>
             )}
           </div>
 
-          {/* Stats */}
+          {/* What they bought before */}
           {history.stats && history.stats.total > 0 && (
             <div className="card card-pad" style={{ marginBottom: 16 }}>
-              <div className="eyebrow" style={{ marginBottom: 12 }}>
-                Tender history ({history.stats.total} tenders in our database)
-              </div>
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))",
-                  gap: 12,
-                  marginBottom: history.opportunities.length > 0 ? 20 : 0,
-                }}
-              >
-                {[
-                  {
-                    label: "Open",
-                    value: history.stats.open,
-                    color: "var(--success)",
-                  },
-                  {
-                    label: "Awarded",
-                    value: history.stats.awarded,
-                    color: "var(--accent)",
-                  },
-                  {
-                    label: "Closed",
-                    value: history.stats.closed,
-                    color: "var(--muted)",
-                  },
-                  {
-                    label: "Avg. value",
-                    value: history.stats.avg_value
-                      ? (formatValue(history.stats.avg_value) ?? "—")
-                      : "—",
-                    color: "var(--ink)",
-                  },
-                ].map(({ label, value, color }) => (
-                  <div
-                    key={label}
-                    style={{
-                      padding: "10px 14px",
-                      background: "var(--bg)",
-                      borderRadius: "var(--r-sm)",
-                      border: "1px solid var(--border)",
-                    }}
-                  >
-                    <p
-                      style={{
-                        fontSize: 14,
-                        color: "var(--muted)",
-                        marginBottom: 4,
-                      }}
-                    >
-                      {label}
-                    </p>
-                    <p
-                      style={{
-                        fontSize: 18,
-                        fontWeight: 700,
-                        color,
-                        margin: 0,
-                      }}
-                    >
-                      {value}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              {/* Recent tenders table */}
+              <h2 style={{ fontSize: 18, fontWeight: 600, margin: "0 0 8px" }}>
+                What they&apos;ve asked for before
+              </h2>
               {history.opportunities.length > 0 && (
                 <>
-                  <p
-                    style={{
-                      fontSize: 14,
-                      fontWeight: 600,
-                      color: "var(--ink)",
-                      marginBottom: 8,
-                    }}
-                  >
-                    Recent tenders
-                  </p>
                   <div style={{ fontSize: 14 }}>
                     {history.opportunities.map((opp) => {
-                      const s =
-                        STATUS_STYLES[opp.status] ?? STATUS_STYLES.unknown;
                       return (
                         <div
                           key={opp.id}
                           style={{
-                            display: "flex",
-                            gap: 12,
-                            padding: "7px 0",
-                            borderBottom: "1px solid var(--border)",
-                            alignItems: "center",
+                            padding: "10px 0",
+                            borderTop: "1px solid var(--border)",
                           }}
                         >
-                          <span
-                            style={{
-                              fontSize: 13,
-                              fontWeight: 600,
-                              color: s.color,
-                              background: `color-mix(in oklch, ${s.color} 12%, transparent)`,
-                              borderRadius: 999,
-                              padding: "2px 7px",
-                              flexShrink: 0,
-                            }}
-                          >
-                            {s.label}
-                          </span>
-                          <span
-                            style={{
-                              flex: 1,
-                              color: "var(--ink)",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
+                          <p style={{ fontSize: 15, margin: 0 }}>
                             {opp.source_url ? (
                               <a
                                 href={opp.source_url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                style={{
-                                  color: "var(--ink)",
-                                  textDecoration: "none",
-                                }}
+                                style={{ color: "var(--accent)" }}
                               >
-                                {opp.title}
+                                {opp.title} ↗
                               </a>
                             ) : (
                               opp.title
                             )}
-                          </span>
-                          {opp.value_amount && (
-                            <span
-                              style={{ color: "var(--muted)", flexShrink: 0 }}
-                            >
-                              {formatValue(
+                          </p>
+                          <p
+                            style={{ color: "var(--muted)", margin: "2px 0 0" }}
+                          >
+                            {[
+                              formatValue(
                                 opp.value_amount,
                                 opp.value_currency ?? "GBP",
-                              )}
-                            </span>
-                          )}
-                          {opp.published_at && (
-                            <span
-                              style={{ color: "var(--muted)", flexShrink: 0 }}
-                            >
-                              {formatDate(opp.published_at)}
-                            </span>
-                          )}
+                              ),
+                              formatDate(opp.published_at),
+                              STATUS_LABELS[opp.status],
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
                         </div>
                       );
                     })}
@@ -327,32 +184,22 @@ export default function BuyerPage({
             </div>
           )}
 
-          {history.stats && history.stats.total === 0 && (
-            <div className="card card-pad" style={{ marginBottom: 16 }}>
-              <p style={{ fontSize: 15, color: "var(--muted)" }}>
-                No previous tenders from this buyer in our database yet. Sync
-                more sources from the{" "}
-                <a href="/sources" style={{ color: "var(--accent)" }}>
-                  Sources page
-                </a>{" "}
-                to build buyer history.
-              </p>
-            </div>
-          )}
-
           {/* AI Buyer briefing */}
           <div className="card card-pad" style={{ marginBottom: 16 }}>
             <div
               style={{
                 display: "flex",
+                flexWrap: "wrap",
                 alignItems: "center",
                 justifyContent: "space-between",
-                marginBottom: 12,
                 gap: 12,
+                marginBottom: briefingStarted ? 12 : 0,
               }}
             >
-              <div>
-                <div className="eyebrow">Buyer briefing</div>
+              <div style={{ flex: "1 1 260px" }}>
+                <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>
+                  Tips for this buyer
+                </h2>
                 <p
                   style={{
                     fontSize: 14,
@@ -360,8 +207,8 @@ export default function BuyerPage({
                     marginTop: 2,
                   }}
                 >
-                  AI-generated summary of this buyer and what to emphasise in
-                  your response
+                  What they care about, and what to put in your answer. Written
+                  by AI from this tender and their past ones.
                 </p>
               </div>
               {!briefingStarted && (
@@ -370,7 +217,7 @@ export default function BuyerPage({
                   onClick={() => generateBriefing()}
                   style={{ flexShrink: 0 }}
                 >
-                  Generate briefing
+                  Get tips
                 </button>
               )}
               {briefingStarted && !generatingBriefing && (
@@ -379,15 +226,13 @@ export default function BuyerPage({
                   onClick={() => generateBriefing(true)}
                   style={{ flexShrink: 0 }}
                 >
-                  Regenerate
+                  Write them again
                 </button>
               )}
             </div>
 
             {generatingBriefing && !briefing && (
-              <p style={{ fontSize: 15, color: "var(--muted)" }}>
-                Researching buyer…
-              </p>
+              <p style={{ fontSize: 15, color: "var(--muted)" }}>Writing…</p>
             )}
 
             {briefing && (
@@ -418,14 +263,6 @@ export default function BuyerPage({
                   />
                 )}
               </div>
-            )}
-
-            {!briefingStarted && (
-              <p style={{ fontSize: 14, color: "var(--muted)" }}>
-                Uses buyer name, region, tender description, and their previous
-                tenders to generate an actionable briefing. Cached after first
-                generation.
-              </p>
             )}
           </div>
 

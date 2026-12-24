@@ -43,11 +43,6 @@ export function readinessLabel(chunkCount: number): string {
   return chunkCount > 0 ? "Ready to use" : "No readable text";
 }
 
-/** Detail-view wording: "3 sections indexed" — the most technical we get. */
-export function sectionsIndexedLabel(count: number): string {
-  return count === 1 ? "1 section indexed" : `${count} sections indexed`;
-}
-
 /** Plain-English source label — the raw source_type enum never reaches users. */
 export function sourceTypeLabel(sourceType: string): string {
   switch (sourceType) {
@@ -61,7 +56,7 @@ export function sourceTypeLabel(sourceType: string): string {
 }
 
 const TAB_LABELS: Record<Collection, string> = {
-  main: "Your documents",
+  main: "About your firm",
   procurement: "Tender files",
 };
 
@@ -120,9 +115,6 @@ function SectionViewer({
                     Full text
                   </button>
                 )}
-                <span className="text-xs text-gray-400 ml-2">
-                  {sectionsIndexedLabel(detail.chunks.length)}
-                </span>
               </div>
               <button
                 onClick={onClose}
@@ -203,7 +195,7 @@ export function DocumentList({
   async function handleDelete(doc: DocumentRow) {
     if (
       !confirm(
-        `Remove "${doc.title}" from your evidence library? The AI will no longer use it when drafting your answers.`,
+        `Remove "${doc.title}" ? We won't use it in your answers any more.`,
       )
     )
       return;
@@ -234,8 +226,8 @@ export function DocumentList({
 
   const emptyMessage =
     collection === "main"
-      ? "Your library is empty. Use the upload box above to add your first documents, or load the sample set to explore."
-      : "When you save a tender's documents from an opportunity page, they appear here and ground your answers for that bid.";
+      ? "Add your first ones above."
+      : "Files you add to a job show here. We use them for that job's answers.";
 
   return (
     <div>
@@ -322,11 +314,6 @@ export function DocumentList({
                             ) : null;
                           })()}
                         </div>
-                        {doc.file_name && (
-                          <p className="text-xs text-gray-400 mt-0.5">
-                            {doc.file_name}
-                          </p>
-                        )}
                       </button>
                     </td>
                     <td className="px-4 py-3 hidden sm:table-cell">

@@ -191,10 +191,12 @@ export function RFPWorkflow({
       if (res.ok && data.documents) {
         setDocs(data.documents.filter((d) => d.url));
       } else {
-        setFetchDocsError(data.error ?? "Could not fetch documents");
+        setFetchDocsError(
+          data.error ?? "We couldn't get the documents. Please try again.",
+        );
       }
     } catch {
-      setFetchDocsError("Network error");
+      setFetchDocsError("Network error. Please try again.");
     } finally {
       setFetchingDocs(false);
     }
@@ -261,8 +263,8 @@ export function RFPWorkflow({
       setDetailsError(null);
       setPresetNote(
         data.added
-          ? `Added ${data.added} heading${data.added === 1 ? "" : "s"} to "Questions to answer" below.`
-          : "Your response already covers every heading in the preset.",
+          ? `Added ${data.added} heading${data.added === 1 ? "" : "s"} to the questions below.`
+          : "Your answer already covers all of these headings.",
       );
       setApprovalKey((k) => k + 1);
       setExtractionKey((k) => k + 1);
@@ -400,7 +402,7 @@ export function RFPWorkflow({
             justifyContent: "space-between",
             flexWrap: "wrap",
             gap: 10,
-            marginBottom: 16,
+            marginBottom: showStep1 ? 16 : 0,
           }}
         >
           <SectionHeading
@@ -497,11 +499,7 @@ export function RFPWorkflow({
                 requirement
                 {detailsResult.requirements !== 1 ? "s" : ""} and{" "}
                 <strong>{detailsResult.questions}</strong> question
-                {detailsResult.questions !== 1 ? "s" : ""}
-                {detailsResult.guidance > 0
-                  ? ` (+ ${detailsResult.guidance} guidance)`
-                  : ""}
-                .
+                {detailsResult.questions !== 1 ? "s" : ""}.
                 {detailsResult.sources.length > 0 && (
                   <div
                     style={{
@@ -510,7 +508,7 @@ export function RFPWorkflow({
                       marginTop: 4,
                     }}
                   >
-                    Sources: {detailsResult.sources.join(" · ")}
+                    From: {detailsResult.sources.join(" · ")}
                   </div>
                 )}
               </div>
@@ -530,55 +528,6 @@ export function RFPWorkflow({
                   {w}
                 </p>
               ))}
-
-            {/* Current counts (when already extracted, before a fresh run) */}
-            {counts.total > 0 && !detailsResult && !gettingDetails && (
-              <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-                {counts.requirements > 0 && (
-                  <span
-                    style={{
-                      fontSize: 14,
-                      padding: "3px 10px",
-                      borderRadius: 99,
-                      background: "var(--accent-tint)",
-                      color: "var(--accent)",
-                      fontWeight: 600,
-                    }}
-                  >
-                    {counts.requirements} requirement
-                    {counts.requirements !== 1 ? "s" : ""}
-                  </span>
-                )}
-                {counts.questions > 0 && (
-                  <span
-                    style={{
-                      fontSize: 14,
-                      padding: "3px 10px",
-                      borderRadius: 99,
-                      background: "var(--success-tint)",
-                      color: "var(--success)",
-                      fontWeight: 600,
-                    }}
-                  >
-                    {counts.questions} question
-                    {counts.questions !== 1 ? "s" : ""}
-                  </span>
-                )}
-                {counts.guidance > 0 && (
-                  <span
-                    style={{
-                      fontSize: 14,
-                      padding: "3px 10px",
-                      borderRadius: 99,
-                      background: "var(--surface-2)",
-                      color: "var(--muted)",
-                    }}
-                  >
-                    {counts.guidance} guidance
-                  </span>
-                )}
-              </div>
-            )}
 
             {detailsError && (
               <p

@@ -442,8 +442,8 @@ export async function TenderBrowser({
       >
         <span style={{ fontSize: 15, color: "var(--muted)" }}>
           {total === 0
-            ? "No tenders found"
-            : `${status ? "" : "About "}${total.toLocaleString()} tender${total === 1 ? "" : "s"} · showing ${rangeStart.toLocaleString()}–${rangeEnd.toLocaleString()}`}
+            ? `No ${roofingOnly ? "jobs" : "tenders"} found`
+            : `${status ? "" : "About "}${total.toLocaleString()} ${roofingOnly ? "job" : "tender"}${total === 1 ? "" : "s"}${totalPages > 1 ? ` · showing ${rangeStart.toLocaleString()}–${rangeEnd.toLocaleString()}` : ""}`}
         </span>
         {isOperator && (
           <Link
@@ -471,7 +471,7 @@ export async function TenderBrowser({
           }}
         >
           <p style={{ fontSize: 15, color: "var(--danger)" }}>
-            Error loading tenders: {fetchError}
+            We couldn&apos;t load these. Refresh the page to try again.
           </p>
         </div>
       )}

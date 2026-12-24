@@ -37,7 +37,7 @@ export function OpportunityInsights({
       });
       const d = (await res.json()) as { insight?: Insight; error?: string };
       if (!res.ok || !d.insight) {
-        setError(d.error ?? "Could not generate insights.");
+        setError(d.error ?? "We couldn't explain this one. Please try again.");
         return;
       }
       setInsight(d.insight);

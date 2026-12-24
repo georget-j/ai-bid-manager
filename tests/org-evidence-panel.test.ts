@@ -359,7 +359,7 @@ describe("CredentialsPanel status chips", () => {
   it("maps each DB status to a plain-English chip", async () => {
     const { statusChip } = await import("@/components/CredentialsPanel");
     expect(statusChip("valid").label).toBe("Valid");
-    expect(statusChip("expiring_soon").label).toBe("Expiring soon");
+    expect(statusChip("expiring_soon").label).toBe("Runs out soon");
     expect(statusChip("expired").label).toBe("Expired");
     expect(statusChip("missing").label).toBe("Missing");
   });
