@@ -5,6 +5,7 @@
 // The home page is about roofing tenders. Grant recommendations are on /my-grants;
 // the only grants here are deadlines on applications the business has started.
 
+import { POSTED_JOB_SOURCE } from "@/lib/posted-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { getRequestOrgId } from "@/lib/org";
 import { getIsOperator } from "@/lib/admin-auth";
@@ -71,6 +72,8 @@ export interface CurrentBid {
   /** A site visit or the like that comes before the deadline. */
   next: NextDate | null;
   won: boolean;
+  /** Its answers are written on the job's own page. */
+  onJobPage?: boolean;
 }
 
 /** One row in "Closing soonest". */
@@ -174,7 +177,7 @@ async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
   const { data, error } = await getServiceSupabase()
     .from("bid_pipeline")
     .select(
-      "opportunity_id, status, opportunity:opportunities(title, buyer_name, deadline_at)",
+      "opportunity_id, status, opportunity:opportunities(title, buyer_name, deadline_at, source_name)",
     )
     .eq("org_id", orgId)
     .in("status", ["in-progress", "awaiting-review", "won"]);
@@ -229,6 +232,7 @@ async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
           deadline: o.deadline_at as string | null,
           next: nextDate(dates?.get(row.opportunity_id as string) ?? [], today),
           won: false,
+          onJobPage: o.source_name === POSTED_JOB_SOURCE,
         },
       ];
     })

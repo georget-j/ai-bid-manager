@@ -99,6 +99,7 @@ Pushing to `main` deploys to production.
 | Must-haves: does the firm fall short       | `lib/must-haves.ts`                                                                       |
 | Site visits, question deadlines, calendar  | `lib/bid-dates.ts`, `lib/calendar.ts`                                                     |
 | After the bid: won, lost and why           | `lib/bid-results.ts`, `app/opportunities/[id]/BidOutcome.tsx`                             |
+| Jobs customers post, and roofers' prices   | `lib/posted-jobs.ts`, `lib/posted-jobs-store.ts`, `app/(public)/post-a-job/`, `my-job/`   |
 | Drafting answers from evidence             | `lib/retrieval.ts`, `lib/generation.ts`                                                   |
 | AI model names                             | `lib/openai.ts`                                                                           |
 | Database                                   | `supabase/migrations/`, applied on merge                                                  |
@@ -134,6 +135,19 @@ Pushing to `main` deploys to production.
   and is private to that firm. Read one tender with `getOpportunity`, which checks.
   Any other query on that table must filter `added_by_org_id is null`, or use
   `visibleTo(orgId)`. `tests/own-jobs.test.ts` fails if one doesn't.
+- A customer can post a job at `/post-a-job` with no account. The secret in their
+  `/my-job/` link is the way back, and only its hash is stored. An operator reads each
+  job at `/posted-jobs` before roofers see it.
+- A posted job that is approved gets a row in `opportunities` with the same id, which
+  every firm can read. Never put the customer's name, address, full postcode or contact
+  details in it. They stay in `posted_jobs`, and one firm sees them once the customer
+  shares them. `notice_type` on that row is the kind of customer.
+- Posting is free for customers and seeing jobs is free for roofers. Replying needs an
+  account with a firm's name, and calls `requirePlan`.
+- Prices for schools and public bodies stay hidden from them until the deadline.
+  Schools [must not open bids early](https://www.gov.uk/guidance/buying-procedures-and-procurement-law-for-schools/buying-high-value-things-under-the-eu-procurement-threshold).
+- Nothing about a roofer is checked, so never call one vetted or approved.
+- Nothing emails the customer or the roofer about a posted job yet. Both look at the site.
 - A quote and a safety plan are typed or ticked by the firm, with no AI and nothing
   ticked in advance. Never reuse or rename a statement's id. `docs/JOB_PAPERWORK.md`
   has the sources, and why the firm must say if the customer is a homeowner.

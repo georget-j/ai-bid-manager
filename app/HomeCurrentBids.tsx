@@ -15,7 +15,7 @@ export function HomeCurrentBids({ bids }: { bids: CurrentBid[] }) {
         {bids.map((bid) => (
           <Link
             key={bid.id}
-            href={`/opportunities/${bid.id}${bid.won ? "" : "/rfp"}`}
+            href={`/opportunities/${bid.id}${bid.won || bid.onJobPage ? "" : "/rfp"}`}
             className="row-link"
           >
             <span className="row-main">

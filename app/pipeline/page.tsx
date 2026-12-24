@@ -27,9 +27,13 @@ interface Bid {
     own_job: OwnJobDetails | null;
     /** The buyer has named the winner. */
     awarded: boolean;
+    /** A customer posted it here, so it's priced on the job's own page. */
+    posted: boolean;
   } | null;
   /** What the firm wrote down about a bid it lost. */
   result: BidResult | null;
+  /** The customer who posted it has given the firm their name and number. */
+  has_customer_details: boolean;
   /** The firm has put in dates for a job it won. */
   has_job_dates: boolean;
   question_count: number;
@@ -184,7 +188,8 @@ export default function MyBidsPage() {
     const started = bid.question_count > 0;
     // A job the firm added, with no questions, may only need a quote. That's on
     // the job's own page, and writing one moves it to this stage.
-    const pricing = Boolean(bid.opportunity?.own_job) && !started;
+    const posted = Boolean(bid.opportunity?.posted);
+    const pricing = posted || (Boolean(bid.opportunity?.own_job) && !started);
     const begun = started || (pricing && stage.key === "in-progress");
     const deadline = bid.opportunity?.deadline_at;
     const days = deadline ? daysUntil(deadline) : null;
@@ -236,7 +241,17 @@ export default function MyBidsPage() {
               </>
             )}
           </div>
-          {stage.key === "submitted" && bid.opportunity?.awarded && (
+          {bid.has_customer_details && stage.key !== "lost" && (
+            <Link
+              href={`/opportunities/${bid.opportunity_id}`}
+              style={{ ...meta, color: "var(--accent)", fontWeight: 600 }}
+            >
+              {stage.key === "won"
+                ? "They chose you. See how to reach them"
+                : "They've shared their details with you"}
+            </Link>
+          )}
+          {stage.key === "submitted" && bid.opportunity?.awarded && !posted && (
             <div style={{ ...meta, color: "var(--ink)", fontWeight: 600 }}>
               The buyer has announced the result.{" "}
               <Link
@@ -270,7 +285,7 @@ export default function MyBidsPage() {
               Add the key dates
             </Link>
           )}
-          {stage.key === "lost" && !hasResult(bid.result) && (
+          {stage.key === "lost" && !posted && !hasResult(bid.result) && (
             <Link
               href={`/opportunities/${bid.opportunity_id}#result`}
               className="btn"

@@ -13,6 +13,9 @@ const PUBLIC_API = [
   "/api/cron",
   // Opened from an email, where the secret in the link stands in for a session.
   "/api/email-alerts/",
+  // A customer with a roof to fix has no account. Their link holds a secret too.
+  "/api/post-a-job",
+  "/api/my-job/",
 ];
 // Page routes accessible without a session
 const PUBLIC_PAGES = [
@@ -26,11 +29,13 @@ const PUBLIC_PAGES = [
   "/services",
   "/contact",
   "/email-alerts/",
+  "/post-a-job",
+  "/my-job/",
 ];
 
 // Platform-operator-only page prefixes (global system config) — others redirect to /.
 // NOTE: /clients is org-scoped data, NOT operator-only — it's accessible to org members.
-const OPERATOR_PAGES = ["/sources", "/admin", "/grant-sources"];
+const OPERATOR_PAGES = ["/sources", "/admin", "/grant-sources", "/posted-jobs"];
 
 function computeIsOperator(email: string): boolean {
   const adminEmails = (process.env.ADMIN_EMAILS ?? "")

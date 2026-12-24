@@ -62,7 +62,11 @@ describe("sidebar navigation structure", () => {
   it("keeps the Team owner/admin gate and operator gates on Sources + Admin", () => {
     const team = EXTRA_ITEMS.find((i) => i.href === "/team");
     expect(team?.ownerAdmin).toBe(true);
-    expect(NAV_OPERATOR.map((i) => i.href)).toEqual(["/sources", "/admin"]);
+    expect(NAV_OPERATOR.map((i) => i.href)).toEqual([
+      "/sources",
+      "/admin",
+      "/posted-jobs",
+    ]);
     expect(NAV_OPERATOR.every((i) => i.operatorOnly)).toBe(true);
   });
 

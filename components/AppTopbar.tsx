@@ -53,6 +53,7 @@ export const CRUMB_MAP: Record<string, string> = {
   "/sources": "Sources",
   "/grant-sources": "Sources",
   "/admin": "Admin",
+  "/posted-jobs": "Jobs to check",
 };
 
 function escapeRegExp(s: string) {
