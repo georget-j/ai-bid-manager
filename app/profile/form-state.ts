@@ -502,6 +502,15 @@ function addressPayload(form: ProfileForm): RegisteredAddress | null {
   return hasAnything ? address : null;
 }
 
+/** What the page can't save as it stands, in words. Null when it's fine. */
+export function formProblem(form: ProfileForm): string | null {
+  const smallest = parseNumber(form.min_contract_value);
+  const biggest = parseNumber(form.max_contract_value);
+  return smallest !== null && biggest !== null && smallest > biggest
+    ? "Your smallest job is more than your biggest job. Check both."
+    : null;
+}
+
 export function formToPayload(form: ProfileForm): ProfilePayload {
   return {
     name: form.name.trim(),

@@ -40,10 +40,12 @@ const twoCol: React.CSSProperties = {
 export function BusinessSection({
   form,
   update,
+  canLookUp,
   enriching,
   enrichNote,
   onEnrich,
 }: SectionProps & {
+  canLookUp: boolean;
   enriching: boolean;
   enrichNote: string | null;
   onEnrich: () => void;
@@ -60,35 +62,42 @@ export function BusinessSection({
       />
       <TextField
         label="Company number"
-        hint="We can look up your address for you. Leave this empty if you're a sole trader."
+        hint={
+          canLookUp
+            ? "We can look up your address for you. Leave this empty if you're a sole trader."
+            : "Leave this empty if you're a sole trader."
+        }
         value={form.company_number}
         onChange={(v) => update({ company_number: v })}
         placeholder="e.g. 09876543"
         style={{ marginBottom: 12 }}
       />
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          marginBottom: 20,
-        }}
-      >
-        <button
-          type="button"
-          className="btn"
-          onClick={onEnrich}
-          disabled={enriching}
+      {canLookUp && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 12,
+            marginBottom: 20,
+          }}
         >
-          {enriching ? "Looking up…" : "Fill in from Companies House"}
-        </button>
-        {enrichNote && (
-          <span style={{ fontSize: 14, color: "var(--muted)" }}>
-            {enrichNote}
-          </span>
-        )}
-      </div>
+          <button
+            type="button"
+            className="btn"
+            onClick={onEnrich}
+            disabled={enriching}
+          >
+            {enriching ? "Looking up…" : "Fill in from Companies House"}
+          </button>
+          {enrichNote && (
+            <span style={{ fontSize: 14, color: "var(--muted)" }}>
+              {enrichNote}
+            </span>
+          )}
+        </div>
+      )}
 
       <div style={{ marginBottom: 20 }}>
         <label style={labelStyle}>Registered address</label>
@@ -203,7 +212,7 @@ export function RegisteredDetailsSection({ form, update, tick }: SectionProps) {
 
       <TagInput
         label="Trading names"
-        hint="Other names you trade under, if any."
+        hint="Other names you trade under, if any. Put a comma between each one."
         value={form.trading_names}
         onChange={(v) => update({ trading_names: v })}
         placeholder="e.g. Hill Street Roofing"
@@ -280,6 +289,7 @@ export function CapacityPeopleSection({ form, update, tick }: SectionProps) {
               }
               placeholder="Name"
               aria-label={`Person ${i + 1} name`}
+              required={Boolean(person.role.trim())}
             />
             <input
               className="input"
@@ -293,6 +303,7 @@ export function CapacityPeopleSection({ form, update, tick }: SectionProps) {
               }
               placeholder="Role, e.g. Managing Director"
               aria-label={`Person ${i + 1} role`}
+              required={Boolean(person.name.trim())}
             />
             <button
               type="button"
@@ -407,6 +418,7 @@ function InsuranceLines({
               <input
                 className="input"
                 type={field.type}
+                min={field.type === "number" ? 0 : undefined}
                 value={form.insurance[line][name]}
                 onChange={(e) =>
                   update({
@@ -586,6 +598,7 @@ export function ApprovalsSection({ form, update }: SectionProps) {
             label="Manufacturer"
             value={row.manufacturer}
             onChange={(v) => change(i, { manufacturer: v })}
+            required={Boolean(row.system || row.expires_at)}
             placeholder="e.g. Bauder"
           />
           <TextField
@@ -673,6 +686,7 @@ export function FrameworksSection({ form, update, tick }: SectionProps) {
               }
               placeholder="Framework, e.g. council roofing framework"
               aria-label={`Framework ${i + 1} name`}
+              required={Boolean(framework.reference || framework.expires_at)}
             />
             <input
               className="input"

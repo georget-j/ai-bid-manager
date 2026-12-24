@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { getServiceSupabase } from "./supabase-service";
 import { getAuthUser } from "./supabase-server";
@@ -63,6 +64,15 @@ export async function requireOrgRole(
   return null;
 }
 
+/**
+ * Whether someone with this role may give or take away another role. Only an
+ * owner decides who the owners are, or an admin could take the firm from them.
+ */
+export const canManageRole = (mine: OrgRole | null, theirs: OrgRole) =>
+  mine === "owner" || (mine === "admin" && theirs !== "owner");
+
+export const OWNERS_ONLY = "Only an owner can add, change or remove an owner.";
+
 export interface Invite {
   id: string;
   org_id: string;
@@ -87,24 +97,33 @@ export async function findInvite(
   return data?.email.toLowerCase() === email ? data : null;
 }
 
+/** Takes the invitation, so one link can't let two people in. */
+export async function claimInvite(invite: Invite): Promise<boolean> {
+  const { data, error } = await getServiceSupabase()
+    .from("org_invitations")
+    .update({ status: "accepted", accepted_at: new Date().toISOString() })
+    .eq("id", invite.id)
+    .eq("status", "pending")
+    .select("id");
+  if (error) throw new Error(`Invitation not claimed: ${error.message}`);
+  return Boolean(data?.length);
+}
+
 /** Puts a new account in the firm that invited it. */
 export async function joinByInvite(
   invite: Invite,
   userId: string,
   email: string,
 ): Promise<void> {
-  const supabase = getServiceSupabase();
-  // Claimed first, so one link can't let two people in.
-  const { data: claimed } = await supabase
-    .from("org_invitations")
-    .update({ status: "accepted", accepted_at: new Date().toISOString() })
-    .eq("id", invite.id)
-    .eq("status", "pending")
-    .select("id");
-  if (!claimed?.length) throw new Error("Invitation already used");
-  const { error } = await supabase
+  if (!(await claimInvite(invite))) throw new Error("Invitation already used");
+  const { error } = await getServiceSupabase()
     .from("org_memberships")
-    .insert({ org_id: invite.org_id, user_id: userId, email, role: invite.role });
+    .insert({
+      org_id: invite.org_id,
+      user_id: userId,
+      email,
+      role: invite.role,
+    });
   if (error) throw new Error(`Failed to join org: ${error.message}`);
 }
 
@@ -159,26 +178,23 @@ export async function getOrCreateOrgForUser(
     normalizedEmail ?? `guest-${userId}@anonymous.local`;
   const orgName = normalizedEmail ?? "Guest workspace";
 
-  // Email users get a readable email-based slug. Anonymous workspaces use the
-  // auth user UUID, which is already unique and avoids a schema migration.
-  const slug = normalizedEmail
-    ? normalizedEmail
-        .replace(/[^a-z0-9]/g, "-")
-        .replace(/-+/g, "-")
-        .replace(/^-|-$/g, "")
-    : `guest-${userId}`;
-
-  const { data: newOrg, error } = await supabase
-    .from("orgs")
-    .insert({ name: orgName, slug })
-    .select("id")
-    .single();
+  // Named after the account, not the email: two emails can look the same once
+  // the punctuation is gone. It also stops two sign-ins at once making two firms.
+  const insertOrg = (slug: string) =>
+    supabase.from("orgs").insert({ name: orgName, slug }).select("id").single();
+  let { data: newOrg, error } = await insertOrg(`firm-${userId}`);
+  if (error?.code === "23505") {
+    const madeMeanwhile = await getOrgIdForUser(userId);
+    if (madeMeanwhile) return madeMeanwhile;
+    // They have left the firm they started, so they need another.
+    ({ data: newOrg, error } = await insertOrg(`firm-${randomUUID()}`));
+  }
 
   if (error || !newOrg) {
     throw new Error(`Failed to create org: ${error?.message}`);
   }
 
-  await supabase
+  const { error: joinError } = await supabase
     .from("org_memberships")
     .upsert(
       {
@@ -189,6 +205,7 @@ export async function getOrCreateOrgForUser(
       },
       { onConflict: "org_id,user_id" },
     );
+  if (joinError) throw new Error(`Failed to join org: ${joinError.message}`);
 
   return newOrg.id;
 }

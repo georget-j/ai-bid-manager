@@ -45,7 +45,12 @@ export function LoginForm({
   const [emailed, setEmailed] = useState(false);
 
   // A full page load, so nothing from before signing in is left on screen.
-  const carryOn = () => window.location.assign(next);
+  // Someone signing in with an invitation is asked next whether to move firm.
+  const after =
+    invite && mode !== "signup"
+      ? `/login?invite=${encodeURIComponent(invite)}`
+      : next;
+  const carryOn = () => window.location.assign(after);
 
   function change(to: Mode) {
     setMode(to);
@@ -76,7 +81,7 @@ export function LoginForm({
       setError(error);
       setBusy(false);
     } else if (data.needsCode) {
-      window.location.assign(`/login/code?next=${encodeURIComponent(next)}`);
+      window.location.assign(`/login/code?next=${encodeURIComponent(after)}`);
     } else if (data.recoveryCode) {
       setToSave(data.recoveryCode);
     } else {
@@ -140,14 +145,14 @@ export function LoginForm({
               </div>
             )}
 
-            {mode === "signup" && (invite || isGuest) && (
+            {(invite || (mode === "signup" && isGuest)) && mode !== "forgot" && (
               <p className="login-note">
                 {invite
-                  ? "Use the email address your invitation was sent to."
+                  ? `Use the email address your invitation was sent to.${isGuest ? " What you've done as a guest won't come with you." : ""}`
                   : "Everything you've done as a guest comes with you."}
               </p>
             )}
-            {mode === "signin" && isGuest && (
+            {mode === "signin" && isGuest && !invite && (
               <p className="login-note">
                 You&apos;re a guest at the moment. Signing in leaves your guest
                 work behind. To keep it, create an account.

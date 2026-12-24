@@ -379,18 +379,30 @@ function mapProfileRow(row: OrganisationProfileRow): OrganisationProfileRow {
   };
 }
 
-export async function getOrgProfile(
+/**
+ * The firm's details, or null when it has none. Throws when they can't be read, so
+ * the page that edits them never takes a failure for a new firm.
+ */
+export async function readOrgProfile(
   orgId: string,
 ): Promise<OrganisationProfileRow | null> {
-  const supabase = getServiceSupabase();
-  const { data, error } = await supabase
+  const { data, error } = await getServiceSupabase()
     .from("organisation_profiles")
     .select("*")
     .eq("org_id", orgId)
     .single();
 
-  if (error) return null;
+  // PGRST116: no row.
+  if (error?.code === "PGRST116") return null;
+  if (error) throw new Error(`Failed to load profile: ${error.message}`);
   return mapProfileRow(data as OrganisationProfileRow);
+}
+
+/** For pages that can do without the details: null when they can't be read. */
+export async function getOrgProfile(
+  orgId: string,
+): Promise<OrganisationProfileRow | null> {
+  return readOrgProfile(orgId).catch(() => null);
 }
 
 export async function upsertOrgProfile(
