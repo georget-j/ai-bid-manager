@@ -14,8 +14,8 @@ export function SaveRecoveryCode({
     <div className="login-form">
       <h2 className="login-title">Save your recovery code</h2>
       <p className="login-note">
-        If you forget your password or lose your phone, this code gets you back
-        in. Without it, we can&apos;t. We only show it once.
+        This code gets you back in if you forget your password or lose your
+        phone. Nothing else can, and we only show it once.
       </p>
       <CopyValue label="Recovery code" value={code} />
       <p className="login-note">
