@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { UK_REGIONS } from "@/app/profile/form-state";
-import { writeIntroduction } from "@/lib/introduction";
+import { comingUpIn, type ComingJob } from "@/lib/coming-up";
+import { writeIntroduction, type LetterAbout } from "@/lib/introduction";
 import { buyersIn, type BoughtJob, type LocalBuyer } from "@/lib/buyers-near";
 import type {
   HowBought,
@@ -12,6 +13,7 @@ import type {
 import type { SupplierPack } from "@/lib/supplier-pack/types";
 
 const FIRST = 10;
+const FIRST_COMING = 3;
 const FIRST_JOBS = 5;
 const MINE = "mine";
 const ANYWHERE = "anywhere";
@@ -23,6 +25,7 @@ const HOW: Record<HowBought, string> = {
   direct: "Went straight to one firm",
 };
 
+const heading = { fontSize: 18, fontWeight: 600, margin: "0 0 2px" } as const;
 const small = { fontSize: 14, lineHeight: 1.6, margin: "2px 0 0" } as const;
 
 function money(n: number): string {
@@ -37,6 +40,22 @@ function month(iso: string): string {
     year: "numeric",
     timeZone: "Europe/London",
   });
+}
+
+/** "Due to open in Jan 2027. Work starts Apr 2027." */
+function comingWhen(job: ComingJob): string {
+  if (job.kind === "ending") {
+    const by = job.heldBy.length === 1 ? ` with ${job.heldBy[0]}` : "";
+    return `The contract${by} ends in ${month(job.ends!)}, so a new one may be advertised before then.`;
+  }
+  const opens = !job.opens
+    ? `Announced in ${month(job.published)}.`
+    : Date.parse(job.opens) > Date.now()
+      ? `Due to open in ${month(job.opens)}.`
+      : `Was due to open in ${month(job.opens)}, but we haven’t seen it open yet.`;
+  return job.starts
+    ? `${opens} Work due to start in ${month(job.starts)}.`
+    : opens;
 }
 
 /** "4 roofing contracts, £35k to £350k. 3 weren’t advertised." */
@@ -59,22 +78,27 @@ function summary(jobs: BoughtJob[]): string {
 
 export function BuyerList({
   buyers,
+  coming,
   profile,
   pack,
 }: {
   buyers: LocalBuyer[];
+  coming: ComingJob[];
   profile: OrganisationProfileRow | null;
   pack: SupplierPack;
 }) {
   const mine = useMemo(() => profile?.regions ?? [], [profile]);
   const [area, setArea] = useState(mine.length > 0 ? MINE : ANYWHERE);
   const [showAll, setShowAll] = useState(false);
-  const here = useMemo(
-    () =>
-      buyersIn(buyers, area === MINE ? mine : area === ANYWHERE ? [] : [area]),
-    [buyers, area, mine],
-  );
+  const [allComing, setAllComing] = useState(false);
+  const [here, comingHere] = useMemo(() => {
+    const wanted = area === MINE ? mine : area === ANYWHERE ? [] : [area];
+    return [buyersIn(buyers, wanted), comingUpIn(coming, wanted)];
+  }, [buyers, coming, area, mine]);
   const shown = showAll ? here : here.slice(0, FIRST);
+  const shownComing = allComing
+    ? comingHere
+    : comingHere.slice(0, FIRST_COMING);
 
   return (
     <>
@@ -87,13 +111,14 @@ export function BuyerList({
           marginBottom: 16,
         }}
       >
-        Show buyers in
+        Show work in
         <select
           className="input"
           value={area}
           onChange={(e) => {
             setArea(e.target.value);
             setShowAll(false);
+            setAllComing(false);
           }}
           style={{ width: "auto", minWidth: 0, flex: "0 1 240px" }}
         >
@@ -107,6 +132,31 @@ export function BuyerList({
         </select>
       </label>
 
+      <h2 style={heading}>Coming up</h2>
+      <p style={{ ...small, color: "var(--muted)", marginBottom: 12 }}>
+        {comingHere.length === 0
+          ? "We haven’t seen any roofing jobs announced here. Try a wider area."
+          : "Jobs announced but not open yet, and roofing contracts about to end"}
+      </p>
+      {comingHere.length > 0 && (
+        <div className="card" style={{ overflow: "hidden" }}>
+          {shownComing.map((job) => (
+            <ComingRow key={job.id} job={job} profile={profile} pack={pack} />
+          ))}
+        </div>
+      )}
+      {comingHere.length > shownComing.length && (
+        <button
+          type="button"
+          className="btn"
+          style={{ marginTop: 14 }}
+          onClick={() => setAllComing(true)}
+        >
+          Show {comingHere.length - shownComing.length} more
+        </button>
+      )}
+
+      <h2 style={{ ...heading, marginTop: 32 }}>Buyers</h2>
       {here.length === 0 ? (
         <div className="card card-pad">
           <p style={{ fontSize: 15, margin: 0 }}>
@@ -117,8 +167,8 @@ export function BuyerList({
       ) : (
         <>
           <p style={{ ...small, color: "var(--muted)", marginBottom: 12 }}>
-            {here.length} buyer{here.length === 1 ? "" : "s"}, those with the
-            most roofing contracts first
+            {here.length} buyer{here.length === 1 ? "" : "s"} who paid for
+            roofing in the last year, those with the most contracts first
           </p>
           <div className="card" style={{ overflow: "hidden" }}>
             {shown.map((buyer) => (
@@ -176,7 +226,7 @@ function BuyerRow({
         }}
       >
         <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-          <h2
+          <h3
             style={{
               fontSize: 16,
               fontWeight: 600,
@@ -185,7 +235,7 @@ function BuyerRow({
             }}
           >
             {buyer.name}
-          </h2>
+          </h3>
           {buyer.place && (
             <p style={{ ...small, color: "var(--muted)" }}>{buyer.place}</p>
           )}
@@ -204,7 +254,16 @@ function BuyerRow({
         </button>
       </div>
 
-      {writing && <Letter buyer={buyer} profile={profile} pack={pack} />}
+      {writing && (
+        <Letter
+          to={buyer.name}
+          about={buyer}
+          notice={buyer.jobs.find((j) => j.noticeUrl)?.noticeUrl}
+          scottish={buyer.scottish}
+          profile={profile}
+          pack={pack}
+        />
+      )}
 
       <details style={{ marginTop: 8 }}>
         <summary
@@ -227,6 +286,81 @@ function BuyerRow({
           </button>
         )}
       </details>
+    </section>
+  );
+}
+
+function ComingRow({
+  job,
+  profile,
+  pack,
+}: {
+  job: ComingJob;
+  profile: OrganisationProfileRow | null;
+  pack: SupplierPack;
+}) {
+  const [writing, setWriting] = useState(false);
+  return (
+    <section
+      style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)" }}
+    >
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 12,
+          alignItems: "flex-start",
+        }}
+      >
+        <div style={{ flex: "1 1 240px", minWidth: 0 }}>
+          <h3
+            style={{
+              fontSize: 16,
+              fontWeight: 600,
+              margin: 0,
+              overflowWrap: "anywhere",
+            }}
+          >
+            {job.noticeUrl ? (
+              <a
+                href={job.noticeUrl}
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: "var(--accent)" }}
+              >
+                {job.title} ↗
+              </a>
+            ) : (
+              job.title
+            )}
+          </h3>
+          <p style={{ ...small, color: "var(--muted)" }}>
+            {[job.buyer, job.place, job.value && money(job.value)]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <p style={{ ...small, color: "var(--ink-2)" }}>{comingWhen(job)}</p>
+        </div>
+        <button
+          type="button"
+          className="btn sm"
+          aria-expanded={writing}
+          aria-label={`Introduce yourself to ${job.buyer} about ${job.title}`}
+          onClick={() => setWriting((w) => !w)}
+        >
+          {writing ? "Close letter" : "Introduce yourself"}
+        </button>
+      </div>
+      {writing && (
+        <Letter
+          to={job.buyer}
+          about={job}
+          notice={job.noticeUrl}
+          scottish={job.scottish}
+          profile={profile}
+          pack={pack}
+        />
+      )}
     </section>
   );
 }
@@ -275,18 +409,23 @@ function Job({ job }: { job: BoughtJob }) {
 }
 
 function Letter({
-  buyer,
+  to,
+  about,
+  notice,
+  scottish,
   profile,
   pack,
 }: {
-  buyer: LocalBuyer;
+  to: string;
+  about: LetterAbout;
+  notice: string | null | undefined;
+  scottish: boolean;
   profile: OrganisationProfileRow | null;
   pack: SupplierPack;
 }) {
-  const [letter] = useState(() => writeIntroduction(buyer, profile, pack));
+  const [letter] = useState(() => writeIntroduction(about, profile, pack));
   const [text, setText] = useState(letter.body);
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
-  const notice = buyer.jobs.find((j) => j.noticeUrl)?.noticeUrl;
 
   async function copy() {
     setCopied(
@@ -317,7 +456,7 @@ function Letter({
       )}
       <textarea
         className="textarea"
-        aria-label={`Letter to ${buyer.name}`}
+        aria-label={`Letter to ${to}`}
         value={text}
         rows={16}
         onChange={(e) => {
@@ -351,7 +490,7 @@ function Letter({
               rel="noreferrer"
               style={{ color: "var(--accent)" }}
             >
-              their latest notice ↗
+              their notice ↗
             </a>{" "}
             usually gives a contact for the buying team.
           </>
@@ -360,7 +499,7 @@ function Letter({
         )}{" "}
         Fill in anything in [brackets] first.
       </p>
-      {buyer.scottish && (
+      {scottish && (
         <p style={{ ...small, color: "var(--muted)" }}>
           <strong>In Scotland:</strong> buyers also ask for quotes through{" "}
           <a

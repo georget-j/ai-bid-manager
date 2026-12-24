@@ -98,6 +98,8 @@ export interface NormalizedOpportunity {
   deadlineAt?: string | null;
   contractStartAt?: string | null;
   contractEndAt?: string | null;
+  /** When the buyer expects to advertise it. Only on early notices. */
+  expectedAt?: string | null;
 
   /** Who won it. Only on awards. */
   winners?: string[];
@@ -138,6 +140,7 @@ export interface OpportunityRow {
   lots: NormalizedLot[] | null;
   winners?: string[] | null;
   how_bought?: HowBought | null;
+  expected_at?: string | null;
   /** The lots' names, kept by the database so lists can search them. */
   lot_titles?: string | null;
   documents: NormalizedDocument[] | null;
