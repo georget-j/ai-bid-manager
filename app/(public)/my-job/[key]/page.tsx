@@ -164,7 +164,9 @@ export default async function MyJobPage({
 
       <JobActions
         jobKey={key}
-        live={row.status === "live"}
+        canAddWeek={
+          row.status === "live" && !(isSealed(job.kind) && over && prices > 0)
+        }
         open={open}
         publicLink={
           row.status === "live" && !over
