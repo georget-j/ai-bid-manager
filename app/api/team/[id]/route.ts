@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getRequestOrgId, requireOrgRole } from "@/lib/org";
+import {
+  canManageRole,
+  getRequestOrgId,
+  getRequestOrgRole,
+  OWNERS_ONLY,
+  requireOrgRole,
+} from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +62,11 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   }
   const role = body.role as Role;
 
+  const mine = await getRequestOrgRole();
+  if (!canManageRole(mine, membership.role) || !canManageRole(mine, role)) {
+    return NextResponse.json({ error: OWNERS_ONLY }, { status: 403 });
+  }
+
   // Don't allow demoting the last remaining owner.
   if (membership.role === "owner" && role !== "owner") {
     if ((await ownerCount(orgId)) <= 1) {
@@ -88,6 +99,10 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
   const membership = await loadMembership(id, orgId);
   if (!membership)
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  if (!canManageRole(await getRequestOrgRole(), membership.role)) {
+    return NextResponse.json({ error: OWNERS_ONLY }, { status: 403 });
+  }
 
   if (membership.role === "owner" && (await ownerCount(orgId)) <= 1) {
     return NextResponse.json(

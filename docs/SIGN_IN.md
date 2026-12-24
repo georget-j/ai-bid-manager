@@ -17,6 +17,9 @@ Supabase Auth holds the accounts and sessions. The rules below are ours.
   or a lost phone, never both, and works once.
 - **Invitation link.** The link itself puts a colleague in the firm. Their email address
   alone doesn't, because sign-up doesn't check that an address is really theirs.
+  Someone who already has an account signs in with the link and is asked whether to
+  leave their firm, as an account is in one firm at a time (`lib/join-firm.ts`). Only an
+  owner can add, change or remove an owner.
 
 ## Emails
 
