@@ -133,6 +133,7 @@ const row = (over: Partial<AwardRow>): AwardRow => ({
   buyer_region: null,
   region: "UKJ42",
   source_name: "find-tender",
+  source_notice_id: "111583-2026",
   source_url: null,
   cpv_codes: [],
   lot_titles: null,
@@ -183,12 +184,21 @@ describe("buyers near you", () => {
     ).toBe(1);
   });
 
-  it("says a contract may come up again only if it is a long one still running", () => {
-    const until = (start: string, end: string) =>
+  it("says a contract may come up again only if it is ongoing work still running", () => {
+    const until = (
+      start: string,
+      end: string,
+      title = "Responsive roof repairs",
+    ) =>
       groupByBuyer(
-        [row({ contract_start_at: start, contract_end_at: end })],
+        [row({ title, contract_start_at: start, contract_end_at: end })],
         NOW,
       )[0].jobs[0].runsUntil;
+    // One school's roof, with a year to put faults right.
+    expect(
+      until("2026-07-19", "2027-08-28", "Roof works at St Anne's"),
+    ).toBeNull();
+    expect(until("2024-12-01", "2028-11-30", "Roofing")).toBe("2028-11-30");
     expect(until("2026-01-01", "2027-06-30")).toBe("2027-06-30");
     expect(until("2026-11-01", "2027-02-28")).toBeNull();
     expect(until("2024-01-01", "2026-06-30")).toBeNull();

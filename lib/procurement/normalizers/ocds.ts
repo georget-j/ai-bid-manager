@@ -155,6 +155,23 @@ function buyerPlace(address: AnyRecord | undefined): string | null {
   return region ? `${given.trim()}, ${region}` : given;
 }
 
+/** What an early notice says about when: its dates are on the lots. */
+function plannedDates(tender: AnyRecord) {
+  const periods = ((tender.lots ?? []) as AnyRecord[]).map(
+    (l) => l.contractPeriod ?? {},
+  );
+  const days = (key: string) =>
+    periods
+      .map((p) => p[key])
+      .filter((d): d is string => typeof d === "string")
+      .sort();
+  return {
+    expectedAt: (tender.communication?.futureNoticeDate as string) ?? null,
+    contractStartAt: days("startDate")[0] ?? null,
+    contractEndAt: days("endDate").at(-1) ?? null,
+  };
+}
+
 export function normalizeOcdsRelease(
   release: unknown,
   sourceName: ProcurementSourceName,
@@ -170,6 +187,7 @@ export function normalizeOcdsRelease(
   const deadlineAt: string | null = tenderPeriod.endDate ?? null;
   const stage = mapOcdsStage(r.tag);
   const award = stage === "award" ? readAward(r) : null;
+  const planned = stage === "planning" ? plannedDates(tender) : null;
 
   return {
     canonicalOcid: r.ocid ?? null,
@@ -199,8 +217,14 @@ export function normalizeOcdsRelease(
     publishedAt: r.date ?? null,
     updatedAt: r.date ?? null,
     deadlineAt,
-    contractStartAt: contractPeriod.startDate ?? award?.startsAt ?? null,
-    contractEndAt: contractPeriod.endDate ?? award?.endsAt ?? null,
+    contractStartAt:
+      contractPeriod.startDate ??
+      award?.startsAt ??
+      planned?.contractStartAt ??
+      null,
+    contractEndAt:
+      contractPeriod.endDate ?? award?.endsAt ?? planned?.contractEndAt ?? null,
+    ...(planned && { expectedAt: planned.expectedAt }),
     ...(award && { winners: award.winners, howBought: award.howBought }),
 
     frameworkFlag: Boolean(tender.techniques?.hasFrameworkAgreement),

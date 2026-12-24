@@ -8,8 +8,15 @@ import { isInPlaces, placeLabel } from "@/lib/procurement/places";
 import { mentionsTerm } from "@/lib/procurement/terms";
 import type { HowBought, OpportunityRow } from "@/lib/procurement/types";
 
-/** Contracts shorter than this are one-off jobs, which won't come up again. */
-const REPEATS_AFTER_DAYS = 300;
+/**
+ * Work a buyer needs all the time. A single roof isn't bought again, however far
+ * off its end date: that is often when the year for putting faults right is up.
+ */
+const ONGOING =
+  /\b(framework|program(me)?|(term|measured) (service |maintenance )?contract|responsive|reactive|day.to.day|maintenance|cyclical|planned|ad.?hoc|annual|call.?off|year \d|20\d\d ?(-|–|\/|to) ?(20)?\d\d)\b/i;
+const ONGOING_AFTER_DAYS = 300;
+/** Longer than one roof takes, whatever it is called. */
+const ALWAYS_ONGOING_AFTER_DAYS = 900;
 const DAY_MS = 86_400_000;
 
 export type AwardRow = Pick<
@@ -20,6 +27,7 @@ export type AwardRow = Pick<
   | "buyer_region"
   | "region"
   | "source_name"
+  | "source_notice_id"
   | "source_url"
   | "cpv_codes"
   | "lot_titles"
@@ -39,7 +47,7 @@ export interface BoughtJob {
   howBought: HowBought | null;
   /** ISO time. */
   published: string;
-  /** When a contract that runs for a year or so ends, if that is still ahead. */
+  /** When a contract for ongoing work ends, if that is still ahead. */
   runsUntil: string | null;
   noticeUrl: string | null;
   /** As published, for matching with the firm's areas. */
@@ -71,11 +79,52 @@ export function isRoofingAward(
   );
 }
 
+/** One buyer, however its name is typed. */
+export function buyerKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/** When a contract for ongoing work ends. Null for a one-off job. */
+export function contractEnds(
+  a: Pick<AwardRow, "title" | "contract_start_at" | "contract_end_at">,
+): string | null {
+  const days =
+    (Date.parse(a.contract_end_at ?? "") -
+      Date.parse(a.contract_start_at ?? "")) /
+    DAY_MS;
+  const ongoing =
+    days >= ALWAYS_ONGOING_AFTER_DAYS ||
+    (days >= ONGOING_AFTER_DAYS && ONGOING.test(a.title));
+  return ongoing ? a.contract_end_at : null;
+}
+
+/** The official notice. Most sources number their web pages the way we do. */
+export function noticeUrl(
+  a: Pick<AwardRow, "source_name" | "source_notice_id" | "source_url">,
+): string | null {
+  if (a.source_url?.startsWith("https://")) return a.source_url;
+  const id = a.source_notice_id;
+  if (a.source_name === "find-tender" && /^\d{6}-\d{4}$/.test(id)) {
+    return `https://www.find-tender.service.gov.uk/Notice/${id}`;
+  }
+  if (
+    a.source_name === "public-contracts-scotland" &&
+    /^[A-Z]{3}\d+$/.test(id)
+  ) {
+    return `https://www.publiccontractsscotland.gov.uk/search/show/search_view.aspx?ID=${id}`;
+  }
+  const guid = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})-\d+$/.exec(id);
+  if (a.source_name === "contracts-finder" && guid) {
+    return `https://www.contractsfinder.service.gov.uk/Notice/${guid[1]}`;
+  }
+  return null;
+}
+
 function toJob(a: AwardRow, now: Date): BoughtJob {
-  const start = Date.parse(a.contract_start_at ?? "");
-  const end = Date.parse(a.contract_end_at ?? "");
-  const repeats =
-    end > now.getTime() && end - start >= REPEATS_AFTER_DAYS * DAY_MS;
+  const ends = contractEnds(a);
   return {
     id: a.id,
     title: a.title,
@@ -83,8 +132,8 @@ function toJob(a: AwardRow, now: Date): BoughtJob {
     winners: a.winners ?? [],
     howBought: a.how_bought ?? null,
     published: a.published_at!,
-    runsUntil: repeats ? a.contract_end_at : null,
-    noticeUrl: a.source_url?.startsWith("https://") ? a.source_url : null,
+    runsUntil: ends && Date.parse(ends) > now.getTime() ? ends : null,
+    noticeUrl: noticeUrl(a),
     region: a.region ?? a.buyer_region,
   };
 }
@@ -104,10 +153,7 @@ export function groupByBuyer(rows: AwardRow[], now = new Date()): LocalBuyer[] {
   for (const row of rows) {
     const name = row.buyer_name?.trim();
     if (!name || !row.published_at || !isRoofingAward(row)) continue;
-    const key = name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, " ")
-      .trim();
+    const key = buyerKey(name);
     let buyer = buyers.get(key);
     if (!buyer) {
       buyer = {

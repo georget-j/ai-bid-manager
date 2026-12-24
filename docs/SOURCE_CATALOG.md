@@ -43,15 +43,24 @@ Public Contracts Scotland and Sell2Wales number a notice by its place in the day
 list, so `withSteadyIds` keeps only the notice's own reference. Without it, every
 notice is stored again whenever another is published.
 
-## Who buys near you
+## Coming up, and who buys near you
 
 `/local-buyers` groups the last year's roofing awards by buyer (`lib/buyers-near.ts`).
 `lib/procurement/normalizers/award.ts` reads the winner, price, dates and how the firm
-was found. Awards stored before December 2026 and older than 90 days lack the winner
-and how it was bought. The archive leaves out named contacts, so the page sends people
-to the buyer's notice for one.
+was found. The archive leaves out named contacts, so the page sends people to the
+buyer's notice for one.
 
-Every run is a row in `source_runs`. The sources page shows the current state.
+Above that, "Coming up" (`lib/coming-up.ts`) lists:
+
+- early notices (stage `planning`) until the job is advertised, its start date passes or
+  it goes quiet. `expected_at` is when the buyer said it would open.
+- contracts for ongoing work that end within a year. A single roof is left out: its end
+  date is often a year after the work, when the time for putting faults right is up.
+
+Older Find a Tender notices were stored without these details.
+`lib/procurement/fill-in.ts` reads the roofing ones again, up to 40 in each run, and
+marks each with `details_read_at`. Contracts Finder and Scottish awards older than 90
+days are not filled in.
 
 ## How supplier lists stay current
 
