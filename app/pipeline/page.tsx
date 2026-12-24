@@ -150,6 +150,10 @@ export default function MyBidsPage() {
   function renderBid(bid: Bid, first: boolean) {
     const stage = bidStage(bid.status);
     const started = bid.question_count > 0;
+    // A job the firm added, with no questions, may only need a quote. That's on
+    // the job's own page, and writing one moves it to this stage.
+    const pricing = Boolean(bid.opportunity?.own_job) && !started;
+    const begun = started || (pricing && stage.key === "in-progress");
     const deadline = bid.opportunity?.deadline_at;
     const days = deadline ? daysUntil(deadline) : null;
     const client = clients.find((c) => c.id === bid.client_id);
@@ -230,10 +234,14 @@ export default function MyBidsPage() {
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           {(stage.key === "new-match" || stage.key === "in-progress") && (
             <Link
-              href={`/opportunities/${bid.opportunity_id}/rfp`}
-              className={started ? "btn primary" : "btn"}
+              href={
+                pricing
+                  ? `/opportunities/${bid.opportunity_id}`
+                  : `/opportunities/${bid.opportunity_id}/rfp`
+              }
+              className={begun ? "btn primary" : "btn"}
             >
-              {started ? "Carry on" : "Start"}
+              {begun ? "Carry on" : "Start"}
             </Link>
           )}
           <select

@@ -2,31 +2,18 @@
 // or one policy on its own, because many forms ask for each policy separately.
 // Anything the firm hasn't filled in is left out, never shown as a gap.
 
-import {
-  BorderStyle,
-  HeadingLevel,
-  HeightRule,
-  Paragraph,
-  Table,
-  TableCell,
-  TableLayoutType,
-  TableRow,
-  VerticalAlign,
-  WidthType,
-} from "docx";
+import { HeadingLevel, Paragraph } from "docx";
 import type { DocTheme } from "@/lib/brand";
 import {
   answerBlocks,
   buildDocx,
   contents,
   cover,
-  MUTED,
   para,
   run,
   sectionHeading,
-  shares,
+  signLines,
   textTable,
-  WIDTH,
   type Child,
 } from "@/lib/docx-kit";
 import { approvalName, coverFacts, insuranceRows } from "@/lib/profile-facts";
@@ -58,18 +45,7 @@ export function writtenPolicies(pack: SupplierPack): PolicyTemplate[] {
   );
 }
 
-/** Left blank for a pen or a typed name: we never sign for the firm. */
 function signOff(pack: SupplierPack): Child[] {
-  const rows = [
-    ["Signed", ""],
-    ["Name", `${pack.responsible_person}, ${pack.responsible_role}`],
-    ["Date", ""],
-    ["Next review", ""],
-  ];
-  const widths = shares([1, 4]);
-  const none = { style: BorderStyle.NONE, size: 0, color: "auto" };
-  const line = { style: BorderStyle.SINGLE, size: 4, color: "98A1AF" };
-  // Kept together, so a signature never sits alone on a page.
   return [
     new Paragraph({
       heading: HeadingLevel.HEADING_3,
@@ -85,43 +61,12 @@ function signOff(pack: SupplierPack): Child[] {
         run(" is responsible for this policy and reviews it every year."),
       ],
     }),
-    new Table({
-      width: { size: WIDTH, type: WidthType.DXA },
-      columnWidths: widths,
-      layout: TableLayoutType.FIXED,
-      borders: { top: none, left: none, right: none, bottom: none },
-      rows: rows.map(
-        ([label, value]) =>
-          new TableRow({
-            cantSplit: true,
-            height: { value: 520, rule: HeightRule.ATLEAST },
-            children: [label, value].map(
-              (text, c) =>
-                new TableCell({
-                  width: { size: widths[c], type: WidthType.DXA },
-                  verticalAlign: VerticalAlign.BOTTOM,
-                  margins: { top: 80, bottom: 60, left: 0, right: 120 },
-                  borders: {
-                    top: none,
-                    left: none,
-                    right: none,
-                    bottom: c === 1 ? line : none,
-                  },
-                  children: [
-                    para(
-                      text,
-                      c === 0 ? { color: MUTED, size: 19 } : { bold: true },
-                      {
-                        spacing: { after: 0 },
-                        keepNext: label !== "Next review",
-                      },
-                    ),
-                  ],
-                }),
-            ),
-          }),
-      ),
-    }),
+    signLines([
+      ["Signed", ""],
+      ["Name", `${pack.responsible_person}, ${pack.responsible_role}`],
+      ["Date", ""],
+      ["Next review", ""],
+    ]),
   ];
 }
 
