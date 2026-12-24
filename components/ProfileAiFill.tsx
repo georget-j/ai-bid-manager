@@ -221,8 +221,7 @@ export function ProfileAiFill({ profile, onApply }: ProfileAiFillProps) {
         <div>
           {groups.length === 0 ? (
             <p style={{ fontSize: 15, color: "var(--muted)", marginBottom: 8 }}>
-              We couldn&rsquo;t find anything new to suggest. Add documents to
-              your evidence library — or your website address — and try again.
+              We couldn&rsquo;t find anything new to suggest.
             </p>
           ) : (
             <p
