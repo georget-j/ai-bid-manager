@@ -1,31 +1,17 @@
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { safePath } from "@/lib/price";
+import { hasPhoneCode } from "@/lib/session";
+import { getServerSupabase } from "@/lib/supabase-server";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const redirectTo = searchParams.get("redirectTo") ?? "/";
+  const redirectTo = safePath(searchParams.get("redirectTo")) ?? "/";
   // client_id is set when an agency admin sends a client invite link
   const clientId = searchParams.get("client_id");
 
   if (code) {
-    const cookieStore = await cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll: () => cookieStore.getAll(),
-          setAll: (cookiesToSet) => {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options),
-            );
-          },
-        },
-      },
-    );
-
+    const supabase = await getServerSupabase();
     const { data: sessionData, error } =
       await supabase.auth.exchangeCodeForSession(code);
     if (!error && sessionData.user) {
@@ -55,7 +41,15 @@ export async function GET(request: NextRequest) {
           .is("client_org_id", null); // only link once
       }
 
-      return NextResponse.redirect(new URL(redirectTo, origin));
+      // The link stands in for their password, not for the code from their phone.
+      return NextResponse.redirect(
+        new URL(
+          hasPhoneCode(sessionData.user)
+            ? `/login/code?next=${encodeURIComponent(redirectTo)}`
+            : redirectTo,
+          origin,
+        ),
+      );
     }
   }
 

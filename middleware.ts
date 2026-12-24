@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isAdminUser } from "@/lib/admin-users";
+import { SESSION_COOKIE, owesCode, readProof } from "@/lib/session";
 
 // DEMO_MODE must never bypass auth in production — guard ensures accidental
 // deployment with DEMO_MODE=true cannot expose data.
@@ -34,33 +34,32 @@ const PUBLIC_PAGES = [
   "/my-job/",
 ];
 
-// Platform-operator-only page prefixes (global system config) — others redirect to /.
-// NOTE: /clients is org-scoped data, NOT operator-only — it's accessible to org members.
-const OPERATOR_PAGES = ["/sources", "/admin", "/grant-sources", "/posted-jobs"];
+// Posts that don't come from our own pages: timers, and the unsubscribe button in
+// an email app. Each carries its own secret.
+const FROM_ELSEWHERE = ["/api/cron", "/api/email-alerts/"];
+
+/** Pictures and icons. Never an API route, whatever its address looks like. */
+const STATIC_FILE = /\.(?:ico|png|jpe?g|svg|webp|txt|xml|webmanifest)$/;
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   let response = NextResponse.next({ request });
 
   // Static assets and Next internals — skip entirely
-  if (
-    pathname.startsWith("/_next") ||
-    pathname.startsWith("/favicon") ||
-    pathname.includes(".")
-  ) {
+  const isApi = pathname.startsWith("/api/");
+  if (pathname.startsWith("/_next") || (!isApi && STATIC_FILE.test(pathname))) {
     return response;
   }
 
-  const isApi = pathname.startsWith("/api/");
   const isPublicApi = PUBLIC_API.some((p) => pathname.startsWith(p));
   const isPublicPage = PUBLIC_PAGES.some((p) => pathname.startsWith(p));
 
-  if (isPublicApi || isPublicPage) return response;
-
-  // CSRF: reject cross-origin state-changing API requests in non-demo mode
+  // CSRF: reject cross-origin state-changing API requests in non-demo mode.
+  // Signing in counts, or another site could sign someone in as somebody else.
   if (
     isApi &&
     !DEMO_MODE &&
+    !FROM_ELSEWHERE.some((p) => pathname.startsWith(p)) &&
     ["POST", "PUT", "PATCH", "DELETE"].includes(request.method)
   ) {
     const origin = request.headers.get("origin");
@@ -83,6 +82,8 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  if (isPublicApi || isPublicPage) return response;
+
   // Demo mode bypasses auth for both pages and API routes
   if (DEMO_MODE) return response;
 
@@ -91,6 +92,7 @@ export async function middleware(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      cookieOptions: SESSION_COOKIE,
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (cookiesToSet) => {
@@ -110,51 +112,29 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
-    // API calls still require an established session. Page visits silently
-    // create a private guest session, so shared links never show a login wall.
+  // Where to go back to once they have signed in.
+  const signInAt = (page: string) => {
     if (isApi) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-
-    const guestUrl = new URL("/api/auth/guest", request.url);
-    const redirectTo = `${pathname}${request.nextUrl.search}`;
-    guestUrl.searchParams.set("redirectTo", redirectTo);
-    return NextResponse.redirect(guestUrl);
-  }
-
-  // API routes check for themselves, so only pages need what follows.
-  if (isApi) return response;
-
-  // ── Platform-operator enforcement ──────────────────────────────────────────
-  const isOperator = await isAdminUser(user);
-
-  // Block non-operators from operator-only page routes
-  if (!isOperator && OPERATOR_PAGES.some((p) => pathname.startsWith(p))) {
-    return NextResponse.redirect(new URL("/", request.url));
-  }
-
-  // Plain (JS-readable) cookies so the client sidebar can render role-aware nav
-  // without a round-trip. UI hints only — the redirect above + server-side
-  // requireOrgRole/requireOperator are the real security boundaries.
-  const cookieOpts = {
-    httpOnly: false,
-    sameSite: "lax" as const,
-    path: "/",
-    secure: process.env.NODE_ENV === "production",
+    const url = new URL(page, request.url);
+    const here = `${pathname}${request.nextUrl.search}`;
+    if (here !== "/") url.searchParams.set("next", here);
+    return NextResponse.redirect(url);
   };
-  response.cookies.set("x-is-operator", isOperator ? "1" : "0", cookieOpts);
 
-  // Org role drives org-scoped nav (Team, etc.). API handlers use
-  // getRequestOrgRole directly.
-  const { data: membership } = await supabase
-    .from("org_memberships")
-    .select("role")
-    .eq("user_id", user.id)
-    .limit(1)
-    .maybeSingle();
-  response.cookies.set("x-org-role", membership?.role ?? "", cookieOpts);
+  // They can sign in, create an account or carry on as a guest from there. A guest
+  // account is only made when someone asks, so robots don't leave empty ones.
+  if (!user) return signInAt("/login");
 
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (owesCode(user, readProof(session?.access_token))) {
+    return signInAt("/login/code");
+  }
+
+  // Operator pages check for themselves: see requireOperatorPage.
   return response;
 }
 

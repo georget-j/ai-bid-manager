@@ -103,6 +103,7 @@ Pushing to `main` deploys to production.
 | Jobs customers post, and roofers' prices   | `lib/posted-jobs.ts`, `lib/posted-jobs-store.ts`, `app/(public)/post-a-job/`, `my-job/`   |
 | Drafting answers from evidence             | `lib/retrieval.ts`, `lib/generation.ts`                                                   |
 | AI model names                             | `lib/openai.ts`                                                                           |
+| Signing in, guests, accounts               | `lib/session.ts`, `lib/sign-in.ts`, `lib/guest.ts`, `app/login/`, `app/account/`          |
 | Database                                   | `supabase/migrations/`, applied on merge                                                  |
 
 ### Rules that aren't obvious from the code
@@ -139,7 +140,7 @@ Pushing to `main` deploys to production.
 - A customer can post a job at `/post-a-job` with no account. The secret in their
   `/my-job/` link is the way back, and only its hash is stored. An operator reads each
   job at `/posted-jobs` before roofers see it. Operators are the accounts listed in the
-  `admin_users` table, added by hand. `ADMIN_EMAILS` only says who gets source warnings.
+  `admin_users` table, added by hand, and they need a phone code. `ADMIN_EMAILS` only says who gets source warnings.
 - A posted job that is approved gets a row in `opportunities` with the same id, which
   every firm can read. Never put the customer's name, address, full postcode or contact
   details in it. They stay in `posted_jobs`, and one firm sees them once the customer
@@ -159,6 +160,11 @@ Pushing to `main` deploys to production.
   Stripe each time, so there is no webhook. A new download route must call
   `requirePlan`.
 - Signing up turns a guest's account into the new one, so their work comes along.
+- Read `docs/SIGN_IN.md` before touching sign-in, guests, admins or `middleware.ts`.
+  Get the signed-in person from `getAuthUser`, which says nobody until they have given
+  every proof they owe, and tell guests with `isGuest`, never from `user_metadata`.
+- The database answers only to the service role. A new table needs row security on and
+  no grants to `anon` or `authenticated`. The browser never queries it.
 - API routes use the service role, which bypasses row-level security. Every query
   on business data must filter by `getRequestOrgId()`.
 - Merging to `main` also runs new migrations on the live database. Read

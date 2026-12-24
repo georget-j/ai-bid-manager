@@ -1,3 +1,4 @@
+import { isGuest } from "@/lib/guest";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -11,7 +12,7 @@ interface Params {
 
 export async function POST(req: NextRequest, { params }: Params) {
   const user = await getAuthUser();
-  if (user?.user_metadata?.is_guest === true) {
+  if (isGuest(user)) {
     return NextResponse.json(
       { error: "Guest workspaces cannot send account invitations" },
       { status: 403 },
