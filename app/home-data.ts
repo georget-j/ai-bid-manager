@@ -20,6 +20,9 @@ import type {
   RecommendedAction,
 } from "@/lib/procurement/types";
 import { tenderFilterFor, whyNot } from "@/lib/firm-jobs";
+import { listReopened, type Portal } from "@/lib/portals";
+import { getSupplierPack } from "@/lib/supplier-pack/data";
+import { reopenedFor } from "@/lib/supplier-pack/match";
 import { nextDate, nextMoment, ukDay, type NextDate } from "@/lib/bid-dates";
 import { getBidDates } from "@/lib/bid-dates-store";
 import { byDeadline, daysUntil } from "@/lib/dates";
@@ -90,6 +93,8 @@ export interface HomeData {
   closing: ClosingItem[] | null;
   /** Bids being written, whichever needs something soonest first. */
   currentBids: CurrentBid[];
+  /** Supplier lists that were closed and now take firms again. */
+  reopened: Portal[];
   /** Only fetched for operators; null for everyone else (and on failure). */
   sources: SourceStatus[] | null;
 }
@@ -195,6 +200,21 @@ async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
       ),
     )
     .slice(0, RECS_TOP);
+}
+
+// ── Lists that opened again ───────────────────────────────────────────────────
+
+async function reopenedLists(
+  orgId: string,
+  profile: OrganisationProfileRow | null,
+): Promise<Portal[]> {
+  const lists = await listReopened();
+  if (lists.length === 0) return [];
+  const { list_progress } = await getSupplierPack(orgId);
+  return reopenedFor(lists, {
+    regions: profile?.regions ?? [],
+    progress: list_progress,
+  }).slice(0, RECS_TOP);
 }
 
 // ── Closing soonest ───────────────────────────────────────────────────────────
@@ -329,6 +349,7 @@ export async function getHomeData(): Promise<HomeData> {
     docCount,
     started,
     currentBids,
+    reopened,
   ] = await Promise.all([
     safe(openRoofingTenders(profile)),
     profile && orgId
@@ -339,6 +360,7 @@ export async function getHomeData(): Promise<HomeData> {
     orgId ? safe(countRows("documents", orgId)) : null,
     orgId ? safe(hasStartedResponse(orgId)) : null,
     orgId ? safe(bidsInProgress(orgId)) : null,
+    orgId ? safe(reopenedLists(orgId, profile)) : null,
   ]);
 
   const setup = buildSetupFlow({
@@ -362,6 +384,7 @@ export async function getHomeData(): Promise<HomeData> {
         (a, b) => a.daysLeft - b.daysLeft,
       ),
     currentBids: currentBids ?? [],
+    reopened: reopened ?? [],
     sources,
   };
 }

@@ -7,6 +7,7 @@ import { getHomeData, type SourceStatus } from "./home-data";
 import { HomeSetupChecklist } from "./HomeSetupChecklist";
 import { HomeRecommendations } from "./HomeRecommendations";
 import { HomeCurrentBids } from "./HomeCurrentBids";
+import { HomeReopened } from "./HomeReopened";
 import { HomeClosing } from "./HomeClosing";
 
 export const dynamic = "force-dynamic";
@@ -147,6 +148,7 @@ export default async function HomePage() {
       </div>
 
       <HomeCurrentBids bids={data.currentBids} />
+      <HomeReopened lists={data.reopened} />
 
       {/* Hides itself once everything is done */}
       <HomeSetupChecklist setup={data.setup} />

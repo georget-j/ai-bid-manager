@@ -80,6 +80,13 @@ Find a Tender and Public Contracts Scotland:
   hand**, or the site may add the same list again.
 - When the buyer ends a list, it closes. A new end date is copied over. A change we
   can't read sets `page_changed_on`.
+- A closed list that asks for firms again gets `reopened_on`, `round_closes_on` and
+  `round_url`. New rounds are ordinary tender notices with a new ocid, so
+  `reopen_watch` holds what to look for: words in the title, then words in the
+  buyer's name, such as `roof|barcud`. **Fill it in when you add a closed list.** The
+  list shows as open until the round's last day, then goes back to closed by itself.
+  Home shows it to firms that work there, until they mark it as applied. Nobody is
+  emailed.
 - Contracts Finder isn't used to find lists, because its lists are nearly all copies.
   A list that is only there won't be found.
 
@@ -89,6 +96,7 @@ day apart, or the page has gone, it sets `page_changed_on`. It never changes wha
 say about the list. It keeps to robots.txt and leaves alone sites that refuse
 robots or are shared by many buyers.
 
+A closed list whose page changed shows under "May be open again" on Supplier lists.
 `page_changed_on` later than `checked_on` shows a warning on the page, and puts the
 list under "Due a check by hand" on the sources page. Reading it again and setting
 `checked_on` clears both. A list with neither a notice nor a readable page is due a
