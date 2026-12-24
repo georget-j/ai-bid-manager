@@ -42,6 +42,7 @@ export function formatSize(bytes: number): string {
 }
 
 export function formatCadence(minutes: number): string {
+  if (minutes >= 7 * 24 * 60) return "Weekly";
   if (minutes >= 20 * 60) return "Daily";
   const hours = Math.round(minutes / 60);
   return hours === 1 ? "Hourly" : `Every ${hours} hours`;

@@ -6,6 +6,7 @@ import { pruneRawReceipts } from "@/lib/catalog-retention";
 import { CONNECTORS } from "@/lib/procurement/connectors";
 import { markDuplicates } from "@/lib/procurement/duplicates";
 import { checkListPages } from "@/lib/catalog/list-pages";
+import { syncRepairGrants } from "@/lib/repair-grants/sync";
 import { warnAboutFailingSources } from "@/lib/catalog/warnings";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +47,10 @@ export async function GET(request: NextRequest) {
 
   // A few buyers' pages each time, alongside the sources.
   const listPages = checkListPages(supabase).catch((err) => {
+    console.error("[cron/sync-sources]", err);
+    return 0;
+  });
+  const repairGrants = syncRepairGrants(supabase).catch((err) => {
     console.error("[cron/sync-sources]", err);
     return 0;
   });
@@ -139,6 +144,7 @@ export async function GET(request: NextRequest) {
       message: "Nothing is due",
       results: [],
       listPagesChecked: await listPages,
+      repairGrantListsChecked: await repairGrants,
     });
   }
 
@@ -245,5 +251,6 @@ export async function GET(request: NextRequest) {
     catchUp,
     copiesChanged,
     listPagesChecked: await listPages,
+    repairGrantListsChecked: await repairGrants,
   });
 }

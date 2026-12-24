@@ -10,6 +10,8 @@ import { jobLine } from "@/lib/supplier-pack/facts";
 import type { SupplierPack } from "@/lib/supplier-pack/types";
 import type { LocalBuyer } from "./buyers-near";
 import type { ComingJob } from "./coming-up";
+import type { FundedBuilding } from "./repair-grants/funded";
+import { FUNDERS } from "./repair-grants/funders";
 
 const MAX_JOBS = 3;
 
@@ -38,10 +40,14 @@ export interface Introduction {
   missing: string[];
 }
 
-/** What the letter is about: the last contract, or a job that is coming up. */
+/** What the letter is about: the last contract, a job coming up, or a grant. */
 export type LetterAbout =
   | Pick<LocalBuyer, "name" | "jobs">
-  | Pick<ComingJob, "buyer" | "title" | "kind" | "ends">;
+  | Pick<ComingJob, "buyer" | "title" | "kind" | "ends">
+  | Pick<
+      FundedBuilding,
+      "recipient" | "project" | "list_name" | "amount" | "awarded_on"
+    >;
 
 const month = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", {
@@ -55,6 +61,10 @@ function reason(about: LetterAbout): string {
     const latest = about.jobs[0];
     return `We saw that ${about.name} awarded a contract for “${latest.title.trim()}” in ${month(latest.published)}, and we would like to be considered the next time you ask for prices for roofing work.`;
   }
+  if ("list_name" in about) {
+    const amount = about.amount ? ` ${pounds(about.amount)}` : " money";
+    return `We saw that ${about.recipient} was given${amount} by ${FUNDERS[about.list_name].name} in ${month(about.awarded_on)} for “${about.project}”, and we would like to be considered for the roof work.`;
+  }
   if (about.kind === "announced") {
     return `We saw your early notice for “${about.title}”, and we would like to be considered when you ask for prices.`;
   }
@@ -63,6 +73,8 @@ function reason(about: LetterAbout): string {
 
 const ASK_ANNOUNCED =
   "Could you tell us:\n- when you expect to ask for prices\n- which website it will be on, and whether we should register first\n- who we should speak to about it";
+const ASK_FUNDED =
+  "Could you tell us:\n- whether you have chosen a roofer yet\n- when you expect to ask for prices\n- whether an architect or surveyor is running the job, and how to reach them";
 const ASK =
   "Could you tell us:\n- how we can be added to the firms you ask to quote\n- whether there is a supplier list or website we should register on\n- who looks after roof repairs and planned roofing work";
 
@@ -103,7 +115,11 @@ export function writeIntroduction(
     ...(facts.length > 0
       ? [`About us:\n${facts.map((f) => `- ${f}`).join("\n")}`]
       : []),
-    "kind" in about && about.kind === "announced" ? ASK_ANNOUNCED : ASK,
+    "list_name" in about
+      ? ASK_FUNDED
+      : "kind" in about && about.kind === "announced"
+        ? ASK_ANNOUNCED
+        : ASK,
     "We are happy to send our insurance certificates and references.",
     `Kind regards,\n${pack.responsible_person?.trim() || "[your name]"}\n${firm}\n[your phone number]`,
   ].join("\n\n");
