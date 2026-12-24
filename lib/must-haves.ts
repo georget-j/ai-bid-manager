@@ -1,0 +1,284 @@
+// Whether the firm has what a tender says it must already have, worked out from
+// what it told us on My business. The model reads what the tender asks for; the
+// comparing is done here, so it is the same every time and changes as soon as the
+// firm's details do.
+//
+// Say "falls short" only when the firm's own figures show it. Anything we don't
+// know is for the firm to check, never a pass or a fail.
+
+import {
+  normaliseInsurance,
+  type InsuranceLine,
+  type OrganisationProfileRow,
+} from "@/lib/procurement/types";
+
+export const MUST_HAVE_KINDS = [
+  "public_liability",
+  "employers_liability",
+  "professional_indemnity",
+  "turnover",
+  "accreditation",
+  "other",
+] as const;
+
+export type MustHaveKind = (typeof MUST_HAVE_KINDS)[number];
+
+export interface MustHave {
+  kind: MustHaveKind;
+  /** The smallest cover or turnover they'll accept, in pounds. */
+  amount: number | null;
+  /** Certificates or memberships. Any one of them is enough. */
+  names: string[];
+  or_equivalent: boolean;
+  /** They accept having it by the time the work starts. */
+  can_get_later: boolean;
+  /** A few plain words, such as "Three similar roofs in the last five years". */
+  label: string;
+}
+
+export interface MustHaveRow {
+  id: string;
+  must_haves?: MustHave[] | null;
+  must_answers?: Record<string, "yes" | "no"> | null;
+}
+
+export type MustHaveStatus = "short" | "later" | "check" | "meets";
+
+export interface CheckedMustHave {
+  key: string;
+  /** The item in the tender it came from, where the firm's answer is kept. */
+  questionId: string;
+  label: string;
+  status: MustHaveStatus;
+  detail: string | null;
+  /** What the firm told us, when it has. */
+  answer: "yes" | "no" | null;
+}
+
+type Firm = Pick<
+  OrganisationProfileRow,
+  | "insurance"
+  | "annual_turnover"
+  | "accreditations"
+  | "certifications"
+  | "memberships"
+>;
+
+const COVER: Partial<Record<MustHaveKind, string>> = {
+  public_liability: "public liability cover",
+  employers_liability: "employers' liability cover",
+  professional_indemnity: "professional indemnity cover",
+};
+
+/** "£10 million", "£750,000" */
+export function pounds(amount: number): string {
+  if (amount >= 1_000_000 && amount % 10_000 === 0) {
+    return `£${amount / 1_000_000} million`;
+  }
+  return `£${amount.toLocaleString("en-GB")}`;
+}
+
+/** "ISO 9001:2015" and "iso9001" are the same thing. */
+function plain(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/:\s*(19|20)\d\d\b/g, "")
+    .replace(/\biso\s*(?=\d)/g, "iso")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/** Schemes that carry the SSIP badge. */
+const SSIP = ["chas", "safecontractor", "safe contractor", "smas", "acclaim"];
+
+const NOT_HELD =
+  /\b(?:expired|lapsed|pending|applied|applying|working towards?|not yet|in progress|due)\b/i;
+
+function holds(held: string[], wanted: string): boolean {
+  const words = plain(wanted).split(" ").filter(Boolean);
+  if (words.length === 0) return false;
+  return held.some((h) => {
+    const has = new Set(h.split(" "));
+    if (words.every((w) => has.has(w))) return true;
+    return (
+      words.includes("ssip") && SSIP.some((s) => ` ${h} `.includes(` ${s} `))
+    );
+  });
+}
+
+function keyOf(m: MustHave, index: number): string {
+  if (m.kind === "other") return `other|${index}`;
+  if (m.kind === "accreditation") {
+    return `accreditation|${m.names.map(plain).sort().join("/")}`;
+  }
+  return `${m.kind}|${m.amount ?? "any"}`;
+}
+
+function labelOf(m: MustHave): string {
+  const amount = m.amount ? `${pounds(m.amount)} ` : "";
+  const cover = COVER[m.kind];
+  if (cover) {
+    const label = `${amount}${cover}`;
+    return label[0].toUpperCase() + label.slice(1);
+  }
+  if (m.kind === "turnover" && m.amount) {
+    return `Turnover of at least ${pounds(m.amount)}`;
+  }
+  if (m.kind === "accreditation" && m.names.length > 0) {
+    const names = m.names.join(" or ");
+    return m.or_equivalent && !/equivalent|equal/i.test(names)
+      ? `${names}, or equivalent`
+      : names;
+  }
+  return m.label;
+}
+
+const GET_LATER = "They accept having it in place by the start of the work.";
+
+type Verdict = Pick<CheckedMustHave, "status" | "detail">;
+
+function judge(
+  m: MustHave,
+  firm: Firm | null,
+  today: string,
+  deadline: string | null,
+): Verdict {
+  const short = (detail: string): Verdict =>
+    m.can_get_later
+      ? {
+          status: "later",
+          detail: `${detail} ${GET_LATER}`,
+        }
+      : { status: "short", detail };
+
+  if (COVER[m.kind]) {
+    const cover = normaliseInsurance(firm?.insurance)?.[
+      m.kind as InsuranceLine
+    ];
+    if (!cover?.amount) {
+      return { status: "check", detail: "You haven't told us your cover." };
+    }
+    if (m.amount && cover.amount < m.amount) {
+      return short(
+        `They want ${pounds(m.amount)} and you have ${pounds(cover.amount)}.`,
+      );
+    }
+    const ends = cover.expires_at?.slice(0, 10);
+    if (ends && ends < today) {
+      return {
+        status: "check",
+        detail: "The policy you gave us has run out. Have you renewed it?",
+      };
+    }
+    if (ends && deadline && ends < deadline.slice(0, 10)) {
+      return {
+        status: "check",
+        detail: "Your policy runs out before the deadline. Renew it in time.",
+      };
+    }
+    return { status: "meets", detail: `You have ${pounds(cover.amount)}.` };
+  }
+
+  if (m.kind === "turnover") {
+    const turnover = firm?.annual_turnover;
+    if (!turnover) {
+      return { status: "check", detail: "You haven't told us your turnover." };
+    }
+    if (!m.amount) {
+      return { status: "check", detail: `Yours is ${pounds(turnover)}.` };
+    }
+    return turnover < m.amount
+      ? short(`They want ${pounds(m.amount)} and yours is ${pounds(turnover)}.`)
+      : { status: "meets", detail: `Yours is ${pounds(turnover)}.` };
+  }
+
+  if (m.kind === "accreditation" && m.names.length > 0) {
+    const held = [
+      ...(firm?.accreditations ?? []),
+      ...(firm?.certifications ?? []),
+      ...(firm?.memberships ?? []),
+    ]
+      .filter((h) => !NOT_HELD.test(h))
+      .map(plain);
+    return m.names.some((n) => holds(held, n))
+      ? { status: "meets", detail: "It's in My business." }
+      : { status: "check", detail: "It isn't in My business." };
+  }
+  return { status: "check", detail: null };
+}
+
+const ORDER: MustHaveStatus[] = ["short", "later", "check", "meets"];
+
+/**
+ * Everything the tender says the firm must have, worst news first. Null when the
+ * tender hasn't been read for them, so the page says nothing instead of "all fine".
+ */
+export function checkMustHaves(
+  rows: MustHaveRow[],
+  firm: Firm | null,
+  { today, deadline }: { today: string; deadline: string | null },
+): CheckedMustHave[] | null {
+  if (!rows.some((r) => Array.isArray(r.must_haves))) return null;
+
+  const all = rows.flatMap((row) =>
+    (row.must_haves ?? []).map((m, i) => ({ row, m, key: keyOf(m, i) })),
+  );
+  // The notice and the documents often repeat one another. When they ask for
+  // different amounts, the higher one counts.
+  const kept = new Map<string, (typeof all)[number]>();
+  for (const item of all) {
+    const { m, row, key } = item;
+    const group =
+      m.kind === "other"
+        ? `${row.id}|${key}`
+        : m.kind === "accreditation"
+          ? key
+          : m.kind;
+    const same = kept.get(group);
+    if (!same || (m.amount ?? 0) > (same.m.amount ?? 0)) kept.set(group, item);
+  }
+
+  return [...kept.values()]
+    .map(({ row, m, key }): CheckedMustHave => {
+      const base = { key, questionId: row.id, label: labelOf(m) };
+      const answer = row.must_answers?.[key] ?? null;
+      if (answer === "yes") {
+        return { ...base, answer, status: "meets", detail: "You said yes." };
+      }
+      if (answer === "no") {
+        return {
+          ...base,
+          answer,
+          status: m.can_get_later ? "later" : "short",
+          detail: m.can_get_later
+            ? `You said no. ${GET_LATER}`
+            : "You said no.",
+        };
+      }
+      const verdict = judge(m, firm, today, deadline);
+      if (verdict.status === "check" && m.can_get_later) {
+        verdict.detail = [verdict.detail, GET_LATER].filter(Boolean).join(" ");
+      }
+      return { ...base, answer, ...verdict };
+    })
+    .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
+}
+
+/** "You meet 3 of 9 must-haves. 1 falls short. 5 to check." */
+export function mustHaveSummary(items: CheckedMustHave[]): string {
+  const count = (s: MustHaveStatus) =>
+    items.filter((i) => i.status === s).length;
+  const [short, later, check] = [
+    count("short"),
+    count("later"),
+    count("check"),
+  ];
+  return [
+    `You meet ${count("meets")} of ${items.length} must-have${items.length === 1 ? "" : "s"}.`,
+    short && `${short} ${short === 1 ? "falls" : "fall"} short.`,
+    later && `${later} to get before the work starts.`,
+    check && `${check} to check.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}

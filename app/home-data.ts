@@ -20,7 +20,9 @@ import type {
   RecommendedAction,
 } from "@/lib/procurement/types";
 import { tenderFilterFor, whyNot } from "@/lib/firm-jobs";
-import { daysUntil } from "@/lib/dates";
+import { nextDate, nextMoment, ukDay, type NextDate } from "@/lib/bid-dates";
+import { getBidDates } from "@/lib/bid-dates-store";
+import { byDeadline, daysUntil } from "@/lib/dates";
 import {
   buildSetupFlow,
   missingBasics,
@@ -55,6 +57,8 @@ export interface CurrentBid {
   title: string;
   from: string | null;
   daysLeft: number | null;
+  /** A site visit or the like that comes before the deadline. */
+  next: NextDate | null;
 }
 
 /** One row in "Closing soonest". */
@@ -84,7 +88,7 @@ export interface HomeData {
   /** null = section query failed; [] = profile exists but nothing matched. */
   recommendations: RecommendedItem[] | null;
   closing: ClosingItem[] | null;
-  /** Bids being written, soonest deadline first. */
+  /** Bids being written, whichever needs something soonest first. */
   currentBids: CurrentBid[];
   /** Only fetched for operators; null for everyone else (and on failure). */
   sources: SourceStatus[] | null;
@@ -159,6 +163,12 @@ async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
     .in("status", ["in-progress", "awaiting-review"]);
   if (error) throw new Error(`Failed to load bids: ${error.message}`);
 
+  const dates = await getBidDates(
+    orgId,
+    (data ?? []).map((row) => row.opportunity_id as string),
+  ).catch(() => null);
+  const today = ukDay();
+
   return (data ?? [])
     .flatMap((row) => {
       const o = Array.isArray(row.opportunity)
@@ -173,10 +183,17 @@ async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
           title: o.title as string,
           from: o.buyer_name as string | null,
           daysLeft,
+          deadline: o.deadline_at as string | null,
+          next: nextDate(dates?.get(row.opportunity_id as string) ?? [], today),
         },
       ];
     })
-    .sort((a, b) => (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity))
+    .sort((a, b) =>
+      byDeadline(
+        nextMoment(a.deadline, a.next),
+        nextMoment(b.deadline, b.next),
+      ),
+    )
     .slice(0, RECS_TOP);
 }
 

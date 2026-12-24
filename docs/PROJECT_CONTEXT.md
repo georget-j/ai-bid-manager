@@ -89,6 +89,8 @@ Pushing to `main` deploys to production.
 | A buyer's own form, uploaded               | `app/responses/`, `app/api/rfp/`, `lib/responses/drafts.ts`  |
 | Supplier lists: checklist, policies, pack  | `app/supplier-lists/`, `lib/supplier-pack/`                  |
 | Look of every Word file, and branding      | `lib/docx-kit.ts`, `lib/brand.ts`                            |
+| Must-haves: does the firm fall short       | `lib/must-haves.ts`                                          |
+| Site visits, question deadlines, calendar  | `lib/bid-dates.ts`, `lib/calendar.ts`                        |
 | Drafting answers from evidence             | `lib/retrieval.ts`, `lib/generation.ts`                      |
 | AI model names                             | `lib/openai.ts`                                              |
 | Database                                   | `supabase/migrations/`, applied on merge                     |
@@ -158,6 +160,17 @@ Pushing to `main` deploys to production.
   the job. They are never evidence about the firm and are never cited.
 - Saving an answer sends the `updated_at` it was opened with. If a colleague saved
   first, the route returns 409 with their version and the person chooses.
+- The AI reads what a tender says a firm must have; `lib/must-haves.ts` compares it
+  with My business. Say "falls short" only when the firm's own figures or its own
+  answer show it. Anything unknown is for the firm to check. A tender nobody has
+  read shows nothing, never "you meet everything".
+- The bid deadline is `opportunities.deadline_at`. Every other date is in
+  `bid_dates`, private to the firm, as a UK calendar day. Reading a tender again
+  never changes a date the firm edited, ticked off or took off.
+- A date read from a tender is kept only if the buyer's words quoted with it hold
+  that day of the month.
+- The calendar file is free. It's a reminder, not a response, so it doesn't call
+  `requirePlan`.
 - Read every sheet of a workbook. Buyers put the questions on the second or third.
 - A firm's documents stay until it removes them. Never delete them on a timer.
 - `region` and `buyer_region` hold what the source gave, often a code such as

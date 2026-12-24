@@ -4,7 +4,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getOpportunity, markBidStarted } from "@/lib/procurement/data";
 import { getServiceSupabase } from "@/lib/supabase";
-import { extractRFPQuestions, MAX_DOCUMENT_CHARS } from "@/lib/rfp-extract";
+import { extractTender, MAX_DOCUMENT_CHARS } from "@/lib/rfp-extract";
+import { toTenderDate } from "@/lib/bid-dates";
+import { saveTenderDates } from "@/lib/bid-dates-store";
 import { limitPassages } from "@/lib/answer-limits";
 import {
   questionKey,
@@ -120,13 +122,14 @@ export async function POST(_request: NextRequest, { params }: Params) {
         .filter(Boolean)
         .join("\n…\n")
         .slice(0, MAX_RULES_CHARS);
-      return {
-        src,
-        questions: await extractRFPQuestions(src.text, { rules }),
-      };
+      const { questions, dates } = await extractTender(src.text, {
+        rules,
+        deadline: opp.deadline_at,
+      });
+      return { src, questions, dates };
     } catch (err) {
       console.error(`Question extraction failed for "${src.label}":`, err);
-      return { src, questions: null };
+      return { src, questions: null, dates: [] };
     }
   });
 
@@ -162,6 +165,27 @@ export async function POST(_request: NextRequest, { params }: Params) {
       extracted.push(toQuestionFields(q, src, extracted.length));
     }
   }
+
+  // Dates are worth keeping even when the notice asks no questions yet.
+  const dates = perSource.flatMap(({ src, dates: read }) =>
+    read.flatMap((d) => toTenderDate(d, src.label) ?? []),
+  );
+  try {
+    await saveTenderDates(
+      orgId,
+      opportunityId,
+      dates,
+      unread.length === 0 && warnings.length === 0,
+    );
+  } catch (err) {
+    console.error("[dates] could not save:", err);
+    warnings.push(
+      "We couldn't save the dates from this tender. Check it for a site visit and a last day for questions.",
+    );
+  }
+
+  // A date to keep is a reason to have it on My bids.
+  if (dates.length > 0) await markBidStarted(opportunityId, orgId);
 
   if (extracted.length === 0) {
     return NextResponse.json(

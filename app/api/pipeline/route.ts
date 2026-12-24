@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase";
+import { nextDate, ukDay } from "@/lib/bid-dates";
+import { getBidDates } from "@/lib/bid-dates-store";
+import { checkMustHaves, type MustHaveRow } from "@/lib/must-haves";
+import { getOrgProfile } from "@/lib/procurement/data";
 
 export async function GET() {
   const orgId = await getRequestOrgId();
@@ -49,26 +53,39 @@ export async function GET() {
     });
   }
 
-  // Fetch question counts per opportunity for this org (two extra queries, run in parallel)
-  const [{ data: qRows }, { data: mRows }] = await Promise.all([
+  // What each bid needs next, all read at once
+  const [{ data: qRows }, { data: mRows }, dates, profile] = await Promise.all([
     supabase
       .from("opportunity_questions")
-      .select("opportunity_id, answer_status")
+      .select(
+        "id, opportunity_id, answer_status, question_class, must_haves, must_answers",
+      )
       .eq("org_id", orgId)
-      // The buyer's instructions need no answer.
-      .neq("question_class", "guidance")
       .in("opportunity_id", oppIds),
     supabase
       .from("compliance_matrices")
       .select("opportunity_id, id")
       .eq("org_id", orgId)
       .in("opportunity_id", oppIds),
+    // My bids is still useful without its dates.
+    getBidDates(orgId, oppIds).catch((err) => {
+      console.error("[dates]", err);
+      return null;
+    }),
+    getOrgProfile(orgId).catch(() => null),
   ]);
+  const today = ukDay();
 
   // Aggregate question counts by opportunity
   const questionMap = new Map<string, { total: number; answered: number }>();
+  const mustHaveMap = new Map<string, MustHaveRow[]>();
   for (const q of qRows ?? []) {
     const oId = q.opportunity_id as string;
+    if (q.must_haves) {
+      mustHaveMap.set(oId, [...(mustHaveMap.get(oId) ?? []), q as MustHaveRow]);
+    }
+    // The buyer's instructions need no answer.
+    if (q.question_class === "guidance") continue;
     const entry = questionMap.get(oId) ?? { total: 0, answered: 0 };
     entry.total++;
     // "Done" as on the answer page: the firm has read it and said so.
@@ -90,8 +107,21 @@ export async function GET() {
   const items = (data ?? []).map((item) => {
     const qData = questionMap.get(item.opportunity_id as string);
     const mIds = matrixMap.get(item.opportunity_id as string) ?? [];
+    // A bid written for a client isn't about this firm's own cover.
+    const mustHaves = item.client_id
+      ? null
+      : checkMustHaves(
+          mustHaveMap.get(item.opportunity_id as string) ?? [],
+          profile,
+          { today, deadline: item.opportunity?.deadline_at ?? null },
+        );
     return {
       ...item,
+      next_date: nextDate(
+        dates?.get(item.opportunity_id as string) ?? [],
+        today,
+      ),
+      short_count: (mustHaves ?? []).filter((m) => m.status === "short").length,
       question_count: qData?.total ?? 0,
       answered_count: qData?.answered ?? 0,
       matrix_count: mIds.length,

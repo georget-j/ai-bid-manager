@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import type { NormalizedDocument } from "@/lib/procurement/types";
+import { BidDates } from "../BidDates";
+import { MustHaves } from "./MustHaves";
 import { RequirementsSection } from "./RequirementsSection";
 import { QuestionsSection, ExportSection } from "./QuestionsSection";
 import { RfpReevaluationSection } from "./RfpReevaluationSection";
@@ -197,6 +199,8 @@ export function RFPWorkflow({
         setDetailsError(
           data.error ?? "We couldn't pull out the details — please try again.",
         );
+        // It can still have found dates.
+        if (res.status === 400) setExtractionKey((k) => k + 1);
         return;
       }
       setCounts(data.counts);
@@ -685,6 +689,14 @@ export function RFPWorkflow({
           </>
         )}
       </div>
+
+      {/* ── Before writing: what could knock the bid out ── */}
+      {counts.total > 0 && (
+        <MustHaves key={`must-${extractionKey}`} opportunityId={opp.id} />
+      )}
+      {(counts.total > 0 || extractionKey > 0) && (
+        <BidDates key={`dates-${extractionKey}`} opportunityId={opp.id} />
+      )}
 
       {/* ── Requirements ── */}
       {counts.requirements > 0 && (

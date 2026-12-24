@@ -1,6 +1,8 @@
 import * as z from "zod";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { cleanLimits, limitPassages } from "./answer-limits";
+import { DATE_KINDS, ukDay, type ReadDate } from "./bid-dates";
+import { MUST_HAVE_KINDS, type MustHave } from "./must-haves";
 import { openai, CHAT_MODEL } from "./openai";
 
 export const RFP_TOPICS = [
@@ -24,45 +26,81 @@ const HIGH_RISK_TOPICS = new Set<RFPTopic>([
   "pricing",
 ]);
 
+const QuestionSchema = z.object({
+  id: z.number(),
+  section: z.string(),
+  text: z.string(),
+  topic: z.enum(RFP_TOPICS),
+  risk_level: z.enum(["high", "medium", "low"]),
+  question_class: z.enum(["question", "requirement", "guidance"]),
+  word_limit: z
+    .number()
+    .nullable()
+    .describe("maximum in WORDS, else null. Never a page or side count"),
+  page_limit: z
+    .number()
+    .nullable()
+    .describe("maximum in pages or sides of A4, such as 2 or 1.5, else null"),
+  char_limit: z
+    .number()
+    .nullable()
+    .describe("maximum in characters, else null"),
+  weighting: z
+    .string()
+    .nullable()
+    .describe(
+      'what it counts for, in the buyer\'s figures, such as "15%" or "10 marks", else null',
+    ),
+  mandatory: z
+    .boolean()
+    .describe(
+      "true only if the tender marks this as mandatory / pass-fail / minimum / essential / 'must'",
+    ),
+  priority: z
+    .enum(["high", "medium", "low"])
+    .describe(
+      "how much this item matters to winning the bid: high = mandatory/pass-fail or heavily weighted / core scored criteria; medium = standard scored question; low = minor, administrative, or guidance",
+    ),
+});
+
 const ExtractedQuestionsSchema = z.object({
+  questions: z.array(QuestionSchema),
+});
+
+const MustHaveSchema = z.object({
+  kind: z.enum(MUST_HAVE_KINDS),
+  amount: z
+    .number()
+    .nullable()
+    .describe("smallest cover or turnover accepted, in pounds, else null"),
+  names: z
+    .array(z.string())
+    .describe("for accreditation: the names, any one of which is enough"),
+  or_equivalent: z.boolean(),
+  can_get_later: z
+    .boolean()
+    .describe(
+      "true only if the tender says a bidder without it may promise to have it before the contract starts",
+    ),
+  label: z.string().describe("what is needed, in at most 12 plain words"),
+});
+
+const TenderSchema = z.object({
   questions: z.array(
+    QuestionSchema.extend({ must_haves: z.array(MustHaveSchema) }),
+  ),
+  dates: z.array(
     z.object({
-      id: z.number(),
-      section: z.string(),
-      text: z.string(),
-      topic: z.enum(RFP_TOPICS),
-      risk_level: z.enum(["high", "medium", "low"]),
-      question_class: z.enum(["question", "requirement", "guidance"]),
-      word_limit: z
-        .number()
-        .nullable()
-        .describe("maximum in WORDS, else null. Never a page or side count"),
-      page_limit: z
-        .number()
-        .nullable()
-        .describe(
-          "maximum in pages or sides of A4, such as 2 or 1.5, else null",
-        ),
-      char_limit: z
-        .number()
-        .nullable()
-        .describe("maximum in characters, else null"),
-      weighting: z
+      kind: z.enum(DATE_KINDS),
+      label: z.string().describe("what happens, in at most 8 plain words"),
+      date: z.string().nullable().describe("YYYY-MM-DD, or null if not given"),
+      end_date: z
         .string()
         .nullable()
-        .describe(
-          'what it counts for, in the buyer\'s figures, such as "15%" or "10 marks", else null',
-        ),
-      mandatory: z
-        .boolean()
-        .describe(
-          "true only if the tender marks this as mandatory / pass-fail / minimum / essential / 'must'",
-        ),
-      priority: z
-        .enum(["high", "medium", "low"])
-        .describe(
-          "how much this item matters to winning the bid: high = mandatory/pass-fail or heavily weighted / core scored criteria; medium = standard scored question; low = minor, administrative, or guidance",
-        ),
+        .describe("the last day if it runs over several, as YYYY-MM-DD"),
+      time: z.string().nullable().describe("24-hour HH:MM, else null"),
+      must_attend: z.boolean(),
+      quote: z.string().describe("the sentence it came from, word for word"),
     }),
   ),
 });
@@ -81,9 +119,20 @@ export type ExtractedQuestion = {
   weighting?: string | null;
   mandatory: boolean;
   priority: "high" | "medium" | "low";
+  /** What the firm must already have. Not read from grants. */
+  must_haves?: MustHave[];
 };
 
-const FORMAT = zodResponseFormat(ExtractedQuestionsSchema, "rfp_questions");
+export interface ExtractedTender {
+  questions: ExtractedQuestion[];
+  dates: ReadDate[];
+}
+
+const GRANT_FORMAT = zodResponseFormat(
+  ExtractedQuestionsSchema,
+  "rfp_questions",
+);
+const TENDER_FORMAT = zodResponseFormat(TenderSchema, "tender");
 
 export interface ExtractQuestionsOptions {
   /**
@@ -95,6 +144,8 @@ export interface ExtractQuestionsOptions {
   mode?: "tender" | "grant";
   /** Limits and weightings set in the tender's other files. See limitPassages. */
   rules?: string;
+  /** When bids close, so a date written without its year gets the right one. */
+  deadline?: string | null;
 }
 
 const GRANT_SYSTEM_PROMPT = `You are a grant application analyzer. Extract every question, requirement, and assessment criterion that an APPLICANT must respond to when applying for this grant. Prioritise the funder's ACTUAL application-form questions and required sections (e.g. "Describe your project", "What difference will the funding make?") over background prose, and capture assessment criteria the funder will score against.
@@ -149,6 +200,14 @@ export async function extractRFPQuestions(
   documentText: string,
   options: ExtractQuestionsOptions = {},
 ): Promise<ExtractedQuestion[]> {
+  return (await extractTender(documentText, options)).questions;
+}
+
+/** What the buyer asks for, and the dates to keep before the deadline. */
+export async function extractTender(
+  documentText: string,
+  options: ExtractQuestionsOptions = {},
+): Promise<ExtractedTender> {
   const safeText = documentText
     .replace(/\0/g, "")
     .replace(/[\x01-\x08\x0B\x0C\x0E-\x1F]/g, " ");
@@ -167,8 +226,8 @@ export async function extractRFPQuestions(
   if (parts.length === 1) return parts[0];
 
   const seen = new Set<string>();
-  return parts
-    .flat()
+  const questions = parts
+    .flatMap((p) => p.questions)
     .filter((q) => {
       const key = q.text.trim().toLowerCase().replace(/\s+/g, " ");
       if (seen.has(key)) return false;
@@ -176,6 +235,7 @@ export async function extractRFPQuestions(
       return true;
     })
     .map((q, i) => ({ ...q, id: i + 1 }));
+  return { questions, dates: parts.flatMap((p) => p.dates) };
 }
 
 /** On an early notice the model can report "No specific questions…" as an item. */
@@ -188,8 +248,11 @@ function saysNothingFound(text: string): boolean {
 async function extractPart(
   documentText: string,
   options: ExtractQuestionsOptions = {},
-): Promise<ExtractedQuestion[]> {
+): Promise<ExtractedTender> {
   const grantMode = options.mode === "grant";
+  const calendar = grantMode
+    ? ""
+    : `\n\nToday is ${ukDay()}.${options.deadline ? ` Bids close on ${ukDay(new Date(options.deadline))}.` : ""}`;
   const rules = options.rules
     ? `\n\nLimits and weightings found elsewhere in the same tender. Use them only to fill in word_limit, page_limit, char_limit and weighting for the questions above. Never make an item from this part:\n\n${options.rules}`
     : "";
@@ -221,6 +284,12 @@ For each item provide:
 - mandatory: true ONLY when the tender frames this as mandatory — i.e. a pass/fail gate, minimum/essential requirement, exclusion criterion, or uses "must"/"shall"/"required". Use false for desirable, optional, "should", or items that are only weighted/scored. Guidance items are never mandatory.
 - priority: how much this item matters to winning the bid. "high" = mandatory/pass-fail items or heavily weighted / core scored criteria; "medium" = standard scored questions; "low" = minor, administrative, or guidance items. Mandatory items are always "high"; guidance is always "low".
 
+- must_haves: what the bidder must ALREADY have or be to stay in the running, where falling short means rejection. Usually an empty list. Things to write, price, fill in, sign, send or do on the job are never must-haves, and nor is anything only scored or "desirable". Give each separate thing its own entry: £10 million of public and employers' liability is two.
+    kind: public_liability, employers_liability, professional_indemnity, turnover, accreditation (a named certificate, scheme, membership or manufacturer approval), or other (such as similar past jobs or years of trading). Any other kind of insurance is "other"
+    amount: only a figure the text gives. "Twice the contract value" has no figure, so null
+    names: short names, such as "CHAS" or "ISO 9001". Put several in one entry only when any one of them will do. When all are needed, make an entry for each. Empty for other kinds
+    label: for example "Three similar roofs in the last five years"
+
 Smaller tenders often have no numbered questions. They list what to send instead, such as a company overview, references, a method statement, a programme, a priced schedule, insurance certificates or a specification for each part of the works. Make each of those its own item, and keep the detail the buyer asks for in "text". Use question_class "question" where the bidder has to write something, and "requirement" for forms, prices, certificates and confirmations.
 An item is something the bidder has to write, price, send or confirm. A description of the works, the site or how bids are scored is not an item. If it matters to an answer, put the detail in that item's text.
 Where a form only has boxes for prices, names, dates, signatures or a declaration, make one requirement for the whole form that says what it covers. Do not list its boxes.
@@ -229,16 +298,22 @@ When one sentence or list asks for several things, make each its own item. List 
 Put how, where and when to submit (portal or email address, passwords, file names, deadline) in guidance items, with the exact details.
 
 Include guidance items so buyers' instructions are visible alongside the questions they relate to.
-Skip pure preamble, cover pages, and table-of-contents entries.`,
+Skip pure preamble, cover pages, and table-of-contents entries.
+
+Separately, list in "dates" what the bidder has to do or go to BEFORE the bid deadline: visiting the site (site_visit), booking that visit (site_visit_booking), sending in questions (questions), and anything else with a date, such as registering interest or a bidders' briefing (other). Leave out the bid deadline, when the buyer will reply or decide, interviews, and every date after bids close, such as the start of the work.
+- List a site visit with a null date when the buyer wants one but gives no date, for example "by arrangement". Every other kind needs a date
+- must_attend: true only when a bidder who doesn't go is ruled out, or the text says it is mandatory, compulsory or required
+- Several days to choose from are one entry each. A run of days is one entry with end_date
+- Work out a missing year from today's date and the closing date`,
       },
       {
         role: "user",
         content: grantMode
           ? `Extract everything an applicant must respond to from this grant material:\n\n${documentText}${rules}`
-          : `Extract all vendor requirements from this RFP:\n\n${documentText}${rules}`,
+          : `Extract all vendor requirements from this RFP:\n\n${documentText}${rules}${calendar}`,
       },
     ],
-    response_format: FORMAT,
+    response_format: grantMode ? GRANT_FORMAT : TENDER_FORMAT,
   });
 
   const parsed = completion.choices[0]?.message?.parsed;
@@ -246,7 +321,7 @@ Skip pure preamble, cover pages, and table-of-contents entries.`,
 
   // Enforce high risk for sensitive topics; guidance items are always low risk
   // and never mandatory.
-  return parsed.questions
+  const questions = (parsed.questions as ExtractedQuestion[])
     .filter((q) => !saysNothingFound(q.text))
     .map((q) => {
       const mandatory = q.question_class === "guidance" ? false : q.mandatory;
@@ -270,6 +345,11 @@ Skip pure preamble, cover pages, and table-of-contents entries.`,
               : q.risk_level,
         mandatory,
         priority,
+        ...(!grantMode && { must_haves: q.must_haves ?? [] }),
       };
     });
+  return {
+    questions,
+    dates: ("dates" in parsed && (parsed.dates as ReadDate[])) || [],
+  };
 }
