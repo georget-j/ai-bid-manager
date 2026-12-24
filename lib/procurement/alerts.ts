@@ -91,6 +91,7 @@ export async function matchAlertsForOpportunities(
   const { data: opps } = await supabase
     .from("opportunities")
     .select("*")
+    .is("added_by_org_id", null)
     .in("id", opportunityIds);
 
   if (!opps?.length) return { matched: 0 };

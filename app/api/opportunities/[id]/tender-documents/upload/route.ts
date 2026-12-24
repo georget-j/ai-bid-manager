@@ -2,6 +2,7 @@ export const maxDuration = 60;
 
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
+import { getOpportunity } from "@/lib/procurement/data";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
   uploadTenderDoc,
@@ -19,7 +20,7 @@ interface Params {
 // the central tender document store, and links it to the opportunity for this firm only. The file's
 // requirements/questions are then picked up by POST /extract-all.
 export async function POST(request: NextRequest, { params }: Params) {
-  const limited = await checkRateLimit(request, "upload");
+  const limited = await checkRateLimit(request, "tender_upload");
   if (limited) return limited;
 
   const orgId = await getRequestOrgId();
@@ -28,6 +29,10 @@ export async function POST(request: NextRequest, { params }: Params) {
   }
 
   const { id: opportunityId } = await params;
+
+  if (!(await getOpportunity(opportunityId))) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
 
   let file: File | null = null;
   try {

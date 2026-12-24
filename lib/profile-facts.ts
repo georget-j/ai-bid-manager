@@ -110,6 +110,12 @@ export function profileFacts(
     list("Accreditations", profile.accreditations),
     list("Memberships", profile.memberships),
     list(
+      "Frameworks we have a place on",
+      (profile.frameworks ?? [])
+        .filter((f) => !f.expires_at || f.expires_at.slice(0, 10) >= today)
+        .map((f) => (f.reference ? `${f.name} (${f.reference})` : f.name)),
+    ),
+    list(
       "Written policies in place",
       (profile.policies ?? []).map((p) =>
         p.last_reviewed

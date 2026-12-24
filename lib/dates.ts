@@ -44,3 +44,32 @@ export function byDeadline(
   if (ta === null || tb === null) return 0;
   return group(ta) === 2 ? tb - ta : ta - tb;
 }
+
+/** An instant as the date and time on a UK clock: "2026-07-01" and "17:00". */
+export function londonParts(iso: string): { date: string; time: string } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/London",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(iso))
+      .map((p) => [p.type, p.value]),
+  );
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    time: `${parts.hour}:${parts.minute}`,
+  };
+}
+
+/** The instant a UK clock shows this date and time, summer or winter. */
+export function londonTimeToIso(date: string, time: string): string {
+  const asUtc = new Date(`${date}T${time}:00Z`).getTime();
+  const shown = londonParts(new Date(asUtc).toISOString());
+  const ahead = new Date(`${shown.date}T${shown.time}:00Z`).getTime() - asUtc;
+  return new Date(asUtc - ahead).toISOString();
+}

@@ -4,8 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOpportunity } from "@/lib/procurement/data";
 import { getRequestOrgId } from "@/lib/org";
+import { ownJobLabel, toOwnJobForm } from "@/lib/own-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { OpportunityActions } from "./OpportunityActions";
+import { OwnJobActions } from "./OwnJobActions";
 import { OpportunityTabs } from "./OpportunityTabs";
 import { OpportunityInsights } from "./OpportunityInsights";
 import { BidTeamTools } from "./BidTeamTools";
@@ -131,7 +133,10 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
     started = (count ?? 0) > 0;
   }
 
+  /** Set when the firm added this job itself, so there is no notice. */
+  const own = opp.added_by_org_id ? opp.own_job : null;
   const status = STATUS_STYLES[opp.status] ?? STATUS_STYLES.unknown;
+  const ownTime = own ? toOwnJobForm(opp).deadlineTime : "";
   const days = opp.deadline_at ? daysUntil(opp.deadline_at) : null;
   const [lead, rest] = splitLead(opp.description ?? "");
   const lots = (opp.lots ?? []) as NormalizedLot[];
@@ -140,7 +145,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
     <div style={{ maxWidth: 840 }}>
       {/* Back */}
       <Link
-        href="/opportunities"
+        href={own ? "/pipeline" : "/opportunities"}
         style={{
           display: "inline-flex",
           alignItems: "center",
@@ -151,7 +156,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
           marginBottom: 20,
         }}
       >
-        ← Find work
+        ← {own ? "My bids" : "Find work"}
       </Link>
 
       {opp.replaced_by && opp.replaced_reason && (
@@ -202,12 +207,14 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
               <p style={{ fontSize: 16, color: "var(--ink-2)" }}>
                 {opp.buyer_name}
                 {buyerPlace ? ` · ${buyerPlace}` : ""}{" "}
-                <Link
-                  href={`/opportunities/${opp.id}/buyer`}
-                  style={{ fontSize: 15, color: "var(--accent)" }}
-                >
-                  About this buyer
-                </Link>
+                {!own && (
+                  <Link
+                    href={`/opportunities/${opp.id}/buyer`}
+                    style={{ fontSize: 15, color: "var(--accent)" }}
+                  >
+                    About this buyer
+                  </Link>
+                )}
               </p>
             )}
           </div>
@@ -262,7 +269,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
             >
               {days === null
                 ? "Not given"
-                : `${formatDate(opp.deadline_at)} (${formatDaysLeft(days).toLowerCase()})`}
+                : `${formatDate(opp.deadline_at)}${ownTime && `, ${ownTime}`} (${formatDaysLeft(days).toLowerCase()})`}
             </dd>
           </div>
           <div>
@@ -278,14 +285,30 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
             <dt>Where</dt>
             <dd>{placeLabel(opp) || "Not given"}</dd>
           </div>
+          {own && (
+            <div>
+              <dt>How it came to you</dt>
+              <dd>{own.framework ?? ownJobLabel(own)}</dd>
+            </div>
+          )}
+          {own?.contact && (
+            <div>
+              <dt>Contact</dt>
+              <dd style={{ overflowWrap: "anywhere" }}>{own.contact}</dd>
+            </div>
+          )}
         </dl>
 
         {/* Actions */}
-        <OpportunityActions
-          opportunityId={opp.id}
-          started={started}
-          sourceUrl={opp.source_url}
-        />
+        {own ? (
+          <OwnJobActions jobId={opp.id} started={started} />
+        ) : (
+          <OpportunityActions
+            opportunityId={opp.id}
+            started={started}
+            sourceUrl={opp.source_url}
+          />
+        )}
       </div>
 
       {/* Description */}
@@ -371,59 +394,63 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
       )}
 
       {/* Procurement details */}
-      <details className="card fold">
-        <summary>Full notice details</summary>
-        <div className="fold-body">
-          <Row label="Buyer" value={opp.buyer_name} />
-          <Row label="Buyer identifier" value={opp.buyer_identifier} />
-          <Row label="Where" value={placeLabel(opp)} />
-          <Row
-            label="Stage"
-            value={STAGE_LABELS[opp.procurement_stage] ?? opp.procurement_stage}
-          />
-          <Row label="Status" value={status.label} />
-          <Row
-            label="Contract value"
-            value={formatValue(
-              Number(opp.value_amount) || null,
-              opp.value_currency ?? "GBP",
-            )}
-          />
-          <Row label="Framework" value={opp.framework_flag ? "Yes" : null} />
-          <Row
-            label="CPV codes"
-            value={opp.cpv_codes?.length ? opp.cpv_codes.join(", ") : null}
-          />
-          <Row label="Published" value={formatDate(opp.published_at)} />
-          <Row label="Deadline" value={formatDate(opp.deadline_at)} />
-          <Row
-            label="Contract start"
-            value={formatDate(opp.contract_start_at)}
-          />
-          <Row label="Contract end" value={formatDate(opp.contract_end_at)} />
-          <Row label="Source" value={opp.source_name} />
-          <Row label="Notice ID" value={opp.source_notice_id} />
-          {opp.submission_url && (
+      {!own && (
+        <details className="card fold">
+          <summary>Full notice details</summary>
+          <div className="fold-body">
+            <Row label="Buyer" value={opp.buyer_name} />
+            <Row label="Buyer identifier" value={opp.buyer_identifier} />
+            <Row label="Where" value={placeLabel(opp)} />
             <Row
-              label="Submission link"
+              label="Stage"
               value={
-                <a
-                  href={opp.submission_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: "var(--accent)" }}
-                >
-                  {opp.submission_url}
-                </a>
+                STAGE_LABELS[opp.procurement_stage] ?? opp.procurement_stage
               }
             />
-          )}
-          <div style={{ height: 20 }} />
-          {/* Find a Tender's record of each notice about this contract */}
-          <OpportunityLifecycle opportunityId={opp.id} />
-          <BidTeamTools opportunityId={opp.id} opportunityTitle={opp.title} />
-        </div>
-      </details>
+            <Row label="Status" value={status.label} />
+            <Row
+              label="Contract value"
+              value={formatValue(
+                Number(opp.value_amount) || null,
+                opp.value_currency ?? "GBP",
+              )}
+            />
+            <Row label="Framework" value={opp.framework_flag ? "Yes" : null} />
+            <Row
+              label="CPV codes"
+              value={opp.cpv_codes?.length ? opp.cpv_codes.join(", ") : null}
+            />
+            <Row label="Published" value={formatDate(opp.published_at)} />
+            <Row label="Deadline" value={formatDate(opp.deadline_at)} />
+            <Row
+              label="Contract start"
+              value={formatDate(opp.contract_start_at)}
+            />
+            <Row label="Contract end" value={formatDate(opp.contract_end_at)} />
+            <Row label="Source" value={opp.source_name} />
+            <Row label="Notice ID" value={opp.source_notice_id} />
+            {opp.submission_url && (
+              <Row
+                label="Submission link"
+                value={
+                  <a
+                    href={opp.submission_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: "var(--accent)" }}
+                  >
+                    {opp.submission_url}
+                  </a>
+                }
+              />
+            )}
+            <div style={{ height: 20 }} />
+            {/* Find a Tender's record of each notice about this contract */}
+            <OpportunityLifecycle opportunityId={opp.id} />
+            <BidTeamTools opportunityId={opp.id} opportunityTitle={opp.title} />
+          </div>
+        </details>
+      )}
     </div>
   );
 }

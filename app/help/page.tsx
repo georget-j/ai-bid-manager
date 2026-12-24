@@ -53,11 +53,13 @@ const TENDERS = [
   },
   {
     title: "Download and send",
-    body: "Download the finished answer as a Word document and send it on the buyer's own site. Then mark it as sent in My bids. If a buyer sends you a form that isn't on this site, you can upload that too.",
-    links: [
-      { label: "See my bids →", href: "/pipeline" },
-      { label: "Upload a buyer's form →", href: "/responses" },
-    ],
+    body: "Download the finished answer as a Word document and send it on the buyer's own site. Then mark it as sent in My bids.",
+    links: [{ label: "See my bids →", href: "/pipeline" }],
+  },
+  {
+    title: "Add a job of your own",
+    body: "Been invited to price a job, or asked by a main contractor, an architect or a framework? Add it to My bids with the files they sent you, and answer it the same way. Only your firm can see it.",
+    links: [{ label: "Add a job →", href: "/pipeline/add" }],
   },
 ];
 
