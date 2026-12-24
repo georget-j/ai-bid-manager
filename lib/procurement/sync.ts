@@ -391,7 +391,7 @@ export async function syncSource(
           new Date(),
           sourceRow?.cadence_minutes ?? DEFAULT_CADENCE_MINUTES,
           sourceRow?.consecutive_failures ?? 0,
-          { complete, failed: incomplete },
+          { complete, failed: incomplete, answered: totalFetched > 0 },
         ).toISOString(),
         locked_until: null,
         consecutive_failures: incomplete
