@@ -88,6 +88,19 @@ const RULES: Record<
         ? "have"
         : constructionline(f, /\b(bronze|silver|gold|platinum)\b/i),
   },
+  "trade-body": {
+    label:
+      "Membership of NFRC, the Confederation of Roofing Contractors or similar",
+    status: (f) =>
+      hasOne(
+        f,
+        /\b(nfrc|corc)\b|\b(federation|confederation) of roofing contractors\b/i,
+      ),
+  },
+  constructionline: {
+    label: "A Constructionline account, which can be the free one",
+    status: (f) => hasOne(f, CONSTRUCTIONLINE),
+  },
   safecontractor: {
     label: "SafeContractor approval",
     status: (f) => hasOne(f, /\bsafe\s?contractor\b/i),
@@ -170,12 +183,43 @@ export function matchList(
   return { list, asks, fit };
 }
 
-/** Closed by its buyer, or past its last day. */
+const notOver = (lastDay: string | null, now: Date) =>
+  !lastDay || new Date(`${lastDay}T23:59:59Z`) >= now;
+
+/** A list with no last day stops being news after this long. */
+const NEWS_DAYS = 60;
+
+/** Was closed, and is taking firms again. */
+export function isReopened(list: Portal, now = new Date()): boolean {
+  if (!list.reopened_on || !notOver(list.round_closes_on, now)) return false;
+  return (
+    list.round_closes_on !== null ||
+    !list.is_open ||
+    -daysUntil(list.reopened_on, now) <= NEWS_DAYS
+  );
+}
+
+/** Not closed by its buyer, nor past its last day. */
 export function isOpen(list: Portal, now = new Date()): boolean {
   return (
-    list.is_open &&
-    (!list.closes_on || new Date(`${list.closes_on}T23:59:59Z`) >= now)
+    (list.is_open && notOver(list.closes_on, now)) || isReopened(list, now)
   );
+}
+
+/** Lists that opened again, for a firm that hasn't applied, newest first. */
+export function reopenedFor(
+  lists: Portal[],
+  firm: { regions: string[]; progress: SupplierPack["list_progress"] },
+  now = new Date(),
+): Portal[] {
+  return lists
+    .filter(
+      (l) =>
+        isReopened(l, now) &&
+        !firm.progress[l.url] &&
+        coversPlaces({ region: l.places }, firm.regions),
+    )
+    .sort((a, b) => b.reopened_on!.localeCompare(a.reopened_on!));
 }
 
 /** Leaves out only places we know are elsewhere. */
@@ -188,12 +232,20 @@ export function coversPlaces(
 
 const FIT_ORDER: Fit[] = ["ready", "gaps", "unknown"];
 
-/** Ready first, then fewest gaps, then the ones whose rules we couldn't read. */
-export function sortMatches(matches: MatchedList[]): MatchedList[] {
+/**
+ * Those that opened again first, as they may not stay open long. Then ready ones,
+ * then fewest gaps, then the ones whose rules we couldn't read.
+ */
+export function sortMatches(
+  matches: MatchedList[],
+  now = new Date(),
+): MatchedList[] {
   const gaps = (m: MatchedList) =>
     m.asks.filter((a) => a.status !== "have").length;
   return [...matches].sort(
     (a, b) =>
-      FIT_ORDER.indexOf(a.fit) - FIT_ORDER.indexOf(b.fit) || gaps(a) - gaps(b),
+      Number(isReopened(b.list, now)) - Number(isReopened(a.list, now)) ||
+      FIT_ORDER.indexOf(a.fit) - FIT_ORDER.indexOf(b.fit) ||
+      gaps(a) - gaps(b),
   );
 }

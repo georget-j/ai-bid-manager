@@ -29,7 +29,7 @@ import {
   WIDTH,
   type Child,
 } from "@/lib/docx-kit";
-import { coverFacts, insuranceRows } from "@/lib/profile-facts";
+import { approvalName, coverFacts, insuranceRows } from "@/lib/profile-facts";
 import type { OrganisationProfileRow } from "@/lib/procurement/types";
 import {
   POLICIES,
@@ -37,12 +37,14 @@ import {
   practicesOf,
   type PolicyTemplate,
 } from "./policies";
-import type { PastJob, SupplierPack } from "./types";
+import { projectSheet, type PhotoFiles } from "./project-sheets";
+import type { SupplierPack } from "./types";
 
 export interface PackInput {
   profile: OrganisationProfileRow;
   pack: SupplierPack;
   theme: DocTheme;
+  photos?: PhotoFiles;
   now?: Date;
 }
 
@@ -145,7 +147,11 @@ const list = (values: string[] | null | undefined) =>
     .filter(Boolean)
     .join(", ");
 
-function detailRows(profile: OrganisationProfileRow): string[][] {
+function detailRows(
+  profile: OrganisationProfileRow,
+  now: Date = new Date(),
+): string[][] {
+  const today = now.toISOString().slice(0, 10);
   const a = profile.registered_address;
   return [
     ["Business name", profile.name],
@@ -180,35 +186,17 @@ function detailRows(profile: OrganisationProfileRow): string[][] {
         ]),
       ]),
     ],
+    [
+      "Approved to install",
+      list(
+        (profile.manufacturer_approvals ?? [])
+          .filter((a) => !a.expires_at || a.expires_at.slice(0, 10) >= today)
+          .map(approvalName),
+      ),
+    ],
   ]
     .filter(([, value]) => value != null && value !== "")
     .map(([label, value]) => [String(label), String(value)]);
-}
-
-function jobBlocks(job: PastJob): Child[] {
-  const facts = [
-    job.client,
-    job.value,
-    job.finished && `Finished ${job.finished}`,
-  ].filter(Boolean);
-  const contact = [job.contact_name, job.contact_details].filter(Boolean);
-  return [
-    new Paragraph({
-      heading: HeadingLevel.HEADING_3,
-      children: [run(job.work)],
-    }),
-    para(facts.join("  |  "), {}, { keepNext: contact.length > 0 }),
-    ...(contact.length > 0
-      ? [
-          new Paragraph({
-            children: [
-              run("Who to ask about it:  ", { color: MUTED }),
-              run(contact.join(", ")),
-            ],
-          }),
-        ]
-      : []),
-  ];
 }
 
 function safetyRecord(pack: SupplierPack): string[][] {
@@ -243,7 +231,12 @@ export async function generatePackDocx(input: PackInput): Promise<ArrayBuffer> {
   const sections: { label: string; body: Child[]; newPage?: boolean }[] = [
     {
       label: "Our business",
-      body: textTable(theme, ["What", "Details"], detailRows(profile), [2, 5]),
+      body: textTable(
+        theme,
+        ["What", "Details"],
+        detailRows(profile, now),
+        [2, 5],
+      ),
     },
     ...(insurance.length > 0
       ? [
@@ -262,7 +255,9 @@ export async function generatePackDocx(input: PackInput): Promise<ArrayBuffer> {
       ? [
           {
             label: "Work we’ve done",
-            body: pack.past_jobs.flatMap(jobBlocks),
+            body: pack.past_jobs.flatMap((job) =>
+              projectSheet(theme, job, input.photos ?? new Map()),
+            ),
           },
         ]
       : []),

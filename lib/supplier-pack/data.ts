@@ -1,10 +1,31 @@
+import { createHash } from "node:crypto";
 import { brandTheme, readPng, type DocTheme } from "@/lib/brand";
 import { getServiceSupabase } from "@/lib/supabase-service";
-import { EMPTY_PACK, type SupplierPack } from "./types";
+import { EMPTY_PACK, type PastJob, type SupplierPack } from "./types";
 
 // Every query filters by org: the service role bypasses row-level security.
 
 const COLUMNS = Object.keys(EMPTY_PACK).join(", ");
+
+/**
+ * Jobs saved before photos came along have no id. Theirs is worked out from what
+ * they say, so it stays the same until the page next saves them, with it.
+ */
+export function withJobIds(jobs: PastJob[]): PastJob[] {
+  const seen = new Set<string>();
+  return jobs.map((job) => {
+    if (job.id) return job;
+    let id = "";
+    for (let n = 0; !id || seen.has(id); n++) {
+      id = createHash("sha1")
+        .update(`${job.work}|${job.client}|${n}`)
+        .digest("hex")
+        .slice(0, 16);
+    }
+    seen.add(id);
+    return { ...job, id };
+  });
+}
 
 export async function getSupplierPack(orgId: string): Promise<SupplierPack> {
   const { data, error } = await getServiceSupabase()
@@ -13,7 +34,8 @@ export async function getSupplierPack(orgId: string): Promise<SupplierPack> {
     .eq("org_id", orgId)
     .maybeSingle();
   if (error) throw new Error(`Failed to load supplier pack: ${error.message}`);
-  return (data as SupplierPack | null) ?? EMPTY_PACK;
+  const pack = data as SupplierPack | null;
+  return pack ? { ...pack, past_jobs: withJobIds(pack.past_jobs) } : EMPTY_PACK;
 }
 
 /** Saves only the fields given, and creates the row the first time. */

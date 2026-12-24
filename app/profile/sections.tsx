@@ -571,6 +571,89 @@ export function PoliciesSection({ form, update, tick }: SectionProps) {
   );
 }
 
+// ── Manufacturer approvals ─────────────────────────────────────────────────────
+
+export function ApprovalsSection({ form, update }: SectionProps) {
+  const rows = form.manufacturer_approvals;
+  const today = new Date().toISOString().slice(0, 10);
+  const change = (i: number, patch: Partial<(typeof rows)[number]>) =>
+    update({
+      manufacturer_approvals: rows.map((row, idx) =>
+        idx === i ? { ...row, ...patch } : row,
+      ),
+    });
+  return (
+    <SectionCard
+      title="Manufacturer approvals"
+      hint="Makers who have approved you to install their roofs. Many flat roofing jobs and long guarantees need one."
+    >
+      {rows.map((row, i) => (
+        <div
+          key={i}
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+            gap: 12,
+            alignItems: "end",
+            paddingBottom: 14,
+            marginBottom: 14,
+            borderBottom: "1px solid var(--border)",
+          }}
+        >
+          <TextField
+            label="Manufacturer"
+            value={row.manufacturer}
+            onChange={(v) => change(i, { manufacturer: v })}
+            placeholder="e.g. Bauder"
+          />
+          <TextField
+            label="What it covers"
+            value={row.system}
+            onChange={(v) => change(i, { system: v })}
+            placeholder="e.g. felt roofs"
+          />
+          <TextField
+            label={
+              row.expires_at && row.expires_at < today
+                ? "Ran out on"
+                : "Runs out on"
+            }
+            type="date"
+            value={row.expires_at}
+            onChange={(v) => change(i, { expires_at: v })}
+          />
+          <button
+            type="button"
+            className="btn ghost"
+            aria-label={`Remove ${row.manufacturer || "this approval"}`}
+            onClick={() =>
+              update({
+                manufacturer_approvals: rows.filter((_, idx) => idx !== i),
+              })
+            }
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="btn"
+        onClick={() =>
+          update({
+            manufacturer_approvals: [
+              ...rows,
+              { manufacturer: "", system: "", expires_at: "" },
+            ],
+          })
+        }
+      >
+        + Add a manufacturer
+      </button>
+    </SectionCard>
+  );
+}
+
 // ── Frameworks and memberships ─────────────────────────────────────────────────
 
 export function FrameworksSection({ form, update, tick }: SectionProps) {

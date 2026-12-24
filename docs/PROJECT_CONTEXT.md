@@ -74,31 +74,33 @@ Pushing to `main` deploys to production.
 
 ### Where things are
 
-| Area                                       | Path                                                         |
-| ------------------------------------------ | ------------------------------------------------------------ |
-| Tender sources, sync, matching             | `lib/procurement/` (`connectors/` has one per portal)        |
-| Source schedule, archive, health           | `lib/catalog/`, see `docs/SOURCE_CATALOG.md`                 |
-| CPV code comparison                        | `lib/procurement/cpv.ts`                                     |
-| Places: codes, regions, counties           | `lib/procurement/places.ts`                                  |
-| Trades: codes, services, keywords          | `lib/trades.ts`                                              |
-| The roofing focus                          | `lib/focus.ts`                                               |
-| Which jobs suit one firm                   | `lib/firm-jobs.ts`                                           |
-| Menu, and what is under "Everything else"  | `components/nav-items.tsx`                                   |
-| The £20 plan: price, who has paid, Stripe  | `lib/price.ts`, `lib/billing.ts`, `app/billing/`             |
-| Grant sources and applications             | `lib/grants/`                                                |
-| Business profile                           | `app/profile/`, scored by `lib/setup-flow.ts`                |
-| Tender response (questions, answers, DOCX) | `app/opportunities/[id]/rfp/`, `lib/export-response-docx.ts` |
-| Jobs a firm adds itself                    | `lib/own-jobs.ts`, `app/pipeline/add/`, `app/api/own-jobs/`  |
-| A buyer's own form, uploaded               | `app/responses/`, `app/api/rfp/`, `lib/responses/drafts.ts`  |
-| Supplier lists: checklist, policies, pack  | `app/supplier-lists/`, `lib/supplier-pack/`                  |
-| Buyers' sites: which one, how to sign up   | `lib/buyer-sites.ts`, `components/BuyerSiteHelp.tsx`         |
-| Files the firm adds: ZIPs and big files    | `lib/upload-tender-file.ts`, `lib/tender-docs.ts`            |
-| Look of every Word file, and branding      | `lib/docx-kit.ts`, `lib/brand.ts`                            |
-| Must-haves: does the firm fall short       | `lib/must-haves.ts`                                          |
-| Site visits, question deadlines, calendar  | `lib/bid-dates.ts`, `lib/calendar.ts`                        |
-| Drafting answers from evidence             | `lib/retrieval.ts`, `lib/generation.ts`                      |
-| AI model names                             | `lib/openai.ts`                                              |
-| Database                                   | `supabase/migrations/`, applied on merge                     |
+| Area                                       | Path                                                                                      |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| Tender sources, sync, matching             | `lib/procurement/` (`connectors/` has one per portal)                                     |
+| Source schedule, archive, health           | `lib/catalog/`, see `docs/SOURCE_CATALOG.md`                                              |
+| CPV code comparison                        | `lib/procurement/cpv.ts`                                                                  |
+| Places: codes, regions, counties           | `lib/procurement/places.ts`                                                               |
+| Trades: codes, services, keywords          | `lib/trades.ts`                                                                           |
+| The roofing focus                          | `lib/focus.ts`                                                                            |
+| Which jobs suit one firm                   | `lib/firm-jobs.ts`                                                                        |
+| Menu, and what is under "Everything else"  | `components/nav-items.tsx`                                                                |
+| The £20 plan: price, who has paid, Stripe  | `lib/price.ts`, `lib/billing.ts`, `app/billing/`                                          |
+| Grant sources and applications             | `lib/grants/`                                                                             |
+| Business profile                           | `app/profile/`, scored by `lib/setup-flow.ts`                                             |
+| Tender response (questions, answers, DOCX) | `app/opportunities/[id]/rfp/`, `lib/export-response-docx.ts`                              |
+| Jobs a firm adds itself                    | `lib/own-jobs.ts`, `app/pipeline/add/`, `app/api/own-jobs/`                               |
+| A buyer's own form, uploaded               | `app/responses/`, `app/api/rfp/`, `lib/responses/drafts.ts`                               |
+| Supplier lists: checklist, policies, pack  | `app/supplier-lists/`, `lib/supplier-pack/`                                               |
+| Past jobs, their photos and project sheets | `app/supplier-lists/Jobs.tsx`, `lib/job-photos.ts`, `lib/supplier-pack/project-sheets.ts` |
+| Finished answers offered on other bids     | `lib/past-answers.ts`                                                                     |
+| Buyers' sites: which one, how to sign up   | `lib/buyer-sites.ts`, `components/BuyerSiteHelp.tsx`                                      |
+| Files the firm adds: ZIPs and big files    | `lib/upload-tender-file.ts`, `lib/tender-docs.ts`                                         |
+| Look of every Word file, and branding      | `lib/docx-kit.ts`, `lib/brand.ts`                                                         |
+| Must-haves: does the firm fall short       | `lib/must-haves.ts`                                                                       |
+| Site visits, question deadlines, calendar  | `lib/bid-dates.ts`, `lib/calendar.ts`                                                     |
+| Drafting answers from evidence             | `lib/retrieval.ts`, `lib/generation.ts`                                                   |
+| AI model names                             | `lib/openai.ts`                                                                           |
+| Database                                   | `supabase/migrations/`, applied on merge                                                  |
 
 ### Rules that aren't obvious from the code
 
@@ -159,6 +161,19 @@ Pushing to `main` deploys to production.
 - A firm's policies (`lib/supplier-pack/policies.ts`) hold only what it ticked.
   Nothing is ticked for it and no AI writes them, because it signs them. Never
   reuse or rename a statement's id. `docs/SUPPLIER_PACK.md` has the sources.
+- A photo of a past job is a file in the private `job-photos` bucket, in a folder named
+  by the firm's id, and only the server reads it. The browser shrinks it first, which
+  also drops where it was taken. Which job it is on is kept in `past_jobs`.
+- Once a firm picks past jobs for a bid (`bid_pipeline.shown_jobs`), its drafts mention
+  only those. The Word file gets a page for each, with the contact the firm typed.
+- Vercel won't send a file over 4.5 MB, so `photosFor` stops adding photos before that.
+  Every job gets one before any gets a second.
+- Finished answers are read from the firm's other bids, not copied, so editing one there
+  changes what is offered. Bids for clients are left out both ways. A draft may use what
+  an old answer says about the firm, never that job's dates, sizes or promises: after
+  changing `pastAnswerChunk`, draft a real question and check.
+- A manufacturer approval meets a must-have only when the tender names that manufacturer
+  and the approval hasn't run out.
 - A firm's logo and colour go on its pack and its tender responses, but not on a
   bid it writes for a client.
 - "Download to send" is the Word file for the buyer. Notes, counts, sources and

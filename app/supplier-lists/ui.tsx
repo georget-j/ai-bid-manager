@@ -55,11 +55,13 @@ export function Tick({
   onChange,
   label,
   note,
+  disabled = false,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: string;
   note?: ReactNode;
+  disabled?: boolean;
 }) {
   return (
     <label
@@ -75,6 +77,7 @@ export function Tick({
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
         style={{
           width: 18,

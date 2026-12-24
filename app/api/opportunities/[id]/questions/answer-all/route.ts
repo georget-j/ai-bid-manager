@@ -11,6 +11,7 @@ import { getOpportunity, getOrgProfile } from "@/lib/procurement/data";
 import { getSupplierPack } from "@/lib/supplier-pack/data";
 import { firmChunk } from "@/lib/supplier-pack/facts";
 import { answerFields } from "@/lib/opportunity-answers";
+import { pastAnswerSources } from "@/lib/past-answers";
 import {
   answerGuide,
   isRoofingTender,
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   // Look up the client associated with this opportunity (via pipeline row)
   const { data: pipelineRow } = await supabase
     .from("bid_pipeline")
-    .select("client_id")
+    .select("client_id, shown_jobs")
     .eq("opportunity_id", id)
     .eq("org_id", orgId)
     .maybeSingle();
@@ -110,7 +111,20 @@ export async function POST(request: NextRequest, { params }: Params) {
   // client, the profile describes someone else, so leave it out.
   const profile = clientId
     ? null
-    : firmChunk(await getOrgProfile(orgId), await getSupplierPack(orgId));
+    : firmChunk(
+        await getOrgProfile(orgId),
+        await getSupplierPack(orgId),
+        pipelineRow?.shown_jobs ?? [],
+      );
+  const pastAnswers = clientId
+    ? () => []
+    : await pastAnswerSources(
+        orgId,
+        id,
+        questions
+          .filter((q) => q.question_class === "question")
+          .map((q) => q.question_text),
+      );
 
   const opp = await getOpportunity(id);
   const roofingTender = opp && isRoofingTender(opp) ? opp : null;
@@ -144,7 +158,11 @@ export async function POST(request: NextRequest, { params }: Params) {
                 orgId,
                 clientId,
               );
-              const chunks = profile ? [profile, ...found] : found;
+              const chunks = [
+                ...(profile ? [profile] : []),
+                ...pastAnswers(q.question_text),
+                ...found,
+              ];
               const section =
                 roofingTender && q.question_class === "question"
                   ? presetSectionFor(q.question_text)

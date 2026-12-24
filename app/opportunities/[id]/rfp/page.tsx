@@ -41,21 +41,32 @@ export default async function RFPResponsePage({ params }: PageProps) {
   // Fetch question counts for initial render
   let initialCounts = { requirements: 0, questions: 0, guidance: 0, total: 0 };
   let uploads: string[] = [];
+  let shownJobs: string[] = [];
+  let forClient = false;
   if (orgId) {
     const supabase = getServiceSupabase();
-    const [{ data: questions }, { data: files }] = await Promise.all([
-      supabase
-        .from("opportunity_questions")
-        .select("question_class")
-        .eq("opportunity_id", id)
-        .eq("org_id", orgId),
-      supabase
-        .from("org_tender_documents")
-        .select("title")
-        .eq("opportunity_id", id)
-        .eq("org_id", orgId)
-        .order("created_at"),
-    ]);
+    const [{ data: questions }, { data: files }, { data: bid }] =
+      await Promise.all([
+        supabase
+          .from("opportunity_questions")
+          .select("question_class")
+          .eq("opportunity_id", id)
+          .eq("org_id", orgId),
+        supabase
+          .from("org_tender_documents")
+          .select("title")
+          .eq("opportunity_id", id)
+          .eq("org_id", orgId)
+          .order("created_at"),
+        supabase
+          .from("bid_pipeline")
+          .select("client_id, shown_jobs")
+          .eq("opportunity_id", id)
+          .eq("org_id", orgId)
+          .maybeSingle(),
+      ]);
+    shownJobs = bid?.shown_jobs ?? [];
+    forClient = Boolean(bid?.client_id);
     uploads = (files ?? []).map((f) => f.title ?? "Unnamed file");
 
     if (questions) {
@@ -107,6 +118,9 @@ export default async function RFPResponsePage({ params }: PageProps) {
           }
         }
         initialUploads={uploads}
+        // A bid for a client can't show the firm's own jobs.
+        pastJobs={forClient ? null : pack.past_jobs}
+        initialShownJobs={shownJobs}
         initialCounts={initialCounts}
         canDownload={await canDownload(orgId)}
       />

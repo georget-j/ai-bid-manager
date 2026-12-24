@@ -29,6 +29,10 @@ const LIST_TITLE =
 /** Construction, or repair and maintenance of buildings. */
 const BUILDING_CODE = /^(?:45|50000|507)/;
 const ROOF_CODE = /^4526[19]/;
+/** A list firms can only join in a set window. */
+const APPROVED_LIST = /(?:approved|standing|select) list|list of approved/i;
+/** One job given out through a framework, not the framework itself. */
+const CALL_OFF = /\bcall[- ]?off|mini[- ]?comp|further competition/i;
 
 export interface ListNotice {
   /** What we recognise this list by in later notices. */
@@ -74,6 +78,54 @@ function noticeType(release: AnyRecord): string | null {
   const typed = docs.filter((d) => typeof d.noticeType === "string");
   const own = typed.find((d) => d.id === release.id) ?? typed.at(-1);
   return own?.noticeType ?? null;
+}
+
+const officialUrl = (opp: NormalizedOpportunity): string =>
+  opp.sourceName === "find-tender"
+    ? `https://www.find-tender.service.gov.uk/Notice/${opp.sourceNoticeId}`
+    : (opp.sourceUrl ?? "");
+
+/** A framework or approved list choosing its firms, until a set day. */
+export interface Round {
+  ocid: string;
+  key: string;
+  published: string;
+  noticeUrl: string;
+  /** Null when the buyer called it off. */
+  closesOn: string | null;
+}
+
+/**
+ * Null when the notice isn't asking for firms to join something. New rounds of a
+ * framework come out as ordinary tender notices, which readListNotice leaves alone.
+ */
+export function readRound(
+  raw: unknown,
+  opp: NormalizedOpportunity,
+): Round | null {
+  const release = raw as AnyRecord;
+  const ocid = opp.canonicalOcid;
+  const published = day(opp.publishedAt);
+  if (!ocid || !published || !SOURCES.has(opp.sourceName)) return null;
+  if (!opp.frameworkFlag && !APPROVED_LIST.test(opp.title)) return null;
+  if (CALL_OFF.test(opp.title)) return null;
+
+  const tags = ((release.tag ?? []) as string[]).join(" ");
+  const cancelled = /\btenderCancellation\b/.test(tags);
+  const type = noticeType(release);
+  if (!cancelled) {
+    if (type && type !== "UK4") return null;
+    if (!/\btender(?:Update|Amendment)?\b/.test(tags)) return null;
+  }
+  const deadline = day(opp.deadlineAt);
+  if (!cancelled && (!deadline || deadline < published)) return null;
+  return {
+    ocid,
+    key: titleKey(opp.title, opp.buyerName ?? null),
+    published,
+    noticeUrl: officialUrl(opp),
+    closesOn: cancelled ? null : deadline,
+  };
 }
 
 /** Null when the notice has nothing to do with a list. */
@@ -161,10 +213,7 @@ export function readListNotice(
     keys: [ocid, titleKey(opp.title, opp.buyerName ?? null)],
     ocid,
     published,
-    noticeUrl:
-      opp.sourceName === "find-tender"
-        ? `https://www.find-tender.service.gov.uk/Notice/${opp.sourceNoticeId}`
-        : (opp.sourceUrl ?? ""),
+    noticeUrl: officialUrl(opp),
     event,
     closesOn,
     market,
@@ -199,12 +248,13 @@ function listRegion(
 }
 
 /** The same list on two sites has the same title and buyer but another ocid. */
+const plain = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
 export function titleKey(title: string, buyer: string | null): string {
-  const plain = (s: string) =>
-    s
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, " ")
-      .trim();
   return `${plain(title)}|${plain(buyer ?? "")}`;
 }
 
@@ -278,6 +328,43 @@ export interface KnownList {
   is_open: boolean;
   found_automatically: boolean;
   notice_keys: string[];
+  /** "words in the title|words in the buyer's name" of a new round. */
+  reopen_watch: string[];
+  round_url: string | null;
+}
+
+const isShut = (list: KnownList, on: string) =>
+  !list.is_open || (list.closes_on !== null && list.closes_on < on);
+
+/** What to save when a closed list takes firms again. */
+const reopen = (published: string, closes: string | null, url: string) => ({
+  reopened_on: published,
+  round_closes_on: closes,
+  round_url: url,
+});
+
+function isRoundOf(list: KnownList, r: Round): boolean {
+  if (list.notice_keys.includes(r.ocid) || list.notice_keys.includes(r.key)) {
+    return true;
+  }
+  const [title, buyer] = r.key.split("|");
+  return list.reopen_watch.some((w) => {
+    const [inTitle, inBuyer] = w.split("|");
+    return title.includes(inTitle) && buyer.includes(inBuyer);
+  });
+}
+
+/** What to change on a closed list when it asks for firms again. Null for nothing. */
+export function roundUpdate(
+  list: KnownList,
+  r: Round,
+): Record<string, unknown> | null {
+  if (r.published < list.checked_on || !isShut(list, r.published)) return null;
+  if (!isRoundOf(list, r)) return null;
+  if (r.closesOn) return reopen(r.published, r.closesOn, r.noticeUrl);
+  return list.round_url
+    ? { reopened_on: null, round_closes_on: null, round_url: null }
+    : null;
 }
 
 /** What to change on a list we show. Null for nothing. */
@@ -297,6 +384,7 @@ export function listUpdate(
       is_open: false,
       opens_next: `The buyer ended this list on ${longDay(n.published)}.`,
       source_url: n.noticeUrl,
+      reopened_on: null,
       ...(list.found_automatically && { checked_on: n.published }),
     };
   }
@@ -305,9 +393,14 @@ export function listUpdate(
     whole && n.closesOn && n.closesOn !== list.closes_on
       ? { closes_on: n.closesOn }
       : null;
+  const back =
+    n.event === "new" && isShut(list, n.published)
+      ? reopen(n.published, n.closesOn, n.noticeUrl)
+      : null;
   if (list.found_automatically) {
     return {
       ...closes,
+      ...back,
       checked_on: n.published,
       source_url: n.noticeUrl,
       ...(n.event !== "announced" && { needs: openingNote(n) }),
@@ -315,11 +408,10 @@ export function listUpdate(
       opens_next: null,
     };
   }
-  // Old-style change notices don't say in a readable way what changed, and a
-  // closed list with a new notice may have opened again.
-  const unclear =
-    (n.event === "changed" && !n.market) ||
-    (n.event === "new" && !list.is_open);
+  // Someone still has to read the rules of a list that opened again.
+  if (back) return { ...closes, ...back, page_changed_on: n.published };
+  // Old-style change notices don't say in a readable way what changed.
+  const unclear = n.event === "changed" && !n.market;
   return closes ?? (unclear ? { page_changed_on: n.published } : null);
 }
 
@@ -337,12 +429,14 @@ export async function recordListNotices(
   const { data, error } = await supabase
     .from("manual_sources")
     .select(
-      "name, checked_on, closes_on, is_open, found_automatically, notice_keys",
+      "name, checked_on, closes_on, is_open, found_automatically, notice_keys, " +
+        "reopen_watch, round_url",
     )
     .eq("kind", "supplier-list");
   if (error) return [`supplier lists: ${error.message}`];
   const byKey = new Map<string, KnownList>();
-  for (const list of (data ?? []) as KnownList[]) {
+  const lists = (data ?? []) as unknown as KnownList[];
+  for (const list of lists) {
     for (const key of list.notice_keys ?? []) byKey.set(key, list);
   }
 
@@ -352,17 +446,31 @@ export async function recordListNotices(
     .sort((a, b) => a.published.localeCompare(b.published));
 
   const errors: string[] = [];
+  const save = async (list: KnownList, change: Record<string, unknown>) => {
+    const { error: failed } = await supabase
+      .from("manual_sources")
+      .update(change)
+      .eq("name", list.name);
+    if (failed) errors.push(`supplier list ${list.name}: ${failed.message}`);
+    else Object.assign(list, change);
+  };
+
+  const rounds = wanted
+    .map(({ raw, opp }) => readRound(raw, opp))
+    .filter((r) => r !== null)
+    .sort((a, b) => a.published.localeCompare(b.published));
+  for (const r of rounds) {
+    for (const list of lists) {
+      const change = roundUpdate(list, r);
+      if (change) await save(list, change);
+    }
+  }
+
   for (const n of found) {
     const list = byKey.get(n.keys[0]) ?? byKey.get(n.keys[1]);
     if (list) {
       const change = listUpdate(list, n);
-      if (!change) continue;
-      const { error: failed } = await supabase
-        .from("manual_sources")
-        .update(change)
-        .eq("name", list.name);
-      if (failed) errors.push(`supplier list ${list.name}: ${failed.message}`);
-      else Object.assign(list, change);
+      if (change) await save(list, change);
       continue;
     }
     // A change to a list we don't show means it was left out, or never fitted.
@@ -378,7 +486,12 @@ export async function recordListNotices(
       continue;
     }
     console.log(`[supplier-lists] added ${row.name}`);
-    const added: KnownList = { ...row, is_open: true };
+    const added: KnownList = {
+      ...row,
+      is_open: true,
+      reopen_watch: [],
+      round_url: null,
+    };
     for (const key of n.keys) byKey.set(key, added);
   }
   return errors;

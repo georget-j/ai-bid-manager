@@ -10,20 +10,10 @@ export type ProcurementSourceName =
   | "manual-upload";
 
 export type ProcurementStage =
-  | "planning"
-  | "tender"
-  | "award"
-  | "contract"
-  | "implementation"
-  | "unknown";
+  "planning" | "tender" | "award" | "contract" | "implementation" | "unknown";
 
 export type OpportunityStatus =
-  | "planned"
-  | "active"
-  | "closed"
-  | "awarded"
-  | "cancelled"
-  | "unknown";
+  "planned" | "active" | "closed" | "awarded" | "cancelled" | "unknown";
 
 export type BidPipelineStatus =
   | "new-match"
@@ -300,6 +290,15 @@ export interface FrameworkEntry {
   expires_at?: string | null;
 }
 
+/** A manufacturer that has approved the firm to install its roofs. */
+export interface ManufacturerApproval {
+  manufacturer: string;
+  /** What it covers, such as "felt roofs". */
+  system?: string | null;
+  /** ISO date the approval runs out. */
+  expires_at?: string | null;
+}
+
 /** A named policy document, e.g. "Information Security Policy" (migration 070). */
 export interface PolicyEntry {
   name: string;
@@ -356,6 +355,7 @@ export interface OrganisationProfileRow {
   memberships?: string[];
   frameworks?: FrameworkEntry[];
   policies?: PolicyEntry[];
+  manufacturer_approvals?: ManufacturerApproval[];
   carbon_reduction_plan?: boolean | null;
   created_at: string;
   updated_at: string;

@@ -356,6 +356,7 @@ function mapProfileRow(row: OrganisationProfileRow): OrganisationProfileRow {
     memberships: row.memberships ?? [],
     frameworks: row.frameworks ?? [],
     policies: row.policies ?? [],
+    manufacturer_approvals: row.manufacturer_approvals ?? [],
     carbon_reduction_plan: row.carbon_reduction_plan ?? null,
   };
 }

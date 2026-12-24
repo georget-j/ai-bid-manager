@@ -6,6 +6,7 @@
 import {
   normaliseInsurance,
   type InsuranceLine,
+  type ManufacturerApproval,
   type OrganisationProfileRow,
 } from "@/lib/procurement/types";
 import type { CoverFact } from "@/lib/docx-kit";
@@ -37,6 +38,11 @@ function date(iso: string): string {
 function list(label: string, values: string[] | null | undefined) {
   const clean = (values ?? []).map((v) => v.trim()).filter(Boolean);
   return clean.length > 0 ? `${label}: ${clean.join(", ")}.` : null;
+}
+
+/** "Bauder (felt roofs)" */
+export function approvalName(a: ManufacturerApproval): string {
+  return a.system ? `${a.manufacturer} (${a.system})` : a.manufacturer;
 }
 
 /** One plain statement per detail the firm has filled in. */
@@ -109,6 +115,13 @@ export function profileFacts(
     list("Certifications", profile.certifications),
     list("Accreditations", profile.accreditations),
     list("Memberships", profile.memberships),
+    ...(profile.manufacturer_approvals ?? []).map((a) => {
+      const line = `Approved by the manufacturer to install: ${approvalName(a)}`;
+      if (!a.expires_at) return `${line}.`;
+      return a.expires_at.slice(0, 10) < today
+        ? `${line}. This approval ran out on ${date(a.expires_at)}.`
+        : `${line}, valid until ${date(a.expires_at)}.`;
+    }),
     list(
       "Frameworks we have a place on",
       (profile.frameworks ?? [])

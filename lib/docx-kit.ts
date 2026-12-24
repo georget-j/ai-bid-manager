@@ -57,7 +57,7 @@ const MARGIN = 1134;
 export const WIDTH = 11906 - MARGIN * 2;
 
 const NO_BORDER = { style: BorderStyle.NONE, size: 0, color: "auto" };
-const NO_BORDERS = {
+export const NO_BORDERS = {
   top: NO_BORDER,
   bottom: NO_BORDER,
   left: NO_BORDER,

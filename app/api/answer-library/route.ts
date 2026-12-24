@@ -11,15 +11,17 @@ export async function GET() {
   try {
     const supabase = getServiceSupabase();
     const orgId = await getRequestOrgId();
+    if (!orgId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
-    let query = supabase
+    const query = supabase
       .from("answer_library")
       .select(
         "id, question, answer, topic, tags, created_by, use_count, last_used_at, created_at",
       )
+      .eq("org_id", orgId)
       .order("use_count", { ascending: false });
-
-    if (orgId) query = query.eq("org_id", orgId);
 
     const { data, error } = await query;
     if (error) throw new Error(error.message);
@@ -92,6 +94,10 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const orgId = await getRequestOrgId();
+    if (!orgId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
     if (!id) {
@@ -102,7 +108,8 @@ export async function DELETE(request: NextRequest) {
     const { error } = await supabase
       .from("answer_library")
       .delete()
-      .eq("id", id);
+      .eq("id", id)
+      .eq("org_id", orgId);
 
     if (error) throw new Error(error.message);
     return NextResponse.json({ ok: true });

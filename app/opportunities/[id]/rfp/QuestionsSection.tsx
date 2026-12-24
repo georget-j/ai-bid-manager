@@ -8,6 +8,7 @@ import { draftAnswers } from "@/lib/draft-answers-client";
 import { AnswerText } from "@/components/AnswerText";
 import { byImportance, lengthNote, limitText } from "@/lib/answer-limits";
 import { hasGaps } from "@/lib/opportunity-answers";
+import type { PastAnswer } from "@/lib/past-answers";
 import { ConflictNotice, saveAnswer } from "./save-answer";
 import { presetSectionFor } from "@/lib/response-preset";
 
@@ -55,6 +56,8 @@ function QuestionCard({
   onReopened,
   streamingText,
   roofing,
+  past,
+  onStopSuggesting,
 }: {
   q: OppQuestion;
   opportunityId: string;
@@ -64,6 +67,9 @@ function QuestionCard({
   onReopened?: () => void;
   streamingText?: string;
   roofing: boolean;
+  /** Finished answers to much the same question on other bids. */
+  past: PastAnswer[];
+  onStopSuggesting: (id: string) => Promise<boolean>;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(q.ai_draft ?? "");
@@ -298,6 +304,63 @@ function QuestionCard({
           </ul>
         </details>
       )}
+
+      {q.answer_status !== "approved" &&
+        !editing &&
+        past.map((p) => (
+          <details key={p.id} style={{ fontSize: 14, marginBottom: 8 }}>
+            <summary style={{ cursor: "pointer", color: "var(--accent)" }}>
+              You answered something like this for {p.bid} (
+              {new Date(p.finished_at).toLocaleDateString("en-GB", {
+                month: "long",
+                year: "numeric",
+              })}
+              )
+            </summary>
+            <p style={{ color: "var(--muted)", margin: "8px 0" }}>
+              They asked: {p.question}
+            </p>
+            <div
+              style={{
+                fontSize: 15,
+                lineHeight: 1.65,
+                color: "var(--ink-2)",
+                padding: "10px 14px",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--r-sm)",
+              }}
+            >
+              <AnswerText text={p.answer} />
+            </div>
+            <div
+              style={{
+                display: "flex",
+                gap: 8,
+                flexWrap: "wrap",
+                marginTop: 8,
+              }}
+            >
+              <button
+                className="btn"
+                onClick={() => {
+                  setDraft(p.answer);
+                  setEditing(true);
+                }}
+              >
+                Start from this answer
+              </button>
+              <button
+                className="btn ghost"
+                onClick={async () => {
+                  if (!(await onStopSuggesting(p.id)))
+                    setError("That didn't save. Try again.");
+                }}
+              >
+                Don&apos;t suggest it again
+              </button>
+            </div>
+          </details>
+        ))}
 
       {/* Streaming preview */}
       {isStreaming && (
@@ -598,10 +661,46 @@ export function QuestionsSection({
     total: number;
   } | null>(null);
   const [approvingAll, setApprovingAll] = useState(false);
+  const [past, setPast] = useState<Record<string, PastAnswer[]>>({});
 
   useEffect(() => {
     if (initialTotal > 0) loadQuestions();
   }, [initialTotal]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Looked up once. The page works the same without them, so a failure is quiet.
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/opportunities/${opportunityId}/past-answers`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((data: { matches: Record<string, PastAnswer[]> }) => {
+        if (!cancelled) setPast(data.matches);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [opportunityId]);
+
+  async function stopSuggesting(id: string): Promise<boolean> {
+    const res = await fetch(
+      `/api/opportunities/${opportunityId}/past-answers`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stop: id }),
+      },
+    ).catch(() => null);
+    if (!res?.ok) return false;
+    setPast((all) =>
+      Object.fromEntries(
+        Object.entries(all).map(([q, list]) => [
+          q,
+          list.filter((p) => p.id !== id),
+        ]),
+      ),
+    );
+    return true;
+  }
 
   async function loadQuestions() {
     setLoading(true);
@@ -731,6 +830,8 @@ export function QuestionsSection({
           }}
           onReopened={onApproval}
           roofing={roofing}
+          past={past[open.id] ?? []}
+          onStopSuggesting={stopSuggesting}
         />
         {next && (
           <button

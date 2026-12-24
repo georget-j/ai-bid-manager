@@ -8,7 +8,9 @@ import {
   listUpdate,
   newListRow,
   readListNotice,
+  readRound,
   recordListNotices,
+  roundUpdate,
   type KnownList,
 } from "@/lib/catalog/list-notices";
 import {
@@ -191,6 +193,8 @@ const list = (fields: Partial<KnownList> = {}): KnownList => ({
   is_open: true,
   found_automatically: false,
   notice_keys: ["ocds-h6vhtk-0aaaaa", "building works|anytown council"],
+  reopen_watch: [],
+  round_url: null,
   ...fields,
 });
 
@@ -239,6 +243,86 @@ describe("what a later notice changes", () => {
       needs: null,
       checked_on: "2027-01-10",
     });
+  });
+});
+
+describe("when a closed list asks for firms again", () => {
+  // Like CHIC's roofing framework: a new round has a new ocid and title.
+  const framework = (fields: Record<string, unknown> = {}) =>
+    notice({
+      type: "UK4",
+      title: "Roofing Framework 2027-31",
+      techniques: { hasFrameworkAgreement: true },
+      tenderPeriod: { endDate: "2027-02-26T12:00:00Z" },
+      ...fields,
+    });
+  const round = (raw: unknown) =>
+    readRound(raw, normalizeOcdsRelease(raw, "find-tender"));
+  const closed = list({
+    is_open: false,
+    closes_on: null,
+    notice_keys: ["ocds-h6vhtk-0ccccc"],
+    reopen_watch: ["roof|anytown"],
+  });
+  const reopened = {
+    reopened_on: "2027-01-10",
+    round_closes_on: "2027-02-26",
+    round_url: "https://www.find-tender.service.gov.uk/Notice/100000-2027",
+  };
+
+  it("knows the new round by its buyer and the word roof", () => {
+    expect(roundUpdate(closed, round(framework())!)).toEqual(reopened);
+    const other = framework({ title: "Kitchens Framework" });
+    expect(roundUpdate(closed, round(other)!)).toBeNull();
+    const elsewhere = { ...closed, reopen_watch: ["roof|othertown"] };
+    expect(roundUpdate(elsewhere, round(framework())!)).toBeNull();
+  });
+
+  it("knows an approved list without a framework tick, by its ocid", () => {
+    const raw = framework({
+      title: "Standing List of Approved Contractors",
+      techniques: undefined,
+    });
+    const known = { ...closed, notice_keys: ["ocds-h6vhtk-0aaaaa"] };
+    expect(roundUpdate(known, round(raw)!)).toEqual(reopened);
+  });
+
+  it("leaves out jobs, awards and what a person read later", () => {
+    expect(round(framework({ techniques: undefined }))).toBeNull();
+    expect(
+      round(framework({ title: "Roofing Framework - further competition" })),
+    ).toBeNull();
+    expect(round(framework({ type: "UK6", tag: ["award"] }))).toBeNull();
+    expect(round(framework({ tenderPeriod: undefined }))).toBeNull();
+    const read = { ...closed, checked_on: "2027-02-01" };
+    expect(roundUpdate(read, round(framework())!)).toBeNull();
+    expect(
+      roundUpdate({ ...closed, is_open: true }, round(framework())!),
+    ).toBeNull();
+  });
+
+  it("takes the notice back when the buyer calls it off", () => {
+    const off = round(framework({ tag: ["tenderCancellation"] }))!;
+    expect(roundUpdate(closed, off)).toBeNull();
+    expect(
+      roundUpdate({ ...closed, round_url: reopened.round_url }, off),
+    ).toEqual({ reopened_on: null, round_closes_on: null, round_url: null });
+  });
+
+  it("says so when a market we show as closed opens", () => {
+    const market14 = read(
+      notice({ type: "UK14", ...market("2031-01-31T00:00:00Z") }),
+    )!;
+    const byKey = list({ is_open: false, closes_on: null });
+    expect(listUpdate(byKey, market14)).toMatchObject({
+      reopened_on: "2027-01-10",
+      round_closes_on: "2031-01-31",
+      // Someone still has to read its rules.
+      page_changed_on: "2027-01-10",
+    });
+    expect(
+      listUpdate({ ...byKey, found_automatically: true }, market14),
+    ).toMatchObject({ is_open: true, reopened_on: "2027-01-10" });
   });
 });
 
@@ -298,6 +382,23 @@ describe("saving what the notices say", () => {
       area: "West Yorkshire, Yorkshire and the Humber",
       found_automatically: true,
     });
+  });
+
+  it("saves a new round of a closed list, and doesn't add it twice", async () => {
+    db.rows = [
+      list({ is_open: false, notice_keys: [], reopen_watch: ["roof|anytown"] }),
+    ];
+    await record(
+      notice({
+        type: "UK4",
+        title: "Roofing framework",
+        techniques: { hasFrameworkAgreement: true },
+        tenderPeriod: { endDate: "2027-02-26T12:00:00Z" },
+      }),
+    );
+    expect(db.writes).toEqual([
+      ["update", expect.objectContaining({ round_closes_on: "2027-02-26" })],
+    ]);
   });
 
   it("doesn't add news about a list we left out", async () => {

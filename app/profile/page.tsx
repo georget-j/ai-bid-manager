@@ -22,6 +22,7 @@ import {
   TextField,
 } from "./fields";
 import {
+  ApprovalsSection,
   BusinessSection,
   CapacityPeopleSection,
   FrameworksSection,
@@ -338,6 +339,8 @@ export default function ProfilePage() {
           </SectionCard>
         )}
 
+        {shows(3) && <ApprovalsSection form={form} update={update} />}
+
         {!inSetup && (
           <details
             ref={moreRef}
@@ -593,7 +596,14 @@ export default function ProfilePage() {
           >
             Add your logo and colour
           </Link>{" "}
-          to go on everything you download.
+          to go on everything you download, and{" "}
+          <Link
+            href="/supplier-lists?tab=paperwork#jobs"
+            style={{ color: "var(--accent)" }}
+          >
+            your past jobs with photos
+          </Link>{" "}
+          to show buyers.
         </p>
       )}
     </div>

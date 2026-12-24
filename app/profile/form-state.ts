@@ -21,6 +21,7 @@ import {
   type InsuranceCoverDetail,
   type InsuranceLine,
   type KeyPerson,
+  type ManufacturerApproval,
   type PolicyEntry,
   type RegisteredAddress,
 } from "@/lib/procurement/types";
@@ -54,6 +55,12 @@ export interface KeyPersonForm {
 export interface FrameworkForm {
   name: string;
   reference: string;
+  expires_at: string; // YYYY-MM-DD
+}
+
+export interface ApprovalForm {
+  manufacturer: string;
+  system: string;
   expires_at: string; // YYYY-MM-DD
 }
 
@@ -102,6 +109,7 @@ export interface ProfileForm {
   // Certifications and accreditations
   certifications: string;
   accreditations: string;
+  manufacturer_approvals: ApprovalForm[];
   social_value: string;
   // Policies and compliance
   policies: PolicyForm[];
@@ -164,6 +172,7 @@ export function emptyForm(): ProfileForm {
     insurance: emptyInsuranceForm(),
     certifications: "",
     accreditations: "",
+    manufacturer_approvals: [],
     social_value: "",
     policies: [],
     carbon_reduction_plan: "",
@@ -361,6 +370,15 @@ export function rowToForm(row: Record<string, unknown> | null): ProfileForm {
   form.certifications = joinTags(row.certifications);
   form.accreditations = joinTags(row.accreditations);
   form.social_value = joinTags(row.social_value);
+  if (Array.isArray(row.manufacturer_approvals)) {
+    form.manufacturer_approvals = row.manufacturer_approvals
+      .filter(isRecord)
+      .map((a) => ({
+        manufacturer: asString(a.manufacturer),
+        system: asString(a.system),
+        expires_at: asString(a.expires_at),
+      }));
+  }
 
   if (Array.isArray(row.policies)) {
     form.policies = row.policies
@@ -446,6 +464,7 @@ export interface ProfilePayload {
   memberships: string[];
   frameworks: FrameworkEntry[];
   policies: PolicyEntry[];
+  manufacturer_approvals: ManufacturerApproval[];
   carbon_reduction_plan: boolean | null;
 }
 
@@ -547,6 +566,13 @@ export function formToPayload(form: ProfileForm): ProfilePayload {
         document_id: p.document_id.trim() || undefined,
       }))
       .filter((p) => p.name),
+    manufacturer_approvals: form.manufacturer_approvals
+      .map((a) => ({
+        manufacturer: a.manufacturer.trim(),
+        system: a.system.trim() || undefined,
+        expires_at: a.expires_at.trim() || undefined,
+      }))
+      .filter((a) => a.manufacturer),
     carbon_reduction_plan:
       form.carbon_reduction_plan === "yes"
         ? true
