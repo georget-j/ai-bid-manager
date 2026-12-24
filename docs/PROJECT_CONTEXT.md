@@ -138,7 +138,8 @@ Pushing to `main` deploys to production.
   `visibleTo(orgId)`. `tests/own-jobs.test.ts` fails if one doesn't.
 - A customer can post a job at `/post-a-job` with no account. The secret in their
   `/my-job/` link is the way back, and only its hash is stored. An operator reads each
-  job at `/posted-jobs` before roofers see it.
+  job at `/posted-jobs` before roofers see it. Operators are the accounts listed in the
+  `admin_users` table, added by hand. `ADMIN_EMAILS` only says who gets source warnings.
 - A posted job that is approved gets a row in `opportunities` with the same id, which
   every firm can read. Never put the customer's name, address, full postcode or contact
   details in it. They stay in `posted_jobs`, and one firm sees them once the customer

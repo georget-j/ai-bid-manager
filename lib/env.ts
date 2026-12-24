@@ -24,12 +24,6 @@ export const env = {
   APP_URL: process.env.NEXT_PUBLIC_APP_URL ?? "",
   DEMO_MODE:
     process.env.DEMO_MODE === "true" && process.env.NODE_ENV !== "production",
-  // Comma-separated list of emails allowed to access /api/admin/* in non-demo mode.
-  // If empty, any authenticated user may access admin routes.
-  ADMIN_EMAILS: (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim())
-    .filter(Boolean),
 };
 
 export const isDemoMode = env.DEMO_MODE;

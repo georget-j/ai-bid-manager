@@ -1,21 +1,16 @@
 import { NextResponse } from "next/server";
 import { getAuthUser } from "./supabase-server";
-import { isDemoMode, env } from "./env";
+import { isAdminUser } from "./admin-users";
+import { isDemoMode } from "./env";
 
 /**
- * "Platform operator" = an email on the ADMIN_EMAILS allowlist. Operators manage
+ * "Platform operator" = an account listed in admin_users. Operators manage
  * GLOBAL system config (procurement sources, review routing, integrations). This is
  * distinct from a user's per-org role (owner/admin/member); see lib/org.ts.
  */
 export async function getIsOperator(): Promise<boolean> {
   if (isDemoMode) return true;
-  const user = await getAuthUser();
-  if (!user?.email) return false;
-  // When ADMIN_EMAILS is not configured, allow in non-production only (local dev convenience)
-  if (env.ADMIN_EMAILS.length === 0) {
-    return process.env.NODE_ENV !== "production";
-  }
-  return env.ADMIN_EMAILS.includes(user.email);
+  return isAdminUser(await getAuthUser());
 }
 
 /** @deprecated Use getIsOperator — "admin" now refers to the per-org role. */
@@ -43,16 +38,11 @@ export async function requireOperator(): Promise<NextResponse | null> {
   if (isDemoMode) return null;
 
   const user = await getAuthUser();
-  if (!user?.email) {
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const operatorAllowed =
-    env.ADMIN_EMAILS.length === 0
-      ? process.env.NODE_ENV !== "production"
-      : env.ADMIN_EMAILS.includes(user.email);
-
-  if (!operatorAllowed) {
+  if (!(await isAdminUser(user))) {
     return NextResponse.json(
       { error: "Forbidden — operator access required" },
       { status: 403 },
