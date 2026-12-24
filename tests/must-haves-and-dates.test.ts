@@ -174,6 +174,11 @@ describe("must-haves", () => {
     expect(items[0]).toMatchObject({ questionId: "doc", status: "short" });
   });
 
+  it("lists the same thing once when the notice and documents both ask", () => {
+    const local = need({ label: "Based in Greater Manchester" });
+    expect(check([row("notice", local), row("doc", local)])).toHaveLength(1);
+  });
+
   it("takes the firm's word, until the figure changes", () => {
     const rows = (amount: number): MustHaveRow[] => [
       {
