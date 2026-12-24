@@ -99,6 +99,7 @@ Pushing to `main` deploys to production.
 | Must-haves: does the firm fall short       | `lib/must-haves.ts`                                                                       |
 | Site visits, question deadlines, calendar  | `lib/bid-dates.ts`, `lib/calendar.ts`                                                     |
 | After the bid: won, lost and why           | `lib/bid-results.ts`, `app/opportunities/[id]/BidOutcome.tsx`                             |
+| Buildings given repair money               | `lib/repair-grants/`, shown on `/local-buyers`. See `docs/SOURCE_CATALOG.md`              |
 | Jobs customers post, and roofers' prices   | `lib/posted-jobs.ts`, `lib/posted-jobs-store.ts`, `app/(public)/post-a-job/`, `my-job/`   |
 | Drafting answers from evidence             | `lib/retrieval.ts`, `lib/generation.ts`                                                   |
 | AI model names                             | `lib/openai.ts`                                                                           |
