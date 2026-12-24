@@ -1111,6 +1111,24 @@ h4 {
   background: var(--bg);
 }
 
+.ask-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 32px;
+  align-items: start;
+}
+.ask-layout > aside {
+  position: sticky;
+  top: 80px;
+}
+@media (max-width: 768px) {
+  .ask-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ask-layout > aside {
+    position: static;
+  }
+}
 .ask-examples {
   display: grid;
   grid-template-columns: 1fr 1fr;

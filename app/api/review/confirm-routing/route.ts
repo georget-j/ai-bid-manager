@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import * as z from "zod";
 import { getRoutingConfig, createReviewRequest } from "@/lib/routing";
 import { dispatchReviewNotification } from "@/lib/notifications";
+import { reviewerFor } from "@/lib/reviewers";
 import { getServiceSupabase } from "@/lib/supabase";
 import { getRequestOrgId } from "@/lib/org";
 
@@ -67,7 +68,7 @@ export async function POST(req: Request) {
     if (!ownedQueryIds.has(item.queryId)) continue;
 
     const routingConfig = await getRoutingConfig(item.topic);
-    if (!routingConfig?.owner_email) continue;
+    if (!routingConfig) continue;
 
     const reviewRequest = await createReviewRequest({
       queryId: item.queryId,
@@ -75,7 +76,8 @@ export async function POST(req: Request) {
       topic: item.topic,
       riskLevel: item.riskLevel,
       confidenceScore: item.score,
-      assignedTo: routingConfig.owner_email,
+      // Blank for a guest, who has no address. It still joins the list to check.
+      assignedTo: (await reviewerFor(orgId, routingConfig.owner_email)) ?? "",
       escalationHours: routingConfig.escalation_hours,
     });
     if (!reviewRequest) continue;
@@ -94,6 +96,7 @@ export async function POST(req: Request) {
         queryData.query_results as Array<{ answer: Record<string, unknown> }>
       )?.[0]?.answer;
       dispatchReviewNotification({
+        orgId,
         reviewRequest,
         routingConfig,
         questionText: queryData.query_text,

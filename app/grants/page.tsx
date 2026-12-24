@@ -3,10 +3,11 @@ import { listGrants, collapseDuplicateGrants } from "@/lib/grants/data";
 import type { GrantRow } from "@/lib/grants/types";
 import { daysUntil, formatDaysLeft } from "@/lib/dates";
 import { formatAmountRange, AMOUNT_NOT_STATED } from "@/lib/grants/copy";
+import { PRODUCT_NAME } from "@/lib/product";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Grants — UK Bid Intelligence" };
+export const metadata = { title: `Grants | ${PRODUCT_NAME}` };
 
 const STATUS_STYLES: Record<
   string,

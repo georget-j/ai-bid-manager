@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { CONTACT_EMAIL } from "@/lib/product";
+import { PRODUCT_NAME } from "@/lib/product";
 
 export const metadata = {
-  title: "Industries — UK Bid Intelligence",
-  description:
-    "UK Bid Intelligence serves suppliers across technology, construction, care, consultancy, and more.",
+  title: `Industries | ${PRODUCT_NAME}`,
+  description: `${PRODUCT_NAME} serves suppliers across technology, construction, care, consultancy, and more.`,
 };
 
 const SECTORS = [
@@ -94,9 +94,9 @@ export default function IndustriesPage() {
             maxWidth: 540,
           }}
         >
-          UK Bid Intelligence is sector-agnostic. CPV code matching, keyword
-          scoring, and region filters work for any supplier category. Here are
-          the sectors we most commonly see represented.
+          {PRODUCT_NAME} is sector-agnostic. CPV code matching, keyword scoring,
+          and region filters work for any supplier category. Here are the
+          sectors we most commonly see represented.
         </p>
       </div>
 

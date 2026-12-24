@@ -281,7 +281,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
     const rowsIn = (table: "opportunity_questions" | "org_tender_documents") =>
       getServiceSupabase()
         .from(table)
-        .select("id", { count: "exact", head: true })
+        .select("opportunity_id", { count: "exact", head: true })
         .eq("opportunity_id", id)
         .eq("org_id", orgId);
     const [questions, files, bid] = await Promise.all([
