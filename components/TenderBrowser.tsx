@@ -5,7 +5,7 @@ import { TRADES, tradeSearchPrefix } from "@/lib/trades";
 import Link from "next/link";
 import { FIND_WORK_TABS, PageTabs } from "@/components/PageTabs";
 import { getOrgProfile, listOpportunities } from "@/lib/procurement/data";
-import { getIsOperator } from "@/lib/admin-auth";
+import { isOperatorAccount } from "@/lib/admin-auth";
 import type { OpportunityRow } from "@/lib/procurement/types";
 import { EmailAlerts } from "@/components/EmailAlerts";
 import { focusNote } from "@/lib/focus";
@@ -118,7 +118,7 @@ export async function TenderBrowser({
   let total = 0;
   let fetchError: string | null = null;
   const [isOperator, firm] = await Promise.all([
-    getIsOperator(),
+    isOperatorAccount(),
     roofingOnly
       ? getRequestOrgId()
           .then((orgId) => (orgId ? getOrgProfile(orgId) : null))

@@ -1,3 +1,4 @@
+import { isGuest as isGuestUser } from "@/lib/guest";
 import { PRODUCT_NAME } from "@/lib/product";
 import Link from "next/link";
 import { SampleDataLoader } from "@/components/SampleDataLoader";
@@ -12,7 +13,7 @@ export default async function EverythingElsePage() {
     getAuthUser().catch(() => null),
     getRequestOrgRole().catch(() => null),
   ]);
-  const isGuest = user?.user_metadata?.is_guest === true;
+  const isGuest = isGuestUser(user);
   const canManageTeam = !isGuest && (role === "owner" || role === "admin");
 
   return (

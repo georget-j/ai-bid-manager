@@ -508,6 +508,10 @@ export const NAV_OPERATOR: NavItem[] = [
   },
 ];
 
+/** A page only whoever runs the site can open. */
+export const isOperatorPath = (path: string) =>
+  NAV_OPERATOR.some((item) => isNavActive(path, item.href));
+
 /** Pure active-state check so nested routes (e.g. /grants/123) highlight their parent item. */
 export function isNavActive(path: string, href: string, exact = false) {
   if (exact) return path === href;

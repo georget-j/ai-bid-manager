@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/admin-auth", () => ({
-  getIsOperator: async () => mocks.operator,
+  isOperatorAccount: async () => mocks.operator,
 }));
 
 vi.mock("@/lib/supabase-service", () => ({

@@ -1,3 +1,4 @@
+import { isGuest as isGuestUser } from "@/lib/guest";
 import { PRODUCT_NAME } from "@/lib/product";
 import Link from "next/link";
 import { PriceCard } from "@/components/PriceCard";
@@ -65,7 +66,7 @@ export default async function BillingPage({
     getRequestOrgId(),
     getRequestOrgRole(),
   ]);
-  const isGuest = !user || user.user_metadata?.is_guest === true;
+  const isGuest = !user || isGuestUser(user);
   const canPay = role === "owner" || role === "admin";
 
   let plan: Plan | null = null;

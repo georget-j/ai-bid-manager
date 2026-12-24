@@ -1,101 +1,103 @@
 "use client";
 
-import { Logo } from "@/components/Logo";
+import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import {
+  FormError,
+  PasswordField,
+  RecoveryCodeField,
+} from "@/components/account/Fields";
+import { SaveRecoveryCode } from "@/components/account/SaveRecoveryCode";
+import { Logo } from "@/components/Logo";
+import { send } from "@/lib/send";
 
-type Mode = "signin" | "signup" | "magic" | "forgot";
+type Mode = "signin" | "signup" | "forgot";
 
-export function LoginForm({ next, isNew }: { next: string; isNew: boolean }) {
-  const router = useRouter();
+interface Answer {
+  needsCode?: boolean;
+  recoveryCode?: string | null;
+}
+
+const NEW_PASSWORD_HINT = "At least 12 characters. Three random words work well.";
+
+export function LoginForm({
+  next,
+  isNew,
+  invite,
+  isGuest,
+  forOperator,
+}: {
+  next: string;
+  isNew: boolean;
+  invite: string | null;
+  /** They are already looking round as a guest. */
+  isGuest: boolean;
+  /** They were on their way to a page for whoever runs the site. */
+  forOperator: boolean;
+}) {
   const [mode, setMode] = useState<Mode>(isNew ? "signup" : "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "sent" | "error">(
-    "idle",
-  );
-  const [errorMsg, setErrorMsg] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [toSave, setToSave] = useState<string | null>(null);
+  const [emailed, setEmailed] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent) {
+  // A full page load, so nothing from before signing in is left on screen.
+  const carryOn = () => window.location.assign(next);
+
+  function change(to: Mode) {
+    setMode(to);
+    setPassword("");
+    setError("");
+    setEmailed(false);
+  }
+
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setStatus("loading");
-    setErrorMsg("");
-
-    if (mode === "forgot") {
-      const res = await fetch("/api/auth/reset-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      if (res.ok) {
-        setStatus("sent");
-      } else {
-        const data = await res.json().catch(() => ({}));
-        setErrorMsg(data.error ?? "Something went wrong. Please try again.");
-        setStatus("error");
-      }
-      return;
-    }
-
-    if (mode === "magic") {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      if (res.ok) {
-        setStatus("sent");
-      } else {
-        const data = await res.json().catch(() => ({}));
-        setErrorMsg(data.error ?? "Something went wrong. Please try again.");
-        setStatus("error");
-      }
-      return;
-    }
-
-    if (mode === "signup") {
-      const res = await fetch("/api/auth/signup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      if (res.ok) {
-        // Auto sign-in after signup
-        const signIn = await fetch("/api/auth/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password, mode: "password" }),
-        });
-        if (signIn.ok) {
-          router.push(next);
-          router.refresh();
-          return;
-        }
-        setErrorMsg("Account created — please sign in.");
-        setMode("signin");
-        setStatus("idle");
-      } else {
-        const data = await res.json().catch(() => ({}));
-        setErrorMsg(data.error ?? "Sign-up failed. Please try again.");
-        setStatus("error");
-      }
-      return;
-    }
-
-    // signin
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, mode: "password" }),
-    });
-    if (res.ok) {
-      router.push(next);
-      router.refresh();
+    setBusy(true);
+    setError("");
+    const { data, error } = await (mode === "signin"
+      ? send<Answer>("/api/auth/login", { email, password })
+      : mode === "signup"
+        ? send<Answer>("/api/auth/signup", {
+            email,
+            password,
+            invite: invite ?? undefined,
+          })
+        : send<Answer>("/api/auth/recover", {
+            email,
+            password,
+            recoveryCode: code,
+          }));
+    if (error !== null) {
+      if (data.recoveryCode) setCode(data.recoveryCode);
+      setError(error);
+      setBusy(false);
+    } else if (data.needsCode) {
+      window.location.assign(`/login/code?next=${encodeURIComponent(next)}`);
+    } else if (data.recoveryCode) {
+      setToSave(data.recoveryCode);
     } else {
-      const data = await res.json().catch(() => ({}));
-      setErrorMsg(data.error ?? "Invalid email or password.");
-      setStatus("error");
+      carryOn();
     }
+  }
+
+  async function startAsGuest() {
+    setBusy(true);
+    setError("");
+    const { error } = await send("/api/auth/guest");
+    if (error === null) return carryOn();
+    setError(error);
+    setBusy(false);
+  }
+
+  async function emailLink() {
+    setError("");
+    const { error } = await send("/api/auth/reset-email", { email });
+    if (error === null) setEmailed(true);
+    else setError(error);
   }
 
   return (
@@ -106,99 +108,54 @@ export function LoginForm({ next, isNew }: { next: string; isNew: boolean }) {
             <Logo height={26} />
           </h1>
         </div>
-        <p className="login-subtitle">
-          Council roofing tenders, found and answered
-        </p>
-
-        {status === "sent" ? (
-          <div className="login-sent">
-            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
-              <circle
-                cx="20"
-                cy="20"
-                r="19"
-                stroke="var(--success)"
-                strokeWidth="2"
-              />
-              <path
-                d="M12 20l6 6 10-12"
-                stroke="var(--success)"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <p className="login-sent-title">Check your email</p>
-            <p className="login-sent-body">
-              {mode === "forgot" ? (
-                <>
-                  We sent a password reset link to <strong>{email}</strong>. It
-                  expires in 1 hour.
-                </>
-              ) : (
-                <>
-                  We sent a sign-in link to <strong>{email}</strong>. It expires
-                  in 24 hours.
-                </>
-              )}
-            </p>
-            <button
-              className="login-resend"
-              onClick={() => {
-                setStatus("idle");
-                setMode("signin");
-              }}
-              type="button"
-            >
-              Back to sign in
-            </button>
-          </div>
+        {toSave ? (
+          <SaveRecoveryCode code={toSave} onDone={carryOn} />
         ) : (
           <>
-            <div
-              style={{
-                display: "flex",
-                width: "100%",
-                gap: 4,
-                marginBottom: 24,
-                background: "var(--surface)",
-                borderRadius: 8,
-                padding: 4,
-                visibility:
-                  mode === "magic" || mode === "forgot" ? "hidden" : "visible",
-              }}
-            >
-              {(["signin", "signup"] as Mode[]).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => {
-                    setMode(m);
-                    setStatus("idle");
-                    setErrorMsg("");
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: "7px 0",
-                    fontSize: 13,
-                    fontWeight: 500,
-                    border: "none",
-                    borderRadius: 6,
-                    cursor: "pointer",
-                    background: mode === m ? "var(--card-bg)" : "transparent",
-                    color: mode === m ? "var(--ink)" : "var(--muted)",
-                    boxShadow:
-                      mode === m ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
-                    transition: "all 0.15s",
-                  }}
-                >
-                  {m === "signin" ? "Sign in" : "Create account"}
-                </button>
-              ))}
-            </div>
+            <p className="login-subtitle">
+              Council roofing tenders, found and answered.{" "}
+              <Link href="/how-it-works">How it works</Link>
+            </p>
 
-            {mode !== "magic" && mode !== "forgot" && (
-              <form onSubmit={handleSubmit} className="login-form">
+            {mode === "forgot" ? (
+              <div className="login-form">
+                <h2 className="login-title">Forgotten your password?</h2>
+                <p className="login-note">
+                  Use the recovery code you saved when you created your account,
+                  and choose a new password.
+                </p>
+              </div>
+            ) : (
+              <div className="login-tabs">
+                {(["signin", "signup"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={mode === m}
+                    onClick={() => change(m)}
+                  >
+                    {m === "signin" ? "Sign in" : "Create account"}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {mode === "signup" && (invite || isGuest) && (
+              <p className="login-note">
+                {invite
+                  ? "Use the email address your invitation was sent to."
+                  : "Everything you've done as a guest comes with you."}
+              </p>
+            )}
+            {mode === "signin" && isGuest && (
+              <p className="login-note">
+                You&apos;re a guest at the moment. Signing in leaves your guest
+                work behind. To keep it, create an account.
+              </p>
+            )}
+
+            <form onSubmit={submit} className="login-form">
+              <div className="login-field">
                 <label htmlFor="email" className="login-label">
                   Email address
                 </label>
@@ -206,174 +163,70 @@ export function LoginForm({ next, isNew }: { next: string; isNew: boolean }) {
                   id="email"
                   type="email"
                   autoComplete="email"
-                  autoFocus
                   required
-                  placeholder="you@company.com"
                   className="login-input"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  disabled={status === "loading"}
                 />
-                <label
-                  htmlFor="password"
-                  className="login-label"
-                  style={{ marginTop: 12 }}
-                >
-                  Password
-                </label>
-                <input
-                  id="password"
-                  type="password"
-                  autoComplete={
-                    mode === "signup" ? "new-password" : "current-password"
-                  }
-                  required
-                  placeholder={
-                    mode === "signup"
-                      ? "Choose a password (8+ chars)"
-                      : "Your password"
-                  }
-                  className="login-input"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={status === "loading"}
-                />
-                {status === "error" && (
-                  <p className="login-error">{errorMsg}</p>
-                )}
-                <button
-                  type="submit"
-                  className="login-btn"
-                  disabled={status === "loading" || !email || !password}
-                >
-                  {status === "loading"
-                    ? "Please wait…"
+              </div>
+              {mode === "forgot" && (
+                <RecoveryCodeField value={code} onChange={setCode} />
+              )}
+              <PasswordField
+                key={mode}
+                label={mode === "forgot" ? "New password" : "Password"}
+                hint={mode === "signin" ? undefined : NEW_PASSWORD_HINT}
+                isNew={mode !== "signin"}
+                value={password}
+                onChange={setPassword}
+              />
+              <FormError>{error}</FormError>
+              <button type="submit" className="btn primary lg" disabled={busy}>
+                {busy
+                  ? "Please wait…"
+                  : mode === "signin"
+                    ? "Sign in"
                     : mode === "signup"
                       ? "Create account"
-                      : "Sign in"}
-                </button>
-              </form>
-            )}
+                      : "Change password"}
+              </button>
+            </form>
 
-            <div
-              style={{
-                marginTop: 16,
-                display: "flex",
-                flexDirection: "column",
-                gap: 6,
-                alignItems: "center",
-              }}
-            >
-              {mode === "signin" && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode("forgot");
-                    setStatus("idle");
-                    setErrorMsg("");
-                  }}
-                  style={{
-                    fontSize: 12,
-                    color: "var(--muted)",
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
-                    textDecoration: "underline",
-                  }}
-                >
-                  Forgot password?
-                </button>
-              )}
+            {mode === "forgot" && forOperator && (
+              <button type="button" className="login-link" onClick={emailLink}>
+                No code? Email me a link
+              </button>
+            )}
+            {emailed && (
+              <p className="login-note" role="status">
+                If that address runs the site, a link is on its way.
+              </p>
+            )}
+            {mode !== "signup" && (
               <button
                 type="button"
-                onClick={() => {
-                  setMode(
-                    mode === "magic" || mode === "forgot" ? "signin" : "magic",
-                  );
-                  setStatus("idle");
-                  setErrorMsg("");
-                }}
-                style={{
-                  fontSize: 12,
-                  color: "var(--muted)",
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                  textDecoration: "underline",
-                }}
+                className="login-link"
+                onClick={() => change(mode === "forgot" ? "signin" : "forgot")}
               >
-                {mode === "magic" || mode === "forgot"
-                  ? "← Back to sign in"
-                  : "Use magic link instead"}
+                {mode === "forgot" ? "Back to sign in" : "Forgotten password?"}
               </button>
-            </div>
-
-            {mode === "forgot" && (
-              <form
-                onSubmit={handleSubmit}
-                className="login-form"
-                style={{ marginTop: 12 }}
-              >
-                <label htmlFor="forgot-email" className="login-label">
-                  Email address
-                </label>
-                <input
-                  id="forgot-email"
-                  type="email"
-                  autoComplete="email"
-                  autoFocus
-                  required
-                  placeholder="you@company.com"
-                  className="login-input"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  disabled={status === "loading"}
-                />
-                {status === "error" && (
-                  <p className="login-error">{errorMsg}</p>
-                )}
-                <button
-                  type="submit"
-                  className="login-btn"
-                  disabled={status === "loading" || !email}
-                >
-                  {status === "loading" ? "Sending…" : "Send reset link"}
-                </button>
-              </form>
             )}
 
-            {mode === "magic" && (
-              <form
-                onSubmit={handleSubmit}
-                className="login-form"
-                style={{ marginTop: 12 }}
-              >
-                <label htmlFor="magic-email" className="login-label">
-                  Email address
-                </label>
-                <input
-                  id="magic-email"
-                  type="email"
-                  autoComplete="email"
-                  autoFocus
-                  required
-                  placeholder="you@company.com"
-                  className="login-input"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  disabled={status === "loading"}
-                />
-                {status === "error" && (
-                  <p className="login-error">{errorMsg}</p>
-                )}
+            {mode !== "forgot" && !isGuest && !invite && !forOperator && (
+              <div className="login-guest">
                 <button
-                  type="submit"
-                  className="login-btn"
-                  disabled={status === "loading" || !email}
+                  type="button"
+                  className="btn lg"
+                  disabled={busy}
+                  onClick={startAsGuest}
                 >
-                  {status === "loading" ? "Sending…" : "Send sign-in link"}
+                  Carry on as a guest
                 </button>
-              </form>
+                <p className="login-hint">
+                  Look for jobs and start a bid without an account. Your work
+                  stays in this browser until you create one.
+                </p>
+              </div>
             )}
           </>
         )}

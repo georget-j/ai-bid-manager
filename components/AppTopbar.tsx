@@ -2,7 +2,8 @@
 
 import { Logo } from "@/components/Logo";
 import { PRODUCT_NAME } from "@/lib/product";
-import { useEffect, useCallback } from "react";
+import { useEffect } from "react";
+import { send } from "@/lib/send";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { NAV_EXTRA, isExtraPath } from "@/components/nav-items";
@@ -26,6 +27,8 @@ export const CRUMB_MAP: Record<string, string> = {
   "/local-buyers": "Coming up and buyers",
   "/more-portals": "Other sites",
   "/billing": "Your plan",
+  "/account": "Your account",
+  "/login": "Sign in",
   "/email-alerts": "Job emails",
   // Everything else
   "/everything-else": "Everything else",
@@ -95,17 +98,17 @@ export function crumbLabelFor(path: string): string {
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : "Home";
 }
 
-export function AppTopbar() {
+export function AppTopbar({ isGuest = false }: { isGuest?: boolean }) {
   const path = usePathname();
   const router = useRouter();
   const label = crumbLabelFor(path);
   // Asking questions of your documents is a bid team tool, so roofers don't see it.
   const showSearch = isExtraPath(path);
 
-  const handleSignOut = useCallback(async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-  }, [router]);
+  async function handleSignOut() {
+    await send("/api/auth/logout");
+    window.location.assign("/login");
+  }
 
   useEffect(() => {
     if (!showSearch) return;
@@ -189,27 +192,39 @@ export function AppTopbar() {
           </svg>
         </button>
 
-        <button
-          className="icon-btn"
-          onClick={handleSignOut}
-          aria-label="Sign out"
-          title="Sign out"
-        >
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        {/* A guest can't sign back in, so signing out would lose their work. */}
+        {isGuest ? (
+          path !== "/login" && (
+            <Link
+              href={`/login?new=1&next=${encodeURIComponent(path)}`}
+              className="btn sm"
+            >
+              Save my work
+            </Link>
+          )
+        ) : (
+          <button
+            className="icon-btn"
+            onClick={handleSignOut}
+            aria-label="Sign out"
+            title="Sign out"
           >
-            <path d="M6 2H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
-            <path d="M10.5 11l3.5-3-3.5-3" />
-            <path d="M14 8H6" />
-          </svg>
-        </button>
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M6 2H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
+              <path d="M10.5 11l3.5-3-3.5-3" />
+              <path d="M14 8H6" />
+            </svg>
+          </button>
+        )}
       </div>
     </header>
   );

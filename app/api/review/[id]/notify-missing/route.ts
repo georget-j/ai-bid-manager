@@ -1,3 +1,4 @@
+import { isGuest } from "@/lib/guest";
 import { NextResponse } from "next/server";
 import * as z from "zod";
 import { getServiceSupabase } from "@/lib/supabase";
@@ -55,7 +56,7 @@ export async function POST(
 ) {
   const { id } = await params;
   const user = await getAuthUser();
-  if (user?.user_metadata?.is_guest === true) {
+  if (isGuest(user)) {
     return NextResponse.json(
       { error: "Guest workspaces cannot send email notifications" },
       { status: 403 },

@@ -4,7 +4,7 @@ import { Logo } from "@/components/Logo";
 import { PRODUCT_NAME } from "@/lib/product";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useState, useEffect } from "react";
 import {
   NAV_EXTRA,
   NAV_EXTRA_GROUPS,
@@ -15,11 +15,6 @@ import {
   isItemActive,
   type NavItem,
 } from "@/components/nav-items";
-
-// Static external "store" for hydration detection: the server snapshot is
-// false and the client snapshot is true, so server HTML and the hydration
-// render agree (both false) and React re-renders once hydration completes.
-const emptySubscribe = () => () => {};
 
 const HELP_ICON = (
   <svg
@@ -39,9 +34,9 @@ const HELP_ICON = (
 );
 
 export function AppSidebar({
-  isOperator: isOperatorProp = false,
-  orgRole: orgRoleProp = null,
-  userEmail: userEmailProp,
+  isOperator = false,
+  orgRole = null,
+  userEmail = null,
   isGuest = false,
 }: {
   isOperator?: boolean;
@@ -51,33 +46,6 @@ export function AppSidebar({
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  // mounted ensures server HTML and client initial render agree (both false),
-  // eliminating hydration mismatches. Role-gated items only render post-mount.
-  const mounted = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
-  );
-  // Read the role cookies set by middleware on every authenticated request.
-  // Synchronous — no round-trip, no race. UI hint only; server gates enforce.
-  const cookieRoles = useMemo(() => {
-    if (!mounted) return null;
-    const read = (name: string) =>
-      document.cookie
-        .split("; ")
-        .find((r) => r.startsWith(`${name}=`))
-        ?.split("=")[1];
-    const role = read("x-org-role");
-    return {
-      isOperator: read("x-is-operator") === "1",
-      orgRole: role ? decodeURIComponent(role) : null,
-    };
-  }, [mounted]);
-  const isOperator = cookieRoles ? cookieRoles.isOperator : isOperatorProp;
-  const orgRole = cookieRoles
-    ? (cookieRoles.orgRole ?? orgRoleProp)
-    : orgRoleProp;
-  const [userEmail] = useState(userEmailProp ?? null);
   const canManageTeam = orgRole === "owner" || orgRole === "admin";
 
   useEffect(() => {
@@ -91,10 +59,10 @@ export function AppSidebar({
     };
   }, []);
 
-  // Role-gated items only render post-mount; server gates still enforce access.
+  // Only what to show. The pages and the server check for themselves.
   function isVisible(item: NavItem) {
-    if (item.operatorOnly) return mounted && isOperator;
-    if (item.ownerAdmin) return mounted && !isGuest && canManageTeam;
+    if (item.operatorOnly) return isOperator;
+    if (item.ownerAdmin) return !isGuest && canManageTeam;
     return true;
   }
 
@@ -164,31 +132,23 @@ export function AppSidebar({
           )}
         </nav>
 
-        <div className="sidebar-footer">
+        <Link
+          href="/account"
+          className="sidebar-footer"
+          onClick={() => setOpen(false)}
+        >
           <div className="avatar petrol">
-            {userEmail ? userEmail[0].toUpperCase() : "B"}
+            {userEmail && !isGuest ? userEmail[0].toUpperCase() : "G"}
           </div>
           <div className="user-line">
-            <div
-              className="name"
-              style={{
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {isGuest ? "Guest workspace" : (userEmail ?? PRODUCT_NAME)}
+            <div className="name">
+              {isGuest ? "You're a guest" : (userEmail ?? PRODUCT_NAME)}
             </div>
             <div className="role">
-              {isGuest
-                ? "Private browser session"
-                : orgRole
-                  ? orgRole.charAt(0).toUpperCase() + orgRole.slice(1)
-                  : "Member"}
-              {!isGuest && isOperator ? " · Operator" : ""}
+              {isGuest ? "Create an account to keep your work" : "Your account"}
             </div>
           </div>
-        </div>
+        </Link>
       </aside>
     </>
   );

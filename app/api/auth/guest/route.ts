@@ -1,115 +1,49 @@
-import { randomBytes, randomUUID } from "crypto";
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
-import { NextRequest, NextResponse } from "next/server";
+import { randomBytes } from "crypto";
+import { NextResponse } from "next/server";
+import { isGuest, newGuestEmail } from "@/lib/guest";
 import { getOrCreateOrgForUser } from "@/lib/org";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { problem } from "@/lib/sign-in";
+import { getAuthUser, getServerSupabase } from "@/lib/supabase-server";
 import { getServiceSupabase } from "@/lib/supabase-service";
 
-export const dynamic = "force-dynamic";
+const TRY_AGAIN = "We couldn't start that. Wait a minute, then try again.";
 
-function safeRedirect(value: string | null): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
-  return value;
-}
-
-function isGuest(user: { user_metadata?: Record<string, unknown> | null }) {
-  return user.user_metadata?.is_guest === true;
-}
-
-export async function GET(request: NextRequest) {
+/** Starts a guest visit. Someone already here keeps the session they have. */
+export async function POST(request: Request) {
+  if (await getAuthUser()) return NextResponse.json({ ok: true });
   const limited = await checkRateLimit(request, "guest");
-  if (limited) return limited;
-
-  const cookieStore = await cookies();
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll: () => cookieStore.getAll(),
-        setAll: (cookiesToSet) => {
-          cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options),
-          );
-        },
-      },
-    },
-  );
-
-  // Reuse an existing session if this route is hit directly while signed in.
-  const {
-    data: { user: existingUser },
-  } = await supabase.auth.getUser();
-
-  let user = existingUser;
-
-  if (!user) {
-    // Create a hidden email/password identity with the service role, then sign it
-    // in through the normal browser-session client. This avoids a visible login
-    // and does not require Supabase Anonymous Sign-Ins to be enabled.
-    const token = randomUUID();
-    // Supabase rejects reserved test domains (including .invalid). Use this
-    // app's domain for the internal, server-created guest identity.
-    const email = `guest-${token}@ai-bid-manager.vercel.app`;
-    const password = randomBytes(32).toString("base64url");
-    const admin = getServiceSupabase();
-
-    const { data: created, error: createError } =
-      await admin.auth.admin.createUser({
-        email,
-        password,
-        email_confirm: true,
-        user_metadata: { is_guest: true },
-      });
-
-    if (createError || !created.user) {
-      console.error("[auth/guest] guest user creation failed:", {
-        code: createError?.code,
-        status: createError?.status,
-        message: createError?.message,
-      });
-      return NextResponse.json(
-        { error: "Could not create your private guest session." },
-        { status: 503 },
-      );
-    }
-
-    const { data: signedIn, error: signInError } =
-      await supabase.auth.signInWithPassword({ email, password });
-
-    if (signInError || !signedIn.user) {
-      console.error("[auth/guest] guest sign-in failed:", signInError?.message);
-      await admin.auth.admin.deleteUser(created.user.id).catch(() => undefined);
-      return NextResponse.json(
-        { error: "Could not start your private guest session." },
-        { status: 503 },
-      );
-    }
-
-    user = signedIn.user;
+  if (limited) {
+    return problem("Too many guest visits from here. Try again later.", 429);
   }
 
+  // A hidden account with a password nobody knows, signed in to this browser.
+  const email = newGuestEmail();
+  const password = randomBytes(32).toString("base64url");
+  const admin = getServiceSupabase();
+  const { data: created, error } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { is_guest: true },
+  });
+  if (error || !created.user) {
+    console.error("[auth/guest] not created:", error?.message);
+    return problem(TRY_AGAIN, 503);
+  }
   try {
-    // Guest auth emails are implementation details and must never drive invite
-    // matching or org naming. Real signed-in users keep their normal email path.
-    await getOrCreateOrgForUser(
-      user.id,
-      isGuest(user) ? null : (user.email ?? null),
+    await getOrCreateOrgForUser(created.user.id, null);
+    const supabase = await getServerSupabase();
+    const { data, error: signInError } = await supabase.auth.signInWithPassword(
+      { email, password },
     );
-  } catch (error) {
-    console.error("[auth/guest] org provisioning failed:", error);
-    const admin = getServiceSupabase();
-    if (isGuest(user)) {
-      await admin.auth.admin.deleteUser(user.id).catch(() => undefined);
+    if (signInError || !isGuest(data.user)) {
+      throw new Error(signInError?.message ?? "no session");
     }
-    await supabase.auth.signOut().catch(() => undefined);
-    return NextResponse.json(
-      { error: "Could not create your private guest workspace." },
-      { status: 500 },
-    );
+  } catch (reason) {
+    console.error("[auth/guest] not signed in:", reason);
+    await admin.auth.admin.deleteUser(created.user.id).catch(() => undefined);
+    return problem(TRY_AGAIN, 503);
   }
-
-  const redirectTo = safeRedirect(request.nextUrl.searchParams.get("redirectTo"));
-  return NextResponse.redirect(new URL(redirectTo, request.url), 303);
+  return NextResponse.json({ ok: true });
 }

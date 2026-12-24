@@ -8,7 +8,7 @@
 import { POSTED_JOB_SOURCE } from "@/lib/posted-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { getRequestOrgId } from "@/lib/org";
-import { getIsOperator } from "@/lib/admin-auth";
+import { isOperatorAccount } from "@/lib/admin-auth";
 import {
   getOrgProfile,
   listCandidatesForProfile,
@@ -380,7 +380,7 @@ async function sourceStatuses(): Promise<SourceStatus[]> {
 export async function getHomeData(): Promise<HomeData> {
   const [orgId, isOperator] = await Promise.all([
     getRequestOrgId().catch(() => null),
-    getIsOperator().catch(() => false),
+    isOperatorAccount().catch(() => false),
   ]);
 
   // The profile gates the recommendations, so resolve it first.

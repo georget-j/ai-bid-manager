@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-import { getIsOperator } from "@/lib/admin-auth";
+import { requireOperatorPage } from "@/lib/admin-auth";
 import { CUSTOMER_KINDS, jobFacts, thingsToCheck } from "@/lib/posted-jobs";
 import { countOthersFrom, jobsToCheck } from "@/lib/posted-jobs-store";
 import { PRODUCT_NAME } from "@/lib/product";
@@ -11,7 +10,7 @@ export const metadata = { title: `Jobs to check | ${PRODUCT_NAME}` };
 
 /** Operators read each job a customer posts before roofers see it. */
 export default async function PostedJobsPage() {
-  if (!(await getIsOperator())) redirect("/");
+  await requireOperatorPage("/posted-jobs");
   const rows = await Promise.all(
     (await jobsToCheck()).map(async (row) => ({
       row,

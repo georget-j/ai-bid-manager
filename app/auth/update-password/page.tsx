@@ -1,49 +1,24 @@
 "use client";
 
-import { Logo } from "@/components/Logo";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { FormError, PasswordField } from "@/components/account/Fields";
+import { Logo } from "@/components/Logo";
+import { send } from "@/lib/send";
 
+/** Where an emailed link leads, to choose a password without the old one. */
 export default function UpdatePasswordPage() {
-  const router = useRouter();
   const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">(
-    "idle",
-  );
-  const [errorMsg, setErrorMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setErrorMsg("");
-
-    if (password !== confirm) {
-      setErrorMsg("Passwords do not match.");
-      setStatus("error");
-      return;
-    }
-    if (password.length < 8) {
-      setErrorMsg("Password must be at least 8 characters.");
-      setStatus("error");
-      return;
-    }
-
-    setStatus("loading");
-
-    const res = await fetch("/api/auth/update-password", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
-    });
-
-    if (res.ok) {
-      setStatus("done");
-      setTimeout(() => router.push("/"), 1500);
-    } else {
-      const data = await res.json().catch(() => ({}));
-      setErrorMsg(data.error ?? "Failed to update password.");
-      setStatus("error");
-    }
+    setBusy(true);
+    setError("");
+    const { error } = await send("/api/auth/update-password", { password });
+    if (error === null) return window.location.assign("/account");
+    setError(error);
+    setBusy(false);
   }
 
   return (
@@ -52,75 +27,20 @@ export default function UpdatePasswordPage() {
         <div className="login-logo">
           <Logo height={26} />
         </div>
-        <h1 className="login-title">Set new password</h1>
-        <p className="login-subtitle">Choose a new password for your account</p>
-
-        {status === "done" ? (
-          <div className="login-sent">
-            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
-              <circle
-                cx="20"
-                cy="20"
-                r="19"
-                stroke="var(--success)"
-                strokeWidth="2"
-              />
-              <path
-                d="M12 20l6 6 10-12"
-                stroke="var(--success)"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <p className="login-sent-title">Password updated</p>
-            <p className="login-sent-body">Redirecting you to the app…</p>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="login-form">
-            <label htmlFor="new-password" className="login-label">
-              New password
-            </label>
-            <input
-              id="new-password"
-              type="password"
-              autoComplete="new-password"
-              autoFocus
-              required
-              placeholder="At least 8 characters"
-              className="login-input"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={status === "loading"}
-            />
-            <label
-              htmlFor="confirm-password"
-              className="login-label"
-              style={{ marginTop: 12 }}
-            >
-              Confirm password
-            </label>
-            <input
-              id="confirm-password"
-              type="password"
-              autoComplete="new-password"
-              required
-              placeholder="Repeat your new password"
-              className="login-input"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              disabled={status === "loading"}
-            />
-            {status === "error" && <p className="login-error">{errorMsg}</p>}
-            <button
-              type="submit"
-              className="login-btn"
-              disabled={status === "loading" || !password || !confirm}
-            >
-              {status === "loading" ? "Updating…" : "Update password"}
-            </button>
-          </form>
-        )}
+        <form onSubmit={submit} className="login-form">
+          <h1 className="login-title">Choose a new password</h1>
+          <PasswordField
+            label="New password"
+            hint="At least 12 characters. Three random words work well."
+            isNew
+            value={password}
+            onChange={setPassword}
+          />
+          <FormError>{error}</FormError>
+          <button type="submit" className="btn primary lg" disabled={busy}>
+            {busy ? "Please wait…" : "Save password"}
+          </button>
+        </form>
       </div>
     </div>
   );

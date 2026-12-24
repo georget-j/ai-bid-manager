@@ -302,9 +302,13 @@ h4 {
 }
 
 .user-line {
+  min-width: 0;
   line-height: 1.2;
 }
 .user-line .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 14px;
   font-weight: 500;
   color: var(--ink);
@@ -1860,13 +1864,18 @@ h4 {
 .login-subtitle {
   font-size: 15px;
   color: var(--muted);
-  margin-bottom: 16px;
+  margin-bottom: 8px;
+  text-align: center;
+}
+.login-subtitle a {
+  color: var(--accent);
+  text-decoration: underline;
 }
 .login-form {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 14px;
 }
 .login-label {
   font-size: 14px;
@@ -1891,57 +1900,136 @@ h4 {
 .login-input:disabled {
   opacity: 0.6;
 }
-.login-btn {
-  margin-top: 4px;
-  padding: 11px 16px;
-  background: var(--action);
-  color: #fff;
-  border: none;
-  border-radius: 7px;
-  font-size: 16px;
+.login-form .copy-value > span {
   font-weight: 600;
+}
+.login-code {
+  font-size: 22px;
+  letter-spacing: 0.2em;
+}
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.password-box {
+  position: relative;
+}
+.password-box .login-input {
+  padding-right: 68px;
+}
+.password-box button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  min-width: 60px;
+  font-size: 14px;
+  color: var(--accent);
   cursor: pointer;
-  transition: opacity 150ms;
 }
-.login-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.login-hint {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.45;
 }
-.login-btn:not(:disabled):hover {
-  opacity: 0.88;
+.login-note {
+  width: 100%;
+  font-size: 15px;
+  color: var(--ink-2);
+  line-height: 1.5;
 }
 .login-error {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--danger);
   margin: 0;
 }
-.login-sent {
+.login-tabs {
+  display: flex;
+  width: 100%;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 4px;
+  background: var(--bg-tint);
+  border-radius: 8px;
+}
+.login-tabs button {
+  flex: 1;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--muted);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.login-tabs button[aria-pressed="true"] {
+  background: var(--surface-2);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+.login-link {
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.login-guest {
   width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 10px;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
   text-align: center;
-  padding-top: 8px;
 }
-.login-sent-title {
+
+/* ===== Account ===== */
+.account-part {
+  margin-bottom: 16px;
+}
+.account-part > * + *,
+.account-part .login-form > * + * {
+  margin-top: 10px;
+}
+.account-part .login-form {
+  max-width: 420px;
+  gap: 0;
+}
+.account-part h2 {
+  font-size: 18px;
+}
+.account-part h3 {
   font-size: 16px;
-  font-weight: 700;
-  color: var(--ink);
 }
-.login-sent-body {
-  font-size: 15px;
-  color: var(--muted);
+.account-part p {
+  font-size: 16px;
   line-height: 1.5;
+  color: var(--ink-2);
 }
-.login-resend {
-  font-size: 14px;
+.account-on {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 13px;
+  color: var(--success);
+  border: 1px solid currentColor;
+}
+.account-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-qr summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 15px;
   color: var(--accent);
-  background: none;
-  border: none;
   cursor: pointer;
-  text-decoration: underline;
-  padding: 0;
+}
+.account-qr img {
+  background: #fff;
+  padding: 8px;
 }
 
 /* ===== Public pages ===== */
