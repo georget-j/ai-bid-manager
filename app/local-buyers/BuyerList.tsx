@@ -209,8 +209,10 @@ export function BuyerList({
             >
               see Historic England’s list ↗
             </a>
-            . Grants shown here contain public sector information licensed under
-            the Open Government Licence v3.0.
+            .
+            <br />
+            Contains public sector information licensed under the Open
+            Government Licence v3.0.
           </p>
         </>
       )}
