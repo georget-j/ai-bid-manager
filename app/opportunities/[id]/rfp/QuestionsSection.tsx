@@ -7,10 +7,14 @@ import { PlanPrompt } from "@/components/PlanPrompt";
 import { draftAnswers } from "@/lib/draft-answers-client";
 import { AnswerText } from "@/components/AnswerText";
 import { byImportance, lengthNote, limitText } from "@/lib/answer-limits";
+import { dropRepeatedInstructions } from "@/lib/opportunity-questions";
 import { hasGaps } from "@/lib/opportunity-answers";
 import type { PastAnswer } from "@/lib/past-answers";
-import { ConflictNotice, saveAnswer } from "./save-answer";
+import { ConflictNotice, OverLimitNotice, saveAnswer } from "./save-answer";
+import { useAnswerDraft } from "./use-answer-draft";
+import { readUnsaved } from "@/lib/unsaved-answers";
 import { presetSectionFor } from "@/lib/response-preset";
+import { checkBeforeSending, type SendCheck } from "@/lib/send-check";
 
 interface OppQuestion {
   id: string;
@@ -45,6 +49,9 @@ const STATUS_TEXT: Record<string, { label: string; color: string }> = {
   unanswered: { label: "Not started", color: "var(--ink-2)" },
 };
 
+/** They typed something here and left without saving. */
+const NOT_SAVED = { label: "Not saved yet", color: "var(--danger)" };
+
 // ── Per-question card ─────────────────────────────────────────────────────────
 
 function QuestionCard({
@@ -71,8 +78,10 @@ function QuestionCard({
   past: PastAnswer[];
   onStopSuggesting: (id: string) => Promise<boolean>;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(q.ai_draft ?? "");
+  const { editing, draft, editedFrom, restored, type, edit, stop } =
+    useAnswerDraft(q);
+  /** Marking it as done waits for a yes when it is over the buyer's limit. */
+  const [askLength, setAskLength] = useState(false);
   const [saving, setSaving] = useState(false);
   const [answering, setAnswering] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,14 +90,6 @@ function QuestionCard({
     theirs: OppQuestion;
     change: { ai_draft?: string; answer_status: string };
   } | null>(null);
-
-  // Keep draft in sync if parent updates (render-time state adjust — the
-  // documented "adjust state when props change" pattern; skipped while editing)
-  const [prevSync, setPrevSync] = useState({ ai_draft: q.ai_draft, editing });
-  if (prevSync.ai_draft !== q.ai_draft || prevSync.editing !== editing) {
-    setPrevSync({ ai_draft: q.ai_draft, editing });
-    if (!editing) setDraft(q.ai_draft ?? "");
-  }
 
   async function answerSingle() {
     setAnswering(true);
@@ -119,17 +120,25 @@ function QuestionCard({
     return false;
   }
 
-  async function saveDraft(done = false) {
+  async function saveDraft(done = false, anyLength = false) {
+    if (done && length.over && !anyLength) return setAskLength(true);
+    setAskLength(false);
     const change = {
       ai_draft: draft,
       answer_status: done ? "approved" : "drafted",
     };
-    if (!(await save(change))) return;
-    setEditing(false);
+    // Checked against the version they started from, so theirs never replaces a
+    // colleague's without asking.
+    const from = { ...q, updated_at: editedFrom };
+    if (!(await save(change, from))) return;
+    stop();
     if (done) onApproval?.();
+    else onReopened?.();
   }
 
-  async function markDone() {
+  async function markDone(anyLength = false) {
+    if (length.over && !anyLength) return setAskLength(true);
+    setAskLength(false);
     if (await save({ answer_status: "approved" })) onApproval?.();
   }
 
@@ -141,7 +150,7 @@ function QuestionCard({
     if (!conflict) return;
     const { change, theirs } = conflict;
     if (!(await save(change, theirs))) return;
-    setEditing(false);
+    stop();
     if (change.answer_status === "approved") onApproval?.();
   }
 
@@ -149,7 +158,7 @@ function QuestionCard({
     if (!conflict) return;
     onUpdate(conflict.theirs);
     setConflict(null);
-    setEditing(false);
+    stop();
   }
 
   const guide = roofing ? presetSectionFor(q.question_text) : null;
@@ -343,8 +352,7 @@ function QuestionCard({
               <button
                 className="btn"
                 onClick={() => {
-                  setDraft(p.answer);
-                  setEditing(true);
+                  edit(p.answer);
                 }}
               >
                 Start from this answer
@@ -406,8 +414,7 @@ function QuestionCard({
             <button
               className="btn ghost"
               onClick={() => {
-                setDraft(q.ai_draft ?? "");
-                setEditing(true);
+                edit(q.ai_draft ?? "");
               }}
             >
               Edit
@@ -454,7 +461,7 @@ function QuestionCard({
         ) : (
           <button
             className="btn primary"
-            onClick={markDone}
+            onClick={() => markDone()}
             disabled={saving}
             style={{ marginTop: 12 }}
           >
@@ -473,7 +480,7 @@ function QuestionCard({
       )}
 
       {/* Unanswered CTA */}
-      {q.answer_status === "unanswered" && !isStreaming && (
+      {q.answer_status === "unanswered" && !isStreaming && !editing && (
         <button
           className="btn primary"
           onClick={answerSingle}
@@ -487,7 +494,7 @@ function QuestionCard({
       {/* No draft: the firm writes this one */}
       {!q.ai_draft && !editing && !isStreaming && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          <button className="btn" onClick={() => setEditing(true)}>
+          <button className="btn" onClick={() => edit(q.ai_draft ?? "")}>
             Write it myself
           </button>
           {q.answer_status === "needs-review" && (
@@ -505,9 +512,18 @@ function QuestionCard({
       {/* Edit mode */}
       {editing && (
         <div style={{ marginTop: 8 }}>
+          {restored && (
+            <p
+              role="status"
+              style={{ fontSize: 14, color: "var(--warn)", margin: "0 0 6px" }}
+            >
+              We kept what you typed last time. It isn&apos;t saved yet.
+            </p>
+          )}
           <textarea
+            aria-label="Your answer"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => type(e.target.value)}
             rows={8}
             style={{
               width: "100%",
@@ -557,7 +573,7 @@ function QuestionCard({
                 {error}
               </span>
             )}
-            <button className="btn ghost" onClick={() => setEditing(false)}>
+            <button className="btn ghost" onClick={stop}>
               Cancel
             </button>
             <span
@@ -578,6 +594,18 @@ function QuestionCard({
         <p role="alert" style={{ fontSize: 14, color: "var(--danger)" }}>
           {error}
         </p>
+      )}
+
+      {askLength && length.over && (
+        <OverLimitNotice
+          limit={limit}
+          saving={saving}
+          onShorten={() => {
+            setAskLength(false);
+            if (!editing) edit(q.ai_draft ?? "");
+          }}
+          onSend={() => (editing ? saveDraft(true, true) : markDone(true))}
+        />
       )}
 
       {conflict && (
@@ -635,6 +663,15 @@ function QuestionCard({
         </div>
       )}
     </div>
+  );
+}
+
+/** Good enough to mark as done in one go. One over the limit needs a person. */
+function isStrongDraft(q: OppQuestion): boolean {
+  return (
+    q.answer_status === "drafted" &&
+    q.confidence_level === "high" &&
+    !lengthNote(q.ai_draft ?? "", q).over
   );
 }
 
@@ -743,9 +780,7 @@ export function QuestionsSection({
 
   async function approveAllHighConfidence() {
     setApprovingAll(true);
-    const toApprove = questions.filter(
-      (q) => q.answer_status === "drafted" && q.confidence_level === "high",
-    );
+    const toApprove = questions.filter(isStrongDraft);
     await Promise.allSettled(
       toApprove.map(async (q) => {
         const result = await saveAnswer(opportunityId, q, {
@@ -768,9 +803,7 @@ export function QuestionsSection({
   const unanswered = questions.filter(
     (q) => q.answer_status === "unanswered",
   ).length;
-  const highConfDrafted = questions.filter(
-    (q) => q.answer_status === "drafted" && q.confidence_level === "high",
-  ).length;
+  const highConfDrafted = questions.filter(isStrongDraft).length;
 
   const openIndex = questions.findIndex((q) => q.id === openId);
   const open = questions[openIndex];
@@ -896,8 +929,9 @@ export function QuestionsSection({
           {progress}
           <div className="card" style={{ overflow: "hidden" }}>
             {questions.map((q) => {
-              const status =
-                STATUS_TEXT[q.answer_status] ?? STATUS_TEXT.unanswered;
+              const status = readUnsaved(q.id)
+                ? NOT_SAVED
+                : (STATUS_TEXT[q.answer_status] ?? STATUS_TEXT.unanswered);
               return (
                 <button
                   key={q.id}
@@ -922,6 +956,33 @@ export function QuestionsSection({
         </>
       )}
     </div>
+  );
+}
+
+/** One thing to know before sending. Opens to say which questions it's about. */
+function SendWarning({
+  items,
+  text,
+}: {
+  items: OppQuestion[];
+  text: (count: number) => string;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <details style={{ fontSize: 15, marginBottom: 6 }}>
+      <summary style={{ cursor: "pointer", color: "var(--warn)" }}>
+        {text(items.length)}
+      </summary>
+      <ul className="how-to" style={{ marginTop: 6 }}>
+        {items.map((q) => (
+          <li key={q.id}>
+            {q.question_text.length > 80
+              ? `${q.question_text.slice(0, 80)}…`
+              : q.question_text}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -951,9 +1012,8 @@ export function ExportSection({
   own: boolean;
 }) {
   const sendLink = route?.kind === "email" ? null : (route?.link ?? sourceUrl);
-  const [mandatoryUnapproved, setMandatoryUnapproved] = useState<string[]>([]);
+  const [check, setCheck] = useState<SendCheck<OppQuestion> | null>(null);
   const [howToSubmit, setHowToSubmit] = useState<string[]>([]);
-  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (requirements + questions === 0) return;
@@ -962,25 +1022,11 @@ export function ExportSection({
       .then((data: { questions: OppQuestion[] }) => {
         const all = data.questions ?? [];
         setHowToSubmit(
-          all
+          dropRepeatedInstructions(all)
             .filter((q) => q.question_class === "guidance")
             .map((q) => q.question_text),
         );
-        setMandatoryUnapproved(
-          all
-            .filter(
-              (q) =>
-                q.is_mandatory &&
-                q.question_class !== "guidance" &&
-                q.answer_status !== "approved",
-            )
-            .map((q) =>
-              q.question_text.length > 80
-                ? q.question_text.slice(0, 80) + "…"
-                : q.question_text,
-            ),
-        );
-        setLoaded(true);
+        setCheck(checkBeforeSending(all));
       })
       .catch(() => {});
   }, [opportunityId, requirements, questions, approvalKey]);
@@ -1004,22 +1050,35 @@ export function ExportSection({
         Download and send
       </h2>
 
-      {loaded && (
+      {check && (
         <div style={{ marginBottom: 14 }}>
-          {mandatoryUnapproved.length > 0 && (
-            <details style={{ fontSize: 15 }}>
-              <summary style={{ cursor: "pointer", color: "var(--warn)" }}>
-                {mandatoryUnapproved.length} must-have
-                {mandatoryUnapproved.length !== 1 ? "s" : ""} to finish before
-                you can download it to send
-              </summary>
-              <ul className="how-to" style={{ marginTop: 6 }}>
-                {mandatoryUnapproved.map((t, i) => (
-                  <li key={i}>{t}</li>
-                ))}
-              </ul>
-            </details>
+          <SendWarning
+            items={check.mustFinish}
+            text={(n) =>
+              `${n} must-have${n === 1 ? "" : "s"} to finish before you can download it to send`
+            }
+          />
+          {check.empty && check.mustFinish.length === 0 ? (
+            <p style={{ fontSize: 15, color: "var(--warn)", margin: 0 }}>
+              No answers are marked as done yet, so there&apos;s nothing to
+              send.
+            </p>
+          ) : (
+            <SendWarning
+              items={check.leftOut}
+              text={(n) =>
+                n === 1
+                  ? "1 question isn't done, so the one to send leaves it out"
+                  : `${n} questions aren't done, so the one to send leaves them out`
+              }
+            />
           )}
+          <SendWarning
+            items={check.tooLong}
+            text={(n) =>
+              `${n} answer${n === 1 ? " is" : "s are"} longer than the buyer allows`
+            }
+          />
         </div>
       )}
 
@@ -1053,11 +1112,10 @@ export function ExportSection({
       ) : (
         <>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            {mandatoryUnapproved.length > 0 ? (
+            {!check || check.empty || check.mustFinish.length > 0 ? (
               <span
                 className="btn primary"
                 aria-disabled="true"
-                title="Finish the must-have items first"
                 style={{
                   opacity: 0.5,
                   cursor: "not-allowed",

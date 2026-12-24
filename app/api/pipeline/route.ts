@@ -66,7 +66,9 @@ export async function GET() {
           "id, opportunity_id, answer_status, question_class, must_haves, must_answers",
         )
         .eq("org_id", orgId)
-        .in("opportunity_id", oppIds),
+        .in("opportunity_id", oppIds)
+        // As on the bid's own page, so both say the same about must-haves.
+        .order("sort_order", { ascending: true, nullsFirst: false }),
       supabase
         .from("compliance_matrices")
         .select("opportunity_id, id")

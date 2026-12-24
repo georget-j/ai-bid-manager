@@ -88,6 +88,21 @@ function guessFileName(source: string, contentType: string | null): string {
   return `document${ext}`;
 }
 
+/** Why a file couldn't be read, and what the firm can do about it. */
+export function unreadable(fileName: string, err?: unknown): string {
+  if (
+    /password/i.test(err instanceof Error ? err.message : String(err ?? ""))
+  ) {
+    return "It's locked with a password. Open it with the password, save a copy without one, and add that.";
+  }
+  if (err !== undefined) {
+    return "It looks damaged. Download it again from where you got it, or save it as a Word file or PDF and add that.";
+  }
+  return /\.pdf$/i.test(fileName)
+    ? "It has no words we can read, so it may be a scan or photos. Ask the buyer for the Word version, or type the questions into a Word file and add that."
+    : "There are no words in it that we can read. Check it's the right file.";
+}
+
 /** Download bytes from a procurement URL, throwing a typed TenderDocError. */
 async function fetchBytes(
   url: string,
@@ -266,12 +281,12 @@ export async function getOrFetchTenderDoc(
     extractedText = extraction.text;
     pageCount = extraction.pageCount ?? null;
     wordCount = extraction.wordCount ?? null;
-  } catch {
-    throw new TenderDocError("no-text", "Could not extract text from document");
+  } catch (err) {
+    throw new TenderDocError("no-text", unreadable(fileName, err));
   }
 
   if (!extractedText.trim()) {
-    throw new TenderDocError("no-text", "No readable text found in document");
+    throw new TenderDocError("no-text", unreadable(fileName));
   }
 
   const storagePath = `central/${contentHash}/${fileName}`;
@@ -371,11 +386,11 @@ export async function uploadTenderDoc(
     extractedText = extraction.text;
     pageCount = extraction.pageCount ?? null;
     wordCount = extraction.wordCount ?? null;
-  } catch {
-    throw new TenderDocError("no-text", "Could not extract text from document");
+  } catch (err) {
+    throw new TenderDocError("no-text", unreadable(fileName, err));
   }
   if (!extractedText.trim()) {
-    throw new TenderDocError("no-text", "No readable text found in document");
+    throw new TenderDocError("no-text", unreadable(fileName));
   }
 
   const storagePath = `central/${contentHash}/${fileName}`;

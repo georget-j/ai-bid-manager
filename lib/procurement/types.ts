@@ -15,17 +15,20 @@ export type ProcurementStage =
 export type OpportunityStatus =
   "planned" | "active" | "closed" | "awarded" | "cancelled" | "unknown";
 
-export type BidPipelineStatus =
-  | "new-match"
-  | "reviewing"
-  | "bid"
-  | "no-bid"
-  | "in-progress"
-  | "awaiting-review"
-  | "submitted"
-  | "won"
-  | "lost"
-  | "archived";
+export const BID_STATUSES = [
+  "new-match",
+  "reviewing",
+  "bid",
+  "no-bid",
+  "in-progress",
+  "awaiting-review",
+  "submitted",
+  "won",
+  "lost",
+  "archived",
+] as const;
+
+export type BidPipelineStatus = (typeof BID_STATUSES)[number];
 
 export type RecommendedAction = "bid" | "maybe" | "do-not-bid" | "needs-review";
 

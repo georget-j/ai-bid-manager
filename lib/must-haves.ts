@@ -56,6 +56,8 @@ export interface CheckedMustHave {
   answer: "yes" | "no" | null;
 }
 
+type Answered = { answer: "yes" | "no"; key: string; questionId: string };
+
 type Firm = Pick<
   OrganisationProfileRow,
   | "insurance"
@@ -268,6 +270,7 @@ export function checkMustHaves(
   // The notice and the documents often repeat one another. When they ask for
   // different amounts, the higher one counts.
   const kept = new Map<string, (typeof all)[number]>();
+  const answers = new Map<string, Answered>();
   for (const item of all) {
     const { m, row, key } = item;
     const group =
@@ -278,12 +281,23 @@ export function checkMustHaves(
           : m.kind;
     const same = kept.get(group);
     if (!same || (m.amount ?? 0) > (same.m.amount ?? 0)) kept.set(group, item);
+    // Asked twice, answered once: the answer counts whichever one it was given on.
+    const answer = row.must_answers?.[key];
+    const asked = `${group}|${m.amount ?? "any"}`;
+    if (answer && !answers.has(asked)) {
+      answers.set(asked, { answer, key, questionId: row.id });
+    }
   }
 
-  return [...kept.values()]
-    .map(({ row, m, key }): CheckedMustHave => {
-      const base = { key, questionId: row.id, label: labelOf(m) };
-      const answer = row.must_answers?.[key] ?? null;
+  return [...kept]
+    .map(([group, { row, m, key }]): CheckedMustHave => {
+      const given = answers.get(`${group}|${m.amount ?? "any"}`);
+      const base = {
+        key: given?.key ?? key,
+        questionId: given?.questionId ?? row.id,
+        label: labelOf(m),
+      };
+      const answer = given?.answer ?? null;
       if (answer === "yes") {
         return { ...base, answer, status: "meets", detail: "You said yes." };
       }

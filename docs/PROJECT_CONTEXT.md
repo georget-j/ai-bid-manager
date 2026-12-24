@@ -132,7 +132,8 @@ Pushing to `main` deploys to production.
   first four menu items, then More.
 - The product's name is in `lib/product.ts`.
 - Getting a buyer's questions puts the tender on My bids (`markBidStarted`). It
-  never moves a bid backwards.
+  never moves a bid backwards. Taking one off moves its row to `removed_bids`, and
+  adding the tender again brings it back as it was.
 - A job a firm adds itself is a row in `opportunities` with `added_by_org_id` set,
   and is private to that firm. Read one tender with `getOpportunity`, which checks.
   Any other query on that table must filter `added_by_org_id is null`, or use
@@ -204,10 +205,17 @@ Pushing to `main` deploys to production.
   bid it writes for a client.
 - "Download to send" is the Word file for the buyer. Notes, counts, sources and
   labels go in the working copy only. A form the firm uploaded follows the same
-  rule, and can't be sent while an answer still has an `[ADD: …]`.
+  rule, and can't be sent while an answer still has an `[ADD: …]`. What it would leave
+  out is worked out in `lib/send-check.ts` and shown above the button: scored questions
+  aren't must-haves, so the must-have count alone doesn't say a bid is finished.
+- What someone types into an answer is kept in their browser until they save, cancel or
+  sign out (`lib/unsaved-answers.ts`).
+- An answer over the buyer's limit can be marked as done only by a person who has been
+  told. Page limits are an estimate, so it isn't refused.
 - A buyer's limit is words, characters or pages (`lib/answer-limits.ts`), and the
   weighting is kept as the buyer wrote it. Limits and scores often sit in another
-  file, so those passages are passed along when the questions are pulled out.
+  file, so those passages are passed along when the questions are pulled out. The model
+  sometimes makes items from them, which `isFromRules` drops.
 - Drafts read the buyer's own documents (`lib/tender-context.ts`) for facts about
   the job. They are never evidence about the firm and are never cited.
 - Saving an answer sends the `updated_at` it was opened with. If a colleague saved

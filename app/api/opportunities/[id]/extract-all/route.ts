@@ -9,6 +9,7 @@ import { toTenderDate } from "@/lib/bid-dates";
 import { saveTenderDates } from "@/lib/bid-dates-store";
 import { limitPassages } from "@/lib/answer-limits";
 import {
+  dropRepeatedInstructions,
   questionKey,
   saveQuestions,
   toQuestionFields,
@@ -156,15 +157,16 @@ export async function POST(_request: NextRequest, { params }: Params) {
 
   // 4. Merge + dedup by normalized question text (first source wins provenance).
   const seen = new Set<string>();
-  const extracted: QuestionFields[] = [];
+  const found: QuestionFields[] = [];
   for (const { src, questions } of perSource) {
     for (const q of questions ?? []) {
       const key = questionKey(q.text);
       if (!key || seen.has(key)) continue;
       seen.add(key);
-      extracted.push(toQuestionFields(q, src, extracted.length));
+      found.push(toQuestionFields(q, src, found.length));
     }
   }
+  const extracted = dropRepeatedInstructions(found);
 
   // Dates are worth keeping even when the notice asks no questions yet.
   const dates = perSource.flatMap(({ src, dates: read }) =>
