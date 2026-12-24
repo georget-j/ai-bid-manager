@@ -227,8 +227,8 @@ export default function BestForYouPage() {
       {!noProfile && !failed && !loadingRecs && recs.length === 0 && (
         <div className="card card-pad" style={{ padding: "24px 20px" }}>
           <p style={{ fontSize: 15, color: "var(--muted)" }}>
-            Nothing matches right now. Add more areas or services to your
-            business, or check back as new tenders arrive.
+            Nothing suits you right now. New jobs arrive every day, or you can
+            look in All open jobs.
           </p>
         </div>
       )}

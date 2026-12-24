@@ -179,7 +179,7 @@ export function Finder({
       {maybeOpen.length > 0 && (
         <Section
           title="May be open again"
-          hint="These were closed, but the buyer’s page has changed since we read it."
+          hint="These were closed, but the buyer’s page has changed since."
         >
           {maybeOpen.map((list) => (
             <p key={list.url} style={{ ...small, fontSize: 14 }}>
@@ -281,8 +281,8 @@ function ChangedNote({ list }: { list: Portal }) {
   if (!hasChanged(list)) return null;
   return (
     <p style={{ ...small, color: "var(--warn)" }}>
-      The buyer’s page or notice changed around {day(list.page_changed_on!)},
-      after we last read it. Check the details before you apply.
+      The buyer changed its page or notice around {day(list.page_changed_on!)}.
+      Check the details before you apply.
     </p>
   );
 }
@@ -291,7 +291,7 @@ function Facts({ list }: { list: Portal }) {
   if (list.found_automatically && list.source_url) {
     return (
       <p style={{ ...small, fontSize: 12.5, color: "var(--muted)" }}>
-        Added automatically from{" "}
+        From{" "}
         <a
           href={list.source_url}
           target="_blank"
@@ -300,7 +300,7 @@ function Facts({ list }: { list: Portal }) {
         >
           the buyer’s notice ↗
         </a>{" "}
-        of {day(list.checked_on)}. Nobody has read it through yet.
+        of {day(list.checked_on)}. Read it before you apply.
       </p>
     );
   }
@@ -314,7 +314,7 @@ function Facts({ list }: { list: Portal }) {
             rel="noreferrer"
             style={{ color: "var(--accent)" }}
           >
-            Where we read this ↗
+            The buyer’s page ↗
           </a>
           , checked{" "}
         </>
@@ -362,9 +362,9 @@ function CertificateCard({
           </p>
         ))}
         <p style={{ ...small, color: "var(--muted)", marginTop: 8 }}>
-          We know the rules of {known} of the {total} lists here, so check that
-          a list you want asks for it before you pay. Lists can ask for
-          insurance or past jobs as well. Already have it? Add it in{" "}
+          Not every list publishes its rules: this covers {known} of the {total}{" "}
+          here. Check a list asks for it before you pay. Already have it? Add it
+          in{" "}
           <Link href="/profile" style={{ color: "var(--accent)" }}>
             My business
           </Link>
@@ -414,7 +414,7 @@ function ListRow({
           href={(again && list.round_url) || list.url}
           target="_blank"
           rel="noreferrer"
-          className="btn primary sm"
+          className="btn sm"
           aria-label={`Apply to ${list.name}`}
         >
           Apply ↗
@@ -452,9 +452,11 @@ function ListRow({
         </p>
       )}
       <ChangedNote list={list} />
-      <p style={{ ...small, color: "var(--ink-2)" }}>
-        <strong>Cost:</strong> {list.fee ?? "not stated where we looked."}
-      </p>
+      {list.fee && (
+        <p style={{ ...small, color: "var(--ink-2)" }}>
+          <strong>Cost:</strong> {list.fee}
+        </p>
+      )}
       <details style={{ marginTop: 6 }}>
         <summary
           style={{ cursor: "pointer", fontSize: 13, color: "var(--accent)" }}
@@ -470,6 +472,7 @@ function ListRow({
           {again
             ? "Open the buyer’s notice and follow its instructions to apply."
             : list.how}
+          {!list.fee && " Check if there’s a fee before you sign up."}
         </p>
         <Facts list={list} />
         <select

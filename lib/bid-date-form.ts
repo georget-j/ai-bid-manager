@@ -1,12 +1,12 @@
 // What a firm can send when it adds or changes a date.
 
 import * as z from "zod";
-import { DATE_KINDS, isDay } from "@/lib/bid-dates";
+import { ALL_DATE_KINDS, isDay } from "@/lib/bid-dates";
 
 const day = z.string().refine(isDay);
 
 export const DateSchema = z.object({
-  kind: z.enum(DATE_KINDS),
+  kind: z.enum(ALL_DATE_KINDS),
   label: z.string().trim().max(120).optional(),
   on_date: day.nullable(),
   end_date: day.nullable().optional(),
@@ -16,6 +16,12 @@ export const DateSchema = z.object({
     .nullable()
     .optional(),
   must_attend: z.boolean().optional(),
+  amount: z.number().min(0).max(1e9).nullable().optional(),
+});
+
+/** Several new dates at once. Eight is more than the form for a won job has. */
+export const DatesSchema = z.object({
+  dates: z.array(DateSchema).min(1).max(8),
 });
 
 /** A date to tick off, take off, or change. */

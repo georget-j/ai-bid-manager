@@ -3,7 +3,7 @@
  *
  * - validateUploadFile / formatFileSize (components/DocumentUpload): friendly
  *   pre-flight errors for unsupported types and oversized files.
- * - readinessLabel / sectionsIndexedLabel / sourceTypeLabel
+ * - readinessLabel / sourceTypeLabel
  *   (components/DocumentList): plain-English row copy — chunk/token vocabulary
  *   and raw source_type enums must never reach users.
  */
@@ -14,11 +14,7 @@ import {
   ACCEPTED_EXTENSIONS,
   MAX_UPLOAD_BYTES,
 } from "@/components/DocumentUpload";
-import {
-  readinessLabel,
-  sectionsIndexedLabel,
-  sourceTypeLabel,
-} from "@/components/DocumentList";
+import { readinessLabel, sourceTypeLabel } from "@/components/DocumentList";
 
 describe("validateUploadFile", () => {
   it("accepts every advertised extension", () => {
@@ -85,17 +81,6 @@ describe("readinessLabel", () => {
 
   it("flags documents with no readable text instead of showing a zero count", () => {
     expect(readinessLabel(0)).toBe("No readable text");
-  });
-});
-
-describe("sectionsIndexedLabel", () => {
-  it("uses the singular for exactly one section", () => {
-    expect(sectionsIndexedLabel(1)).toBe("1 section indexed");
-  });
-
-  it("uses the plural otherwise", () => {
-    expect(sectionsIndexedLabel(0)).toBe("0 sections indexed");
-    expect(sectionsIndexedLabel(12)).toBe("12 sections indexed");
   });
 });
 

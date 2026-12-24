@@ -1,9 +1,12 @@
 // The dates that can knock a firm out before the deadline: site visits, booking
-// one, and the last day for questions. Safe to import from server and client code.
+// one, and the last day for questions. Then, on a job it has won, the start, the
+// finish and when it gets the money held back. Safe to import from server and
+// client code.
 //
 // These are UK calendar days, not moments, so they are compared as "2027-01-12"
 // text and never through a time zone.
 
+/** Before the deadline. The only kinds read from a tender. */
 export const DATE_KINDS = [
   "site_visit",
   "site_visit_booking",
@@ -11,13 +14,27 @@ export const DATE_KINDS = [
   "other",
 ] as const;
 
-export type DateKind = (typeof DATE_KINDS)[number];
+/** On a job the firm has won. The firm types these from its contract. */
+export const JOB_DATE_KINDS = [
+  "start",
+  "finish",
+  "defects_end",
+  "retention",
+] as const;
+
+export const ALL_DATE_KINDS = [...DATE_KINDS, ...JOB_DATE_KINDS] as const;
+
+export type DateKind = (typeof ALL_DATE_KINDS)[number];
 
 export const KIND_LABELS: Record<DateKind, string> = {
   site_visit: "Site visit",
   site_visit_booking: "Book the site visit",
   questions: "Last day for questions",
   other: "Something else",
+  start: "Start on site",
+  finish: "Finish",
+  defects_end: "Defects period ends",
+  retention: "Money held back is due",
 };
 
 export interface BidDate {
@@ -32,6 +49,8 @@ export interface BidDate {
   at_time: string | null;
   must_attend: boolean;
   done_at: string | null;
+  /** Pounds due, on money held back. */
+  amount: number | null;
   source_text: string | null;
   source_document: string | null;
 }
@@ -125,7 +144,7 @@ export function sortDates(dates: BidDate[], today: string = ukDay()) {
   const group = (d: BidDate) =>
     d.done_at ? 3 : hasPassed(d, today) ? 2 : d.on_date ? 0 : 1;
   const key = (d: BidDate) =>
-    `${dueDay(d, today) ?? ""} ${d.at_time ?? "99"} ${DATE_KINDS.indexOf(d.kind)}`;
+    `${dueDay(d, today) ?? ""} ${d.at_time ?? "99"} ${ALL_DATE_KINDS.indexOf(d.kind)}`;
   return [...dates].sort(
     (a, b) => group(a) - group(b) || key(a).localeCompare(key(b)),
   );
@@ -154,6 +173,7 @@ export function nextDate(
   const visited = hasVisited(dates);
   const left = sortDates(dates, today).filter(
     (d) =>
+      !isJobDate(d) &&
       !d.done_at &&
       !hasPassed(d, today) &&
       !(visited && d.kind === "site_visit"),
@@ -173,6 +193,82 @@ export function formatNext(next: NextDate, today: string = ukDay()): string {
   return `${next.label} ${formatAway(next.day, today)} (${formatDay(next.day, today)})`;
 }
 
+// ── On a job the firm has won ────────────────────────────────────────────────
+
+export function isJobDate(d: Pick<BidDate, "kind">): boolean {
+  return (JOB_DATE_KINDS as readonly DateKind[]).includes(d.kind);
+}
+
+/** "£4,500" */
+export function formatPounds(amount: number): string {
+  return `£${Number(amount).toLocaleString("en-GB", {
+    minimumFractionDigits: Number(amount) % 1 ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+/** What the date is for: "£4,500 held back is due" when the sum is known. */
+export function dateLabel(
+  d: Pick<BidDate, "kind" | "label" | "amount">,
+): string {
+  return d.kind === "retention" && d.amount
+    ? `${formatPounds(d.amount)} held back is due`
+    : d.label;
+}
+
+/** The dates that still matter once a bid is won. Visits and questions don't. */
+export function datesOnceWon(
+  dates: BidDate[],
+  today: string = ukDay(),
+): BidDate[] {
+  return dates.filter(
+    (d) =>
+      isJobDate(d) ||
+      // One read from the tender may be about the job, such as a school holiday.
+      (d.kind === "other" && (!d.source_text || !hasPassed(d, today))),
+  );
+}
+
+/** Money the firm hasn't said it has had, though the day has gone. */
+export function isOwed(d: BidDate, today: string = ukDay()): boolean {
+  return d.kind === "retention" && !d.done_at && hasPassed(d, today);
+}
+
+/** What comes next on a job the firm has won: money owed first, then the soonest. */
+export function nextJobDate(
+  dates: BidDate[],
+  today: string = ukDay(),
+): NextDate | null {
+  const left = sortDates(datesOnceWon(dates, today), today).filter(
+    (d) => d.on_date && !d.done_at,
+  );
+  const next =
+    left.find((d) => isOwed(d, today)) ??
+    left.find((d) => !hasPassed(d, today));
+  if (!next) return null;
+  const day = dueDay(next, today)!;
+  return { label: dateLabel(next), day, days: daysBetween(today, day) };
+}
+
+/** "Finish in 5 days (Tuesday 12 January)", or that money is late. */
+export function formatNextJobDate(
+  next: NextDate,
+  today: string = ukDay(),
+): string {
+  return next.day && next.days !== null && next.days < 0
+    ? `${next.label.replace(" is due", " was due")} on ${formatDay(next.day, today)}. Have you been paid?`
+    : formatNext(next, today);
+}
+
+/** The same day some months on, or the last day of a shorter month. */
+export function addMonths(day: string, months: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m + months, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last)))
+    .toISOString()
+    .slice(0, 10);
+}
+
 /** When to look at a bid next: its next date, or its deadline if that's first. */
 export function nextMoment(
   deadline: string | null | undefined,
@@ -188,7 +284,7 @@ export function nextMoment(
 
 /** A date as the model reads it, before it is checked. */
 export interface ReadDate {
-  kind: DateKind;
+  kind: (typeof DATE_KINDS)[number];
   label: string;
   date: string | null;
   end_date: string | null;
@@ -197,7 +293,10 @@ export interface ReadDate {
   quote: string;
 }
 
-export type TenderDate = Omit<BidDate, "id" | "opportunity_id" | "done_at"> & {
+export type TenderDate = Omit<
+  BidDate,
+  "id" | "opportunity_id" | "done_at" | "amount"
+> & {
   tender_key: string;
 };
 

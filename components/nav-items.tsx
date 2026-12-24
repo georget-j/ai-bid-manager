@@ -500,6 +500,12 @@ export const EXTRA_PUBLIC_PAGES = [
 export const NAV_OPERATOR: NavItem[] = [
   { href: "/sources", label: "Sources", operatorOnly: true, icon: ICONS.nodes },
   { href: "/admin", label: "Admin", operatorOnly: true, icon: ICONS.gear },
+  {
+    href: "/posted-jobs",
+    label: "Jobs to check",
+    operatorOnly: true,
+    icon: ICONS.checklist,
+  },
 ];
 
 /** Pure active-state check so nested routes (e.g. /grants/123) highlight their parent item. */

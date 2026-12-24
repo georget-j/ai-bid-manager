@@ -22,7 +22,8 @@ costs £20 a month for each company.
    on, how to sign up and where the files are, then reads the files the firm adds.
 5. It submits on the buyer's portal. The app can't do this step: buyers require
    the supplier to submit through their own account.
-6. It records the result on its bids board.
+6. It says how the bid went. A won job keeps its key dates and can become a past job.
+   A lost one keeps why, for the next bid to that buyer.
 
 ## Decided
 
@@ -51,8 +52,6 @@ costs £20 a month for each company.
 
 ## Ideas worth doing next
 
-- Check reported results against published award notices, which already arrive in
-  the tender feeds, and prompt when a tender the business answered is awarded.
 - Fill in the buyer's own pricing form. Today the firm downloads it, completes it
   and sends it with the response.
 - Read old `.doc` files. Some buyers still use them, and the firm has to save
@@ -89,6 +88,7 @@ Pushing to `main` deploys to production.
 | Business profile                           | `app/profile/`, scored by `lib/setup-flow.ts`                                             |
 | Tender response (questions, answers, DOCX) | `app/opportunities/[id]/rfp/`, `lib/export-response-docx.ts`                              |
 | Jobs a firm adds itself                    | `lib/own-jobs.ts`, `app/pipeline/add/`, `app/api/own-jobs/`                               |
+| Quote and safety plan for one job          | `lib/quote.ts`, `lib/safety-plan.ts`, `lib/job-paperwork.ts`                              |
 | A buyer's own form, uploaded               | `app/responses/`, `app/api/rfp/`, `lib/responses/drafts.ts`                               |
 | Supplier lists: checklist, policies, pack  | `app/supplier-lists/`, `lib/supplier-pack/`                                               |
 | Past jobs, their photos and project sheets | `app/supplier-lists/Jobs.tsx`, `lib/job-photos.ts`, `lib/supplier-pack/project-sheets.ts` |
@@ -98,6 +98,8 @@ Pushing to `main` deploys to production.
 | Look of every Word file, and branding      | `lib/docx-kit.ts`, `lib/brand.ts`                                                         |
 | Must-haves: does the firm fall short       | `lib/must-haves.ts`                                                                       |
 | Site visits, question deadlines, calendar  | `lib/bid-dates.ts`, `lib/calendar.ts`                                                     |
+| After the bid: won, lost and why           | `lib/bid-results.ts`, `app/opportunities/[id]/BidOutcome.tsx`                             |
+| Jobs customers post, and roofers' prices   | `lib/posted-jobs.ts`, `lib/posted-jobs-store.ts`, `app/(public)/post-a-job/`, `my-job/`   |
 | Drafting answers from evidence             | `lib/retrieval.ts`, `lib/generation.ts`                                                   |
 | AI model names                             | `lib/openai.ts`                                                                           |
 | Database                                   | `supabase/migrations/`, applied on merge                                                  |
@@ -133,6 +135,22 @@ Pushing to `main` deploys to production.
   and is private to that firm. Read one tender with `getOpportunity`, which checks.
   Any other query on that table must filter `added_by_org_id is null`, or use
   `visibleTo(orgId)`. `tests/own-jobs.test.ts` fails if one doesn't.
+- A customer can post a job at `/post-a-job` with no account. The secret in their
+  `/my-job/` link is the way back, and only its hash is stored. An operator reads each
+  job at `/posted-jobs` before roofers see it.
+- A posted job that is approved gets a row in `opportunities` with the same id, which
+  every firm can read. Never put the customer's name, address, full postcode or contact
+  details in it. They stay in `posted_jobs`, and one firm sees them once the customer
+  shares them. `notice_type` on that row is the kind of customer.
+- Posting is free for customers and seeing jobs is free for roofers. Replying needs an
+  account with a firm's name, and calls `requirePlan`.
+- Prices for schools and public bodies stay hidden from them until the deadline.
+  Schools [must not open bids early](https://www.gov.uk/guidance/buying-procedures-and-procurement-law-for-schools/buying-high-value-things-under-the-eu-procurement-threshold).
+- Nothing about a roofer is checked, so never call one vetted or approved.
+- Nothing emails the customer or the roofer about a posted job yet. Both look at the site.
+- A quote and a safety plan are typed or ticked by the firm, with no AI and nothing
+  ticked in advance. Never reuse or rename a statement's id. `docs/JOB_PAPERWORK.md`
+  has the sources, and why the firm must say if the customer is a homeowner.
 - Answers draw only on the firm's own documents. `hybrid_search_chunks` leaves out
   documents with no owner when it is given an `org_id`.
 - Stripe is the record of who has paid. We store only the customer id and ask
@@ -195,6 +213,16 @@ Pushing to `main` deploys to production.
   never changes a date the firm edited, ticked off or took off.
 - A date read from a tender is kept only if the buyer's words quoted with it hold
   that day of the month.
+- A won job's dates are in `bid_dates` too, as `JOB_DATE_KINDS`. The firm types them
+  from its contract: never fill one in from a tender without it checking. The job
+  stays under "Jobs you've won" until its last date has gone, or until money held
+  back is ticked as paid.
+- What a buyer must tell a firm that lost (`feedbackRights`): scores and reasons on
+  contracts covered by the
+  [Procurement Act 2023](https://www.gov.uk/government/publications/procurement-act-2023-guidance-documents-procure-phase/guidance-assessment-summaries-html),
+  and in Scotland reasons on request, within 30 days on
+  [regulated contracts](https://www.legislation.gov.uk/asp/2014/12/section/33). Smaller
+  contracts have no such rule, so don't tell a firm it has a right to it.
 - The calendar file is free. It's a reminder, not a response, so it doesn't call
   `requirePlan`.
 - Read every sheet of a workbook. Buyers put the questions on the second or third.

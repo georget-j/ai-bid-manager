@@ -128,7 +128,7 @@ export const PRIVACY_FACTS = [
 ];
 
 export const HOW_ANSWERS_WORK =
-  "When the AI drafts an answer, it searches your documents for the most relevant passages and writes from them — each answer shows which of your documents it drew on. Nothing is made up: anything weakly evidenced is flagged for your review.";
+  "AI writes each draft from your own details and documents, and shows which ones it used. If it can't find something, it leaves a gap for you to fill in. Drafts can still be wrong, so read each one before you mark it as done.";
 
 export const ALSO_IN_THE_APP = {
   text: "Other trades, saved searches, investor events and tools for bid teams are under Everything else in the menu.",

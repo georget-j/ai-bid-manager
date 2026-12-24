@@ -27,10 +27,10 @@ function scoreColor(s: number) {
 
 function verdict(s: number) {
   return s >= 75
-    ? "Strong response"
+    ? "Strong"
     : s >= 50
-      ? "Competitive — room to improve"
-      : "Needs work before submission";
+      ? "Good, with room to improve"
+      : "Needs more work";
 }
 
 export function RfpReevaluationSection({
@@ -81,7 +81,9 @@ export function RfpReevaluationSection({
         error?: string;
       };
       if (!res.ok || !data.evaluation) {
-        setError(data.error ?? "Re-evaluation failed");
+        setError(
+          data.error ?? "We couldn't score your answers. Please try again.",
+        );
         return;
       }
       setEvaluation(data.evaluation);
@@ -104,7 +106,7 @@ export function RfpReevaluationSection({
     : [];
 
   return (
-    <div className="card card-pad">
+    <div className="fold-body">
       <div
         style={{
           display: "flex",
@@ -116,34 +118,17 @@ export function RfpReevaluationSection({
         }}
       >
         <div>
-          <h2
-            style={{
-              fontSize: 16,
-              fontWeight: 700,
-              color: "var(--ink)",
-              margin: "0 0 4px",
-            }}
-          >
-            Re-evaluate response
-          </h2>
           <p style={{ fontSize: 14, color: "var(--muted)", margin: 0 }}>
-            Score every drafted item against the original tender and see what to
-            improve before submitting.{" "}
-            <strong style={{ color: "var(--ink)" }}>
-              You don&apos;t need to approve answers first
-            </strong>{" "}
-            — drafts are evaluated too.
+            {nothingDrafted
+              ? "Write at least one answer first."
+              : "We compare your answers, drafts included, with what the buyer asked for and tell you what to improve."}
           </p>
         </div>
         <button
           className="btn primary"
           onClick={runReeval}
           disabled={running || nothingDrafted}
-          title={
-            nothingDrafted
-              ? "Draft at least one answer to evaluate (approval not required)"
-              : undefined
-          }
+          title={nothingDrafted ? "Write at least one answer first" : undefined}
           style={{
             fontSize: 14,
             padding: "6px 14px",
@@ -152,24 +137,16 @@ export function RfpReevaluationSection({
           }}
         >
           {running
-            ? "Evaluating…"
+            ? "Scoring…"
             : evaluation
-              ? "Re-evaluate"
-              : "Evaluate response"}
+              ? "Score them again"
+              : "Score my answers"}
         </button>
       </div>
 
       {error && (
         <p style={{ fontSize: 14, color: "var(--danger)", marginBottom: 8 }}>
           {error}
-        </p>
-      )}
-
-      {!evaluation && !running && !error && (
-        <p style={{ fontSize: 14, color: "var(--muted)" }}>
-          {nothingDrafted
-            ? "Draft at least one answer above to unlock evaluation — you don't have to approve anything first."
-            : "Runs an AI assessment of your drafted and approved answers against the tender description and documents."}
         </p>
       )}
 
@@ -243,7 +220,7 @@ export function RfpReevaluationSection({
                 {verdict(overall)}
               </div>
               <div style={{ fontSize: 14, color: "var(--muted)" }}>
-                {evaluation.items.length} item
+                {evaluation.items.length} answer
                 {evaluation.items.length !== 1 ? "s" : ""} scored ·{" "}
                 {new Date(evaluation.created_at).toLocaleString("en-GB", {
                   day: "numeric",
@@ -286,7 +263,7 @@ export function RfpReevaluationSection({
                           marginRight: 6,
                         }}
                       >
-                        MANDATORY
+                        Must have
                       </span>
                     )}
                     {item.question_text}

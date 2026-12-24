@@ -5,6 +5,7 @@
 // The home page is about roofing tenders. Grant recommendations are on /my-grants;
 // the only grants here are deadlines on applications the business has started.
 
+import { POSTED_JOB_SOURCE } from "@/lib/posted-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { getRequestOrgId } from "@/lib/org";
 import { getIsOperator } from "@/lib/admin-auth";
@@ -23,7 +24,13 @@ import { tenderFilterFor, whyNot } from "@/lib/firm-jobs";
 import { listReopened, type Portal } from "@/lib/portals";
 import { getSupplierPack } from "@/lib/supplier-pack/data";
 import { reopenedFor } from "@/lib/supplier-pack/match";
-import { nextDate, nextMoment, ukDay, type NextDate } from "@/lib/bid-dates";
+import {
+  nextDate,
+  nextJobDate,
+  nextMoment,
+  ukDay,
+  type NextDate,
+} from "@/lib/bid-dates";
 import { getBidDates } from "@/lib/bid-dates-store";
 import { byDeadline, daysUntil } from "@/lib/dates";
 import {
@@ -35,6 +42,8 @@ import {
 const RECS_SAMPLE = 150;
 const RECS_TOP = 3;
 const GRANT_DEADLINE_WINDOW_DAYS = 14;
+/** How soon a date on a won job is worth a place on the home page. */
+const JOB_DATE_WINDOW_DAYS = 14;
 const CLOSING_MAX = 5;
 /** Enough to still find CLOSING_MAX after leaving out what doesn't suit the firm. */
 const CLOSING_SAMPLE = 60;
@@ -54,7 +63,7 @@ export interface RecommendedItem {
   href: string;
 }
 
-/** A bid the firm is writing. */
+/** A bid the firm is writing, or a job it won with a date coming up. */
 export interface CurrentBid {
   id: string;
   title: string;
@@ -62,6 +71,9 @@ export interface CurrentBid {
   daysLeft: number | null;
   /** A site visit or the like that comes before the deadline. */
   next: NextDate | null;
+  won: boolean;
+  /** Its answers are written on the job's own page. */
+  onJobPage?: boolean;
 }
 
 /** One row in "Closing soonest". */
@@ -157,15 +169,18 @@ async function tenderRecommendations(
 
 // ── Carry on ──────────────────────────────────────────────────────────────────
 
-/** Bids the firm is writing that can still be sent. */
+/**
+ * Bids the firm is writing that can still be sent, then jobs it has won with a date
+ * coming up or money overdue.
+ */
 async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
   const { data, error } = await getServiceSupabase()
     .from("bid_pipeline")
     .select(
-      "opportunity_id, status, opportunity:opportunities(title, buyer_name, deadline_at)",
+      "opportunity_id, status, opportunity:opportunities(title, buyer_name, deadline_at, source_name)",
     )
     .eq("org_id", orgId)
-    .in("status", ["in-progress", "awaiting-review"]);
+    .in("status", ["in-progress", "awaiting-review", "won"]);
   if (error) throw new Error(`Failed to load bids: ${error.message}`);
 
   const dates = await getBidDates(
@@ -174,7 +189,33 @@ async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
   ).catch(() => null);
   const today = ukDay();
 
-  return (data ?? [])
+  const won = (data ?? [])
+    .flatMap((row) => {
+      const o = Array.isArray(row.opportunity)
+        ? row.opportunity[0]
+        : row.opportunity;
+      const next = nextJobDate(
+        dates?.get(row.opportunity_id as string) ?? [],
+        today,
+      );
+      if (row.status !== "won" || !o || next?.days == null) return [];
+      if (next.days > JOB_DATE_WINDOW_DAYS) return [];
+      return [
+        {
+          id: row.opportunity_id as string,
+          title: o.title as string,
+          from: o.buyer_name as string | null,
+          daysLeft: null,
+          next,
+          won: true,
+        },
+      ];
+    })
+    .sort((a, b) => a.next.days! - b.next.days!)
+    .slice(0, RECS_TOP);
+
+  const writing = (data ?? [])
+    .filter((row) => row.status !== "won")
     .flatMap((row) => {
       const o = Array.isArray(row.opportunity)
         ? row.opportunity[0]
@@ -190,6 +231,8 @@ async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
           daysLeft,
           deadline: o.deadline_at as string | null,
           next: nextDate(dates?.get(row.opportunity_id as string) ?? [], today),
+          won: false,
+          onJobPage: o.source_name === POSTED_JOB_SOURCE,
         },
       ];
     })
@@ -200,6 +243,8 @@ async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
       ),
     )
     .slice(0, RECS_TOP);
+
+  return [...writing, ...won];
 }
 
 // ── Lists that opened again ───────────────────────────────────────────────────
@@ -371,6 +416,12 @@ export async function getHomeData(): Promise<HomeData> {
     hasAnyDraft: started ?? false,
   });
 
+  // A job the page already shows higher up isn't repeated under "Closing soonest".
+  const shown = new Set([
+    ...(currentBids ?? []).map((bid) => `/opportunities/${bid.id}`),
+    ...(recommendations ?? []).map((job) => job.href),
+  ]);
+
   return {
     isOperator,
     hasProfile: !!profile,
@@ -380,9 +431,9 @@ export async function getHomeData(): Promise<HomeData> {
     recommendations,
     closing:
       open &&
-      [...open.items, ...(grantsDue ?? [])].sort(
-        (a, b) => a.daysLeft - b.daysLeft,
-      ),
+      [...open.items, ...(grantsDue ?? [])]
+        .filter((item) => !shown.has(item.href))
+        .sort((a, b) => a.daysLeft - b.daysLeft),
     currentBids: currentBids ?? [],
     reopened: reopened ?? [],
     sources,

@@ -94,7 +94,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
         error?: string;
       };
       if (!res.ok) {
-        setError(body.error ?? "Failed to research buyer.");
+        setError(body.error ?? "We couldn't look them up. Please try again.");
       } else {
         setData(body);
       }
@@ -112,26 +112,29 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
       <div
         style={{
           display: "flex",
+          flexWrap: "wrap",
           alignItems: "center",
           justifyContent: "space-between",
           gap: 12,
-          marginBottom: 12,
+          marginBottom: started ? 12 : 0,
         }}
       >
-        <div>
-          <div className="eyebrow">Online research</div>
+        <div style={{ flex: "1 1 260px" }}>
+          <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>
+            Look them up online
+          </h2>
           <p style={{ fontSize: 14, color: "var(--muted)", marginTop: 2 }}>
-            Searches public web sources for the buyer and any people named in
-            the tender, with citations
+            What public websites say about the buyer and anyone named in the
+            tender, with links.
           </p>
         </div>
         {!started && (
           <button
-            className="btn primary"
+            className="btn"
             onClick={() => research()}
             style={{ flexShrink: 0 }}
           >
-            Research buyer online
+            Look them up
           </button>
         )}
         {started && !loading && (
@@ -140,22 +143,20 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
             onClick={() => research(true)}
             style={{ flexShrink: 0 }}
           >
-            Refresh
+            Look again
           </button>
         )}
       </div>
 
       {loading && (
-        <p style={{ fontSize: 15, color: "var(--muted)" }}>
-          Searching public sources…
-        </p>
+        <p style={{ fontSize: 15, color: "var(--muted)" }}>Searching…</p>
       )}
 
       {error && <p style={{ fontSize: 15, color: "var(--danger)" }}>{error}</p>}
 
       {!loading && started && data && !hasResults && (
         <p style={{ fontSize: 15, color: "var(--muted)" }}>
-          No reliable public information found for this buyer.
+          We couldn&apos;t find anything reliable about this buyer.
         </p>
       )}
 
@@ -172,7 +173,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
               marginBottom: 14,
             }}
           >
-            AI-researched from public sources — verify before relying on it in a
+            Written by AI from public websites. Check it before you use it in a
             bid.
           </div>
 
@@ -246,13 +247,6 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
             </div>
           ))}
         </>
-      )}
-
-      {!started && (
-        <p style={{ fontSize: 14, color: "var(--muted)" }}>
-          Uses live web search. Cached after the first run; use Refresh to
-          re-research.
-        </p>
       )}
     </div>
   );

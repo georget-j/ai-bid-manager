@@ -1,20 +1,30 @@
 "use client";
 
-// The dates to keep before the deadline. Read from the tender, or typed in.
+// The dates to keep before the deadline, read from the tender or typed in. Once the
+// bid is won, the dates on the job instead.
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
+  ALL_DATE_KINDS,
   DATE_KINDS,
+  JOB_DATE_KINDS,
   KIND_LABELS,
+  dateLabel,
+  datesOnceWon,
   formatAway,
   formatWhen,
   hasPassed,
   hasVisited,
+  isJobDate,
+  isOwed,
   sortDates,
   ukDay,
   type BidDate,
   type DateKind,
 } from "@/lib/bid-dates";
+import { parseValue } from "@/lib/own-jobs";
+import { JobDatesStart } from "./JobDatesStart";
 
 interface Form {
   /** Null when adding a new one. */
@@ -25,6 +35,8 @@ interface Form {
   /** Kept as it was unless the date changes. */
   end_date: string | null;
   at_time: string;
+  /** Pounds held back, as typed. */
+  amount: string;
 }
 
 const NEW: Form = {
@@ -34,11 +46,27 @@ const NEW: Form = {
   on_date: "",
   end_date: null,
   at_time: "",
+  amount: "",
 };
 
 const field = { display: "block", fontSize: 14, fontWeight: 500 } as const;
 
-export function BidDates({ opportunityId }: { opportunityId: string }) {
+export function BidDates({
+  opportunityId,
+  won,
+  hideEmpty = false,
+}: {
+  opportunityId: string;
+  /** Show nothing until there is a date, because another page asks for them. */
+  hideEmpty?: boolean;
+  /** Set once the bid is won. */
+  won?: {
+    /** The contract dates in the buyer's notice, or empty. */
+    suggested: { start: string; finish: string };
+    /** The firm wrote answers here, so it can look back at what it promised. */
+    hasAnswers: boolean;
+  };
+}) {
   const [dates, setDates] = useState<BidDate[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
@@ -91,10 +119,16 @@ export function BidDates({ opportunityId }: { opportunityId: string }) {
   async function save() {
     if (!form) return;
     const { id, ...fields } = form;
+    const amount = parseValue(fields.amount);
+    if (Number.isNaN(amount)) {
+      setProblem("Write how much as a number, such as 4,500.");
+      return;
+    }
     const saved = await send(id ? `/${id}` : "", id ? "PATCH" : "POST", {
       ...fields,
       label: fields.label.trim() || KIND_LABELS[fields.kind],
       at_time: fields.at_time || null,
+      amount: fields.kind === "retention" ? amount : null,
     });
     if (!saved || saved === true) return;
     put(saved);
@@ -121,6 +155,7 @@ export function BidDates({ opportunityId }: { opportunityId: string }) {
       on_date: date.on_date ?? "",
       end_date: date.end_date,
       at_time: date.at_time?.slice(0, 5) ?? "",
+      amount: date.amount ? Number(date.amount).toLocaleString("en-GB") : "",
     });
   }
 
@@ -132,10 +167,24 @@ export function BidDates({ opportunityId }: { opportunityId: string }) {
       </p>
     );
   }
-  if (!dates) return null;
+  if (!dates || (hideEmpty && dates.length === 0)) return null;
 
   const today = ukDay();
-  const sorted = sortDates(dates, today);
+  const inOrder = sortDates(
+    won ? datesOnceWon(dates, today) : dates.filter((d) => !isJobDate(d)),
+    today,
+  );
+  // Money that's overdue comes first.
+  const sorted = [
+    ...inOrder.filter((d) => isOwed(d, today)),
+    ...inOrder.filter((d) => !isOwed(d, today)),
+  ];
+  const starting = Boolean(won) && !dates.some(isJobDate);
+  const kinds = ALL_DATE_KINDS.filter(
+    (k) =>
+      k === "other" ||
+      (won ? JOB_DATE_KINDS : DATE_KINDS).some((known) => known === k),
+  );
   const toCome = sorted.some(
     (d) => d.on_date && !d.done_at && !hasPassed(d, today),
   );
@@ -146,6 +195,8 @@ export function BidDates({ opportunityId }: { opportunityId: string }) {
 
   function renderDate(d: BidDate, first: boolean) {
     const passed = hasPassed(d, today);
+    const owed = isOwed(d, today);
+    const label = dateLabel(d);
     const visit = d.kind === "site_visit";
     const mustGo = d.must_attend && !(visit && visited);
     const soon =
@@ -169,7 +220,7 @@ export function BidDates({ opportunityId }: { opportunityId: string }) {
           checked={Boolean(d.done_at)}
           disabled={busy}
           onChange={() => tick(d)}
-          aria-label={`Done: ${d.label}, ${formatWhen(d, today)}`}
+          aria-label={`Done: ${label}, ${formatWhen(d, today)}`}
           style={{ width: 22, height: 22, marginTop: 2, flexShrink: 0 }}
         />
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -181,7 +232,7 @@ export function BidDates({ opportunityId }: { opportunityId: string }) {
               textDecoration: d.done_at ? "line-through" : undefined,
             }}
           >
-            {d.label}
+            {label}
             {mustGo && !d.done_at && (
               <span
                 style={{
@@ -205,8 +256,11 @@ export function BidDates({ opportunityId }: { opportunityId: string }) {
               <span
                 style={{
                   color:
-                    soon || (passed && mustGo) ? "var(--danger)" : undefined,
-                  fontWeight: soon || (passed && mustGo) ? 600 : undefined,
+                    soon || owed || (passed && mustGo)
+                      ? "var(--danger)"
+                      : undefined,
+                  fontWeight:
+                    soon || owed || (passed && mustGo) ? 600 : undefined,
                 }}
               >
                 {" · "}
@@ -228,6 +282,17 @@ export function BidDates({ opportunityId }: { opportunityId: string }) {
             >
               Tick it if you did it. If you didn&apos;t, ask the buyer before
               you write any more.
+            </p>
+          )}
+          {owed && (
+            <p
+              style={{
+                fontSize: 14,
+                color: "var(--danger)",
+                margin: "4px 0 0",
+              }}
+            >
+              Tick it if you&apos;ve been paid. If you haven&apos;t, ask for it.
             </p>
           )}
           {!d.on_date && !d.done_at && (
@@ -259,7 +324,7 @@ export function BidDates({ opportunityId }: { opportunityId: string }) {
           type="button"
           className="btn ghost"
           onClick={() => edit(d)}
-          aria-label={`Change ${d.label}`}
+          aria-label={`Change ${label}`}
         >
           {d.on_date ? "Change" : "Add date"}
         </button>
@@ -271,15 +336,43 @@ export function BidDates({ opportunityId }: { opportunityId: string }) {
     <section className="card card-pad" aria-labelledby="bid-dates">
       <h2
         id="bid-dates"
-        style={{ fontSize: 18, fontWeight: 600, margin: "0 0 4px" }}
+        style={{
+          scrollMarginTop: 90,
+          fontSize: 18,
+          fontWeight: 600,
+          margin: "0 0 4px",
+        }}
       >
-        Dates to keep
+        {won ? "Key dates on this job" : "Dates to keep"}
       </h2>
-      {sorted.length === 0 ? (
+      {won?.hasAnswers && (
         <p style={{ fontSize: 15, color: "var(--ink-2)", margin: "0 0 12px" }}>
-          None yet. Check the tender for a site visit and a last day for
-          questions, and add them here.
+          You won this one. Before you start,{" "}
+          <Link
+            href={`/opportunities/${opportunityId}/rfp`}
+            style={{ color: "var(--accent)" }}
+          >
+            look back at what you promised
+          </Link>
+          .
         </p>
+      )}
+      {starting && (
+        <JobDatesStart
+          url={url}
+          suggested={won!.suggested}
+          onSaved={(saved) => setDates([...dates, ...saved])}
+        />
+      )}
+      {sorted.length === 0 ? (
+        !starting && (
+          <p
+            style={{ fontSize: 15, color: "var(--ink-2)", margin: "0 0 12px" }}
+          >
+            None yet. Check the tender for a site visit and a last day for
+            questions, and add them here.
+          </p>
+        )
       ) : (
         <ul style={{ listStyle: "none", margin: "0 0 8px", padding: 0 }}>
           {sorted.map((d, i) => renderDate(d, i === 0))}
@@ -293,7 +386,7 @@ export function BidDates({ opportunityId }: { opportunityId: string }) {
         </p>
       )}
 
-      {form ? (
+      {starting ? null : form ? (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -317,7 +410,7 @@ export function BidDates({ opportunityId }: { opportunityId: string }) {
               }
               style={{ marginTop: 4 }}
             >
-              {DATE_KINDS.map((k) => (
+              {kinds.map((k) => (
                 <option key={k} value={k}>
                   {KIND_LABELS[k]}
                 </option>
@@ -360,6 +453,17 @@ export function BidDates({ opportunityId }: { opportunityId: string }) {
               style={{ marginTop: 4 }}
             />
           </label>
+          {form.kind === "retention" && (
+            <label style={{ ...field, flex: "1 1 120px" }}>
+              How much, in pounds
+              <input
+                className="input"
+                value={form.amount}
+                onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                style={{ marginTop: 4 }}
+              />
+            </label>
+          )}
           <div
             style={{ display: "flex", flexWrap: "wrap", gap: 8, width: "100%" }}
           >
@@ -392,7 +496,7 @@ export function BidDates({ opportunityId }: { opportunityId: string }) {
             className="btn"
             onClick={() => {
               setProblem(null);
-              setForm(NEW);
+              setForm(won ? { ...NEW, kind: "retention" } : NEW);
             }}
           >
             Add a date

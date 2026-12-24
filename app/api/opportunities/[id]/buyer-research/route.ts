@@ -118,9 +118,10 @@ Keep it factual, specific, and actionable. UK public sector context. No fluff.`;
             .eq("id", opportunityId);
         }
       } catch (err) {
+        console.error("[buyer-research]", err);
         controller.enqueue(
           encoder.encode(
-            `\n[Error generating briefing: ${err instanceof Error ? err.message : "unknown error"}]`,
+            "\nWe couldn't finish this. Please try again in a minute.",
           ),
         );
       } finally {

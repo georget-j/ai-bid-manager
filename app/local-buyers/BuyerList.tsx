@@ -304,7 +304,7 @@ function BuyerRow({
         </div>
         <button
           type="button"
-          className="btn primary sm"
+          className="btn sm"
           aria-expanded={writing}
           aria-label={`Introduce yourself to ${buyer.name}`}
           onClick={() => setWriting((w) => !w)}

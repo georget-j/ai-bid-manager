@@ -81,11 +81,13 @@ function PortalList({
 
 export default async function MorePortalsPage() {
   const { portals, checkedOn } = await listPortals();
-  const checked = new Date(checkedOn).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const checked =
+    checkedOn &&
+    new Date(checkedOn).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
   return (
     <div style={{ maxWidth: 760 }}>
       <div
@@ -166,8 +168,8 @@ export default async function MorePortalsPage() {
         </div>
       </section>
       <p style={{ fontSize: 14, color: "var(--muted)" }}>
-        Links last checked {checked}. Confirm the details on each site before
-        you apply.
+        {checked && `Links last checked ${checked}. `}Check the details on each
+        site before you apply.
       </p>
     </div>
   );

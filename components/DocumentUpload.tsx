@@ -121,18 +121,6 @@ const STATUS_BADGE: Record<ItemStatus, { label: string; className: string }> = {
   },
 };
 
-const FORMAT_CHIPS = [
-  { label: "TXT", className: "bg-gray-100 text-gray-600" },
-  { label: "MD", className: "bg-gray-100 text-gray-600" },
-  { label: "PDF", className: "bg-blue-50 text-blue-600" },
-  { label: "DOCX", className: "bg-blue-50 text-blue-600" },
-  { label: "Photos", className: "bg-amber-50 text-amber-700" },
-  { label: "CSV", className: "bg-green-50 text-green-700" },
-  { label: "XLSX", className: "bg-green-50 text-green-700" },
-  { label: "HTML", className: "bg-purple-50 text-purple-700" },
-  { label: "JSON", className: "bg-purple-50 text-purple-700" },
-];
-
 export function DocumentUpload({
   onSuccess,
   defaultClientId,
@@ -373,30 +361,14 @@ export function DocumentUpload({
           }}
         />
         <p className="text-sm text-gray-600">
-          Drop files here or click to browse — several at once is fine
+          Tap to choose files, or drop them here. You can add several at once.
         </p>
-        {compact ? (
-          <p className="text-xs text-gray-400 mt-2">
-            PDF, Word, Excel or a clear photo · up to 5 MB each
-          </p>
-        ) : (
-          <>
-            <div className="flex flex-wrap gap-1.5 justify-center mt-3">
-              {FORMAT_CHIPS.map((chip) => (
-                <span
-                  key={chip.label}
-                  className={`px-2 py-0.5 rounded text-xs font-medium ${chip.className}`}
-                >
-                  {chip.label}
-                </span>
-              ))}
-            </div>
-            <p className="text-xs text-gray-400 mt-2">
-              Up to 5 MB each. For a photo, we keep the words we read from it,
-              not the picture.
-            </p>
-          </>
-        )}
+        <p className="text-xs text-gray-500 mt-2">
+          PDF, Word, Excel or a clear photo, up to 5 MB each
+          {!compact &&
+            ". For a photo, we keep the words we read from it, not the picture"}
+          .
+        </p>
       </div>
 
       {/* Per-file status list */}

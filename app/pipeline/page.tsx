@@ -4,7 +4,13 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { BID_STAGES, bidStage } from "@/lib/bid-stages";
 import { byDeadline, daysUntil, formatDaysLeft } from "@/lib/dates";
-import { formatNext, nextMoment, type NextDate } from "@/lib/bid-dates";
+import {
+  formatNext,
+  formatNextJobDate,
+  nextMoment,
+  type NextDate,
+} from "@/lib/bid-dates";
+import { hasResult, resultsLine, type BidResult } from "@/lib/bid-results";
 import { ownJobLabel, type OwnJobDetails } from "@/lib/own-jobs";
 import type { BidPipelineStatus } from "@/lib/procurement/types";
 
@@ -19,11 +25,21 @@ interface Bid {
     deadline_at: string | null;
     /** Set when the firm added the job itself. */
     own_job: OwnJobDetails | null;
+    /** The buyer has named the winner. */
+    awarded: boolean;
+    /** A customer posted it here, so it's priced on the job's own page. */
+    posted: boolean;
   } | null;
+  /** What the firm wrote down about a bid it lost. */
+  result: BidResult | null;
+  /** The customer who posted it has given the firm their name and number. */
+  has_customer_details: boolean;
+  /** The firm has put in dates for a job it won. */
+  has_job_dates: boolean;
   question_count: number;
   answered_count: number;
   first_matrix_id: string | null;
-  /** A site visit or the like that comes before the deadline. */
+  /** A site visit or the like before the deadline, or what's next on a won job. */
   next_date: NextDate | null;
   /** Must-haves the firm falls short on. */
   short_count: number;
@@ -75,6 +91,8 @@ export default function MyBidsPage() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [rowError, setRowError] = useState<string | null>(null);
+  /** Marked as lost just now, so they stay in view with what to do next. */
+  const [justLost, setJustLost] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -103,6 +121,13 @@ export default function MyBidsPage() {
     }).catch(() => null);
     if (res?.ok) {
       setBids((all) => all.map((b) => (b.id === id ? { ...b, status } : b)));
+      setJustLost((ids) =>
+        status === "lost" ? [...ids, id] : ids.filter((x) => x !== id),
+      );
+      // Which date comes next depends on whether the bid is won.
+      await getJson<{ items: Bid[] }>("/api/pipeline")
+        .then(({ items }) => setBids(items))
+        .catch(() => {});
     } else {
       setRowError(id);
     }
@@ -133,14 +158,25 @@ export default function MyBidsPage() {
 
   const shown = bids.filter((b) => !clientId || b.client_id === clientId);
   const current = shown
-    .filter((b) => !bidStage(b.status).done)
+    .filter((b) => !bidStage(b.status).done || justLost.includes(b.id))
     .sort((a, b) =>
       byDeadline(
         nextMoment(a.opportunity?.deadline_at, a.next_date),
         nextMoment(b.opportunity?.deadline_at, b.next_date),
       ),
     );
-  const finished = shown.filter((b) => bidStage(b.status).done);
+  // A won job stays in view until its last date has gone.
+  const won = shown
+    .filter((b) => b.status === "won" && (b.next_date || !b.has_job_dates))
+    .sort(
+      (a, b) =>
+        (a.next_date?.days ?? Infinity) - (b.next_date?.days ?? Infinity) || 0,
+    );
+  const finished = shown.filter(
+    (b) =>
+      bidStage(b.status).done && !won.includes(b) && !justLost.includes(b.id),
+  );
+  const results = resultsLine(shown);
   const onBoard = new Set(bids.map((b) => b.opportunity_id));
   const forms = drafts.filter(
     (d) => !d.grant_id && !(d.opportunity_id && onBoard.has(d.opportunity_id)),
@@ -150,6 +186,11 @@ export default function MyBidsPage() {
   function renderBid(bid: Bid, first: boolean) {
     const stage = bidStage(bid.status);
     const started = bid.question_count > 0;
+    // A job the firm added, with no questions, may only need a quote. That's on
+    // the job's own page, and writing one moves it to this stage.
+    const posted = Boolean(bid.opportunity?.posted);
+    const pricing = posted || (Boolean(bid.opportunity?.own_job) && !started);
+    const begun = started || (pricing && stage.key === "in-progress");
     const deadline = bid.opportunity?.deadline_at;
     const days = deadline ? daysUntil(deadline) : null;
     const client = clients.find((c) => c.id === bid.client_id);
@@ -200,6 +241,59 @@ export default function MyBidsPage() {
               </>
             )}
           </div>
+          {bid.has_customer_details && stage.key !== "lost" && (
+            <Link
+              href={`/opportunities/${bid.opportunity_id}`}
+              style={{ ...meta, color: "var(--accent)", fontWeight: 600 }}
+            >
+              {stage.key === "won"
+                ? "They chose you. See how to reach them"
+                : "They've shared their details with you"}
+            </Link>
+          )}
+          {stage.key === "submitted" && bid.opportunity?.awarded && !posted && (
+            <div style={{ ...meta, color: "var(--ink)", fontWeight: 600 }}>
+              The buyer has announced the result.{" "}
+              <Link
+                href={`/opportunities/${bid.opportunity_id}`}
+                style={{ color: "var(--accent)" }}
+              >
+                Did you win?
+              </Link>
+            </div>
+          )}
+          {stage.key === "won" && bid.next_date && (
+            <div
+              style={{
+                ...meta,
+                color:
+                  (bid.next_date.days ?? 0) <= 7
+                    ? "var(--danger)"
+                    : "var(--ink-2)",
+                fontWeight: 600,
+              }}
+            >
+              {formatNextJobDate(bid.next_date)}
+            </div>
+          )}
+          {stage.key === "won" && !bid.has_job_dates && (
+            <Link
+              href={`/opportunities/${bid.opportunity_id}#bid-dates`}
+              className="btn"
+              style={{ marginTop: 8 }}
+            >
+              Add the key dates
+            </Link>
+          )}
+          {stage.key === "lost" && !posted && !hasResult(bid.result) && (
+            <Link
+              href={`/opportunities/${bid.opportunity_id}#result`}
+              className="btn"
+              style={{ marginTop: 8 }}
+            >
+              Find out why
+            </Link>
+          )}
           {!stage.done && stage.key !== "submitted" && bid.next_date && (
             <div
               style={{
@@ -230,10 +324,14 @@ export default function MyBidsPage() {
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           {(stage.key === "new-match" || stage.key === "in-progress") && (
             <Link
-              href={`/opportunities/${bid.opportunity_id}/rfp`}
-              className={started ? "btn primary" : "btn"}
+              href={
+                pricing
+                  ? `/opportunities/${bid.opportunity_id}`
+                  : `/opportunities/${bid.opportunity_id}/rfp`
+              }
+              className={begun ? "btn primary" : "btn"}
             >
-              {started ? "Carry on" : "Start"}
+              {begun ? "Carry on" : "Start"}
             </Link>
           )}
           <select
@@ -345,6 +443,15 @@ export default function MyBidsPage() {
         </div>
       )}
 
+      {won.length > 0 && (
+        <section style={{ marginBottom: 24 }}>
+          <h2 className="section-title">Jobs you&apos;ve won</h2>
+          <div className="card">
+            {won.map((bid, i) => renderBid(bid, i === 0))}
+          </div>
+        </section>
+      )}
+
       {forms.length > 0 && !clientId && (
         <section style={{ marginBottom: 24 }}>
           <h2 className="section-title">Other forms</h2>
@@ -377,6 +484,18 @@ export default function MyBidsPage() {
       {finished.length > 0 && (
         <details className="card fold">
           <summary>Finished ({finished.length})</summary>
+          {results && (
+            <p
+              style={{
+                fontSize: 15,
+                color: "var(--ink-2)",
+                margin: 0,
+                padding: "0 20px 14px",
+              }}
+            >
+              {results}
+            </p>
+          )}
           {finished.map((bid) => renderBid(bid, false))}
         </details>
       )}

@@ -9,6 +9,7 @@ import { getIsOperator } from "@/lib/admin-auth";
 import type { OpportunityRow } from "@/lib/procurement/types";
 import { EmailAlerts } from "@/components/EmailAlerts";
 import { focusNote } from "@/lib/focus";
+import { POSTED_JOB_SOURCE, postedBy } from "@/lib/posted-jobs";
 import { tenderFilterFor, whyNot } from "@/lib/firm-jobs";
 import { getRequestOrgId } from "@/lib/org";
 import { daysUntil, formatDaysLeft } from "@/lib/dates";
@@ -97,7 +98,9 @@ export async function TenderBrowser({
   const stage = params.stage ?? "";
   const region = params.region ?? "";
   const buyer = params.buyer ?? "";
-  const source = params.source ?? "";
+  // On Find work, ?posted=1 shows only what customers posted here themselves.
+  const posted = roofingOnly && params.posted === "1";
+  const source = posted ? POSTED_JOB_SOURCE : (params.source ?? "");
   const sector = params.sector ?? "";
   const valueMin = params.valueMin ?? "";
   const valueMax = params.valueMax ?? "";
@@ -158,7 +161,8 @@ export async function TenderBrowser({
     if (stage) qs.set("stage", stage);
     if (region) qs.set("region", region);
     if (buyer) qs.set("buyer", buyer);
-    if (source) qs.set("source", source);
+    if (posted) qs.set("posted", "1");
+    else if (source) qs.set("source", source);
     if (sector) qs.set("sector", sector);
     if (valueMin) qs.set("valueMin", valueMin);
     if (valueMax) qs.set("valueMax", valueMax);
@@ -170,6 +174,7 @@ export async function TenderBrowser({
 
   /** One entry for each filter in use, with a link that takes it off. */
   const applied = [
+    { key: "posted", label: posted && "Posted here by customers" },
     { key: "search", label: search && `“${search}”` },
     { key: "region", label: region },
     {
@@ -251,8 +256,14 @@ export async function TenderBrowser({
         <p className="subtitle">
           {roofingOnly ? (
             <>
-              Open roofing jobs from councils and other public buyers, soonest
-              deadline first. You can also see{" "}
+              Open roofing jobs, soonest deadline first. You can also see{" "}
+              <Link
+                href="/opportunities?posted=1"
+                style={{ color: "var(--accent)" }}
+              >
+                only jobs customers posted here
+              </Link>{" "}
+              or{" "}
               <Link href="/local-buyers" style={{ color: "var(--accent)" }}>
                 jobs coming up
               </Link>
@@ -275,6 +286,7 @@ export async function TenderBrowser({
 
       {/* Filters */}
       <form method="GET" style={{ marginBottom: 20 }}>
+        {posted && <input type="hidden" name="posted" value="1" />}
         <div
           style={{
             display: "flex",
@@ -442,8 +454,8 @@ export async function TenderBrowser({
       >
         <span style={{ fontSize: 15, color: "var(--muted)" }}>
           {total === 0
-            ? "No tenders found"
-            : `${status ? "" : "About "}${total.toLocaleString()} tender${total === 1 ? "" : "s"} · showing ${rangeStart.toLocaleString()}–${rangeEnd.toLocaleString()}`}
+            ? `No ${roofingOnly ? "jobs" : "tenders"} found`
+            : `${status ? "" : "About "}${total.toLocaleString()} ${roofingOnly ? "job" : "tender"}${total === 1 ? "" : "s"}${totalPages > 1 ? ` · showing ${rangeStart.toLocaleString()}–${rangeEnd.toLocaleString()}` : ""}`}
         </span>
         {isOperator && (
           <Link
@@ -471,7 +483,7 @@ export async function TenderBrowser({
           }}
         >
           <p style={{ fontSize: 15, color: "var(--danger)" }}>
-            Error loading tenders: {fetchError}
+            We couldn&apos;t load these. Refresh the page to try again.
           </p>
         </div>
       )}
@@ -490,11 +502,13 @@ export async function TenderBrowser({
               marginBottom: 12,
             }}
           >
-            {hasFilters
-              ? "No tenders match your filters."
-              : roofingOnly
-                ? "No open roofing tenders right now."
-                : "No tenders yet."}
+            {posted
+              ? "No customers have a job open here right now."
+              : hasFilters
+                ? "No tenders match your filters."
+                : roofingOnly
+                  ? "No open roofing tenders right now."
+                  : "No tenders yet."}
           </p>
           <p
             style={{
@@ -604,6 +618,8 @@ export async function TenderBrowser({
                     <div style={{ fontSize: 14, color: "var(--muted)" }}>
                       {[
                         opp.buyer_name,
+                        opp.source_name === POSTED_JOB_SOURCE &&
+                          `Posted here by ${postedBy(opp.notice_type)}`,
                         opp.region && placeLabel(opp),
                         !roofingOnly &&
                           opp.procurement_stage &&

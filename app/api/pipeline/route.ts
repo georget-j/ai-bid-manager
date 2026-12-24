@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase";
-import { nextDate, ukDay } from "@/lib/bid-dates";
+import { isJobDate, nextDate, nextJobDate, ukDay } from "@/lib/bid-dates";
 import { getBidDates } from "@/lib/bid-dates-store";
 import { checkMustHaves, type MustHaveRow } from "@/lib/must-haves";
 import { getOrgProfile } from "@/lib/procurement/data";
+import { isAwarded } from "@/lib/bid-results";
+import { POSTED_JOB_SOURCE } from "@/lib/posted-jobs";
+import { getCustomerNews } from "@/lib/posted-jobs-store";
 
 export async function GET() {
   const orgId = await getRequestOrgId();
@@ -28,7 +31,8 @@ export async function GET() {
       *,
       opportunity:opportunities (
         id, title, buyer_name, region, deadline_at, value_amount,
-        value_currency, procurement_stage, status, own_job
+        value_currency, procurement_stage, status, own_job, source_name,
+        replaced_reason
       )
     `,
     )
@@ -54,26 +58,31 @@ export async function GET() {
   }
 
   // What each bid needs next, all read at once
-  const [{ data: qRows }, { data: mRows }, dates, profile] = await Promise.all([
-    supabase
-      .from("opportunity_questions")
-      .select(
-        "id, opportunity_id, answer_status, question_class, must_haves, must_answers",
-      )
-      .eq("org_id", orgId)
-      .in("opportunity_id", oppIds),
-    supabase
-      .from("compliance_matrices")
-      .select("opportunity_id, id")
-      .eq("org_id", orgId)
-      .in("opportunity_id", oppIds),
-    // My bids is still useful without its dates.
-    getBidDates(orgId, oppIds).catch((err) => {
-      console.error("[dates]", err);
-      return null;
-    }),
-    getOrgProfile(orgId).catch(() => null),
-  ]);
+  const [{ data: qRows }, { data: mRows }, dates, profile, news] =
+    await Promise.all([
+      supabase
+        .from("opportunity_questions")
+        .select(
+          "id, opportunity_id, answer_status, question_class, must_haves, must_answers",
+        )
+        .eq("org_id", orgId)
+        .in("opportunity_id", oppIds),
+      supabase
+        .from("compliance_matrices")
+        .select("opportunity_id, id")
+        .eq("org_id", orgId)
+        .in("opportunity_id", oppIds),
+      // My bids is still useful without its dates.
+      getBidDates(orgId, oppIds).catch((err) => {
+        console.error("[dates]", err);
+        return null;
+      }),
+      getOrgProfile(orgId).catch(() => null),
+      getCustomerNews(orgId).catch((err) => {
+        console.error("[posted-jobs]", err);
+        return [];
+      }),
+    ]);
   const today = ukDay();
 
   // Aggregate question counts by opportunity
@@ -115,12 +124,21 @@ export async function GET() {
           profile,
           { today, deadline: item.opportunity?.deadline_at ?? null },
         );
+    const jobDates = dates?.get(item.opportunity_id as string) ?? [];
     return {
       ...item,
-      next_date: nextDate(
-        dates?.get(item.opportunity_id as string) ?? [],
+      opportunity: item.opportunity && {
+        ...item.opportunity,
+        awarded: isAwarded(item.opportunity),
+        posted: item.opportunity.source_name === POSTED_JOB_SOURCE,
+      },
+      next_date: (item.status === "won" ? nextJobDate : nextDate)(
+        jobDates,
         today,
       ),
+      has_customer_details: news.some((n) => n.job_id === item.opportunity_id),
+      // When the dates can't be read, don't ask for them again.
+      has_job_dates: !dates || jobDates.some(isJobDate),
       short_count: (mustHaves ?? []).filter((m) => m.status === "short").length,
       question_count: qData?.total ?? 0,
       answered_count: qData?.answered ?? 0,

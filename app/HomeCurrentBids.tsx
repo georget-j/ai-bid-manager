@@ -1,8 +1,9 @@
-// "Carry on" on the home page: the bids this firm is part way through.
+// "Carry on" on the home page: the bids this firm is part way through, and
+// jobs it has won with a date coming up.
 
 import Link from "next/link";
 import type { CurrentBid } from "./home-data";
-import { formatNext } from "@/lib/bid-dates";
+import { formatNext, formatNextJobDate } from "@/lib/bid-dates";
 import { formatDaysLeft } from "@/lib/dates";
 
 export function HomeCurrentBids({ bids }: { bids: CurrentBid[] }) {
@@ -14,7 +15,7 @@ export function HomeCurrentBids({ bids }: { bids: CurrentBid[] }) {
         {bids.map((bid) => (
           <Link
             key={bid.id}
-            href={`/opportunities/${bid.id}/rfp`}
+            href={`/opportunities/${bid.id}${bid.won || bid.onJobPage ? "" : "/rfp"}`}
             className="row-link"
           >
             <span className="row-main">
@@ -29,7 +30,9 @@ export function HomeCurrentBids({ bids }: { bids: CurrentBid[] }) {
                         : undefined
                     }
                   >
-                    {formatNext(bid.next)}
+                    {bid.won
+                      ? formatNextJobDate(bid.next)
+                      : formatNext(bid.next)}
                   </span>
                 </div>
               )}

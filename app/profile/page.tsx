@@ -8,7 +8,7 @@
 // Completeness comes from lib/setup-flow.ts (the same numbers as the home
 // checklist); all form/state conversions live in ./form-state.ts.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ProfileAiFill } from "@/components/ProfileAiFill";
 import { TRADES, selectedTrades, toggleTrade } from "@/lib/trades";
@@ -38,6 +38,7 @@ import {
   newProfileForm,
   formToCompleteness,
   formToPayload,
+  DELIVERY_MODELS,
   rowToForm,
   splitTags,
   ORG_TYPES,
@@ -75,13 +76,13 @@ export default function ProfilePage() {
       .catch(() => setLoading(false));
   }, []);
 
-  // The grant pages link to a section inside "More details", so open it.
-  const moreRef = useRef<HTMLDetailsElement>(null);
+  // Other pages link to sections that are shut, so open the one asked for.
   useEffect(() => {
-    if (loading || !window.location.hash || !moreRef.current) return;
+    if (loading || !window.location.hash) return;
     const target = document.getElementById(window.location.hash.slice(1));
-    if (!target || !moreRef.current.contains(target)) return;
-    moreRef.current.open = true;
+    const section = target?.closest("details");
+    if (!target || !section) return;
+    section.open = true;
     target.scrollIntoView();
   }, [loading]);
 
@@ -343,7 +344,6 @@ export default function ProfilePage() {
 
         {!inSetup && (
           <details
-            ref={moreRef}
             className="fold"
             style={{ borderTop: "1px solid var(--border)" }}
           >
@@ -351,83 +351,11 @@ export default function ProfilePage() {
               More details (optional). Useful for bigger contracts
             </summary>
 
-            <SectionCard title="Type of business">
-              <SelectField
-                label="Organisation type"
-                value={form.organisation_type}
-                onChange={(v) => update({ organisation_type: v })}
-                options={ORG_TYPES.map((t) => ({ value: t, label: t }))}
-                placeholder="Select type…"
-              />
-            </SectionCard>
-
-            <SectionCard
-              title="Your trade"
-              hint="Roofing is picked for you. If you also want work in other trades, pick those too. This fills in the services, keywords and CPV codes below, which you can edit."
-            >
-              <ChipToggleGroup
-                label="Trades"
-                options={TRADES.map((t) => t.label)}
-                selected={selectedTrades(splitTags(form.cpv_codes)).map(
-                  (t) => t.label,
-                )}
-                onToggle={(label) => {
-                  const trade = TRADES.find((t) => t.label === label);
-                  if (!trade) return;
-                  const next = toggleTrade(
-                    {
-                      cpv_codes: splitTags(form.cpv_codes),
-                      services: splitTags(form.services),
-                      keywords: splitTags(form.keywords),
-                    },
-                    trade.id,
-                  );
-                  update({
-                    cpv_codes: next.cpv_codes.join(", "),
-                    services: next.services.join(", "),
-                    keywords: next.keywords.join(", "),
-                  });
-                }}
-              />
-            </SectionCard>
-
             <RegisteredDetailsSection
               form={form}
               update={update}
               tick={ticks.registered}
             />
-
-            {/* Services and discovery */}
-            <SectionCard title="Services and discovery" tick={ticks.services}>
-              <TagInput
-                label="Sectors"
-                hint="Industries you serve. Matched against opportunity titles and descriptions."
-                value={form.sectors}
-                onChange={(v) => update({ sectors: v })}
-                placeholder="e.g. Schools, Local government, Social housing"
-              />
-              <TagInput
-                label="Services"
-                hint="What your organisation delivers. Used for keyword matching."
-                value={form.services}
-                onChange={(v) => update({ services: v })}
-                placeholder="e.g. Flat roofing, roof repairs, guttering"
-              />
-              <TagInput
-                label="Keywords"
-                hint="Additional search terms to match opportunity titles and descriptions."
-                value={form.keywords}
-                onChange={(v) => update({ keywords: v })}
-                placeholder="e.g. re-roof, single ply, skylight"
-              />
-              <TagInput
-                label="CPV codes"
-                hint="Common Procurement Vocabulary codes. 8-digit codes, comma-separated."
-                value={form.cpv_codes}
-                onChange={(v) => update({ cpv_codes: v })}
-                placeholder="e.g. 45261000, 45261210"
-              />
-            </SectionCard>
 
             {/* Capacity and people */}
             <CapacityPeopleSection
@@ -463,24 +391,116 @@ export default function ProfilePage() {
             />
 
             {/* Buyer preferences */}
-            <SectionCard
-              title="Buyer preferences and exclusions"
-              tick={ticks.buyers}
-            >
+            <SectionCard title="Buyers" tick={ticks.buyers}>
               <TagInput
-                label="Preferred buyers"
-                hint="Boost fit score when these buyers publish opportunities."
+                label="Buyers you like working for"
+                hint="We put their jobs higher in Best for you."
                 value={form.preferred_buyers}
                 onChange={(v) => update({ preferred_buyers: v })}
                 placeholder="e.g. Leeds City Council, a local housing association"
               />
               <TagInput
-                label="Excluded buyers"
-                hint="We leave out jobs from these buyers."
+                label="Buyers to leave out"
+                hint="We won't suggest their jobs."
                 value={form.excluded_buyers}
                 onChange={(v) => update({ excluded_buyers: v })}
-                placeholder="e.g. Specific council, competitor authority"
+                placeholder="e.g. a council you don't want to work for"
               />
+            </SectionCard>
+          </details>
+        )}
+
+        {!inSetup && (
+          <details
+            className="fold"
+            style={{ borderTop: "1px solid var(--border)" }}
+          >
+            <summary>Other trades, search words and grants</summary>
+
+            <SectionCard
+              title="Your trade"
+              hint="Roofing is picked for you. If you also want work in other trades, pick those too. This fills in the search words below, which you can edit."
+            >
+              <ChipToggleGroup
+                label="Trades"
+                options={TRADES.map((t) => t.label)}
+                selected={selectedTrades(splitTags(form.cpv_codes)).map(
+                  (t) => t.label,
+                )}
+                onToggle={(label) => {
+                  const trade = TRADES.find((t) => t.label === label);
+                  if (!trade) return;
+                  const next = toggleTrade(
+                    {
+                      cpv_codes: splitTags(form.cpv_codes),
+                      services: splitTags(form.services),
+                      keywords: splitTags(form.keywords),
+                    },
+                    trade.id,
+                  );
+                  update({
+                    cpv_codes: next.cpv_codes.join(", "),
+                    services: next.services.join(", "),
+                    keywords: next.keywords.join(", "),
+                  });
+                }}
+              />
+            </SectionCard>
+
+            {/* Services and discovery */}
+            <SectionCard title="Search words" tick={ticks.services}>
+              <TagInput
+                label="Kinds of customer"
+                hint="Who you work for. We look for these words in each job."
+                value={form.sectors}
+                onChange={(v) => update({ sectors: v })}
+                placeholder="e.g. Schools, Local government, Social housing"
+              />
+              <TagInput
+                label="Work you do"
+                hint="We look for these words in each job."
+                value={form.services}
+                onChange={(v) => update({ services: v })}
+                placeholder="e.g. Flat roofing, roof repairs, guttering"
+              />
+              <TagInput
+                label="Other words to look for"
+                hint="Anything else a job you want might mention."
+                value={form.keywords}
+                onChange={(v) => update({ keywords: v })}
+                placeholder="e.g. re-roof, single ply, skylight"
+              />
+              <TagInput
+                label="Notice codes (CPV)"
+                hint="The 8-digit codes buyers file work under. Picking your trade fills these in."
+                value={form.cpv_codes}
+                onChange={(v) => update({ cpv_codes: v })}
+                placeholder="e.g. 45261000, 45261210"
+              />
+            </SectionCard>
+
+            <SectionCard title="Type of business">
+              <SelectField
+                label="Organisation type"
+                value={form.organisation_type}
+                onChange={(v) => update({ organisation_type: v })}
+                options={ORG_TYPES.map((t) => ({ value: t, label: t }))}
+                placeholder="Select type…"
+              />
+              <div style={{ marginTop: 20 }}>
+                <ChipToggleGroup
+                  label="How you work"
+                  options={DELIVERY_MODELS}
+                  selected={splitTags(form.delivery_models)}
+                  onToggle={(model) => {
+                    const current = splitTags(form.delivery_models);
+                    const next = current.includes(model)
+                      ? current.filter((m) => m !== model)
+                      : [...current, model];
+                    update({ delivery_models: next.join(", ") });
+                  }}
+                />
+              </div>
             </SectionCard>
 
             {/* Grant eligibility */}
@@ -488,7 +508,7 @@ export default function ProfilePage() {
               title="Grants (optional)"
               tick={ticks.grants}
               anchorId="grant-eligibility"
-              hint="Skip this unless you also apply for grants. We use it to check which grants you can apply for and how well each one matches you. Your legal form and company number live under Registered details above."
+              hint="Skip this unless you also apply for grants. We use it to check which grants you can apply for and how well each one matches you. Your legal form and company number are under More details."
             >
               <div
                 style={{
