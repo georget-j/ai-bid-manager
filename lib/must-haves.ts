@@ -9,6 +9,7 @@
 import {
   normaliseInsurance,
   type InsuranceLine,
+  type ManufacturerApproval,
   type OrganisationProfileRow,
 } from "@/lib/procurement/types";
 
@@ -62,6 +63,7 @@ type Firm = Pick<
   | "accreditations"
   | "certifications"
   | "memberships"
+  | "manufacturer_approvals"
 >;
 
 const COVER: Partial<Record<MustHaveKind, string>> = {
@@ -102,6 +104,32 @@ function holds(held: string[], wanted: string): boolean {
     if (words.every((w) => has.has(w))) return true;
     return (
       words.includes("ssip") && SSIP.some((s) => ` ${h} `.includes(` ${s} `))
+    );
+  });
+}
+
+/** Words in "Bauder approved installer" that don't say whose approval it is. */
+const APPROVAL_WORDS = new Set(
+  "approved approval certified certificate certification accredited accreditation authorised registered recognised trained installer installers contractor contractors applicator applicators partner manufacturer manufacturers scheme status by for of the a an or and to install roofing roof roofs system systems".split(
+    " ",
+  ),
+);
+
+/** The firm's approval that fits, when the tender names the manufacturer. */
+function approvalFor(
+  approvals: ManufacturerApproval[],
+  wanted: string,
+): ManufacturerApproval | undefined {
+  const words = plain(wanted)
+    .split(" ")
+    .filter((w) => w && !APPROVAL_WORDS.has(w));
+  if (words.length === 0) return undefined;
+  return approvals.find((a) => {
+    const maker = plain(a.manufacturer).split(" ");
+    const has = new Set([...maker, ...plain(a.system ?? "").split(" ")]);
+    return (
+      maker.some((w) => !APPROVAL_WORDS.has(w) && words.includes(w)) &&
+      words.every((w) => has.has(w))
     );
   });
 }
@@ -200,9 +228,23 @@ function judge(
     ]
       .filter((h) => !NOT_HELD.test(h))
       .map(plain);
-    return m.names.some((n) => holds(held, n))
-      ? { status: "meets", detail: "It's in My business." }
-      : { status: "check", detail: "It isn't in My business." };
+    if (m.names.some((n) => holds(held, n))) {
+      return { status: "meets", detail: "It's in My business." };
+    }
+    const approvals = m.names.flatMap(
+      (n) => approvalFor(firm?.manufacturer_approvals ?? [], n) ?? [],
+    );
+    const current = approvals.find(
+      (a) => !a.expires_at || a.expires_at.slice(0, 10) >= today,
+    );
+    if (current) return { status: "meets", detail: "It's in My business." };
+    return {
+      status: "check",
+      detail:
+        approvals.length > 0
+          ? "The approval you gave us has run out. Have you renewed it?"
+          : "It isn't in My business.",
+    };
   }
   return { status: "check", detail: null };
 }

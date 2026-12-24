@@ -186,7 +186,7 @@ describe("branding", () => {
   it("only accepts a PNG, and never stretches it", () => {
     expect(readPng(PNG)).toMatchObject({ width: 1, height: 1 });
     expect(readPng(new Uint8Array(40))).toBeNull();
-    expect(fitLogo({ png: PNG, width: 400, height: 100 }, 200, 90)).toEqual({
+    expect(fitLogo({ width: 400, height: 100 }, 200, 90)).toEqual({
       width: 200,
       height: 50,
     });

@@ -18,10 +18,40 @@ export function jobLine(job: PastJob): string {
     .join(", ")}.`;
 }
 
-export function packFacts(pack: SupplierPack): string[] {
+/** Everything we know about a job, for a draft to choose from. */
+function jobFact(job: PastJob): string {
+  const end = (text: string) => text.trim().replace(/[.\s]*$/, ".");
+  return [
+    jobLine(job),
+    job.building && `Building: ${end(job.building)}`,
+    job.listing && `${job.listing} building.`,
+    job.roof && `Roof and materials: ${end(job.roof)}`,
+    job.architect && `Architect or surveyor: ${end(job.architect)}`,
+    job.problem && `A problem and how we dealt with it: ${end(job.problem)}`,
+    job.quote &&
+      `What the client said: "${job.quote}"${job.quote_by ? `, ${end(job.quote_by)}` : ""}`,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s*\n\s*/g, " ");
+}
+
+/** The jobs picked for a bid, in the order they were picked. */
+export function pickJobs(jobs: PastJob[], ids: string[]): PastJob[] {
+  return ids.flatMap((id) => jobs.find((job) => job.id === id) ?? []);
+}
+
+export function packFacts(
+  pack: SupplierPack,
+  shownJobs: string[] = [],
+): string[] {
+  const shown = pickJobs(pack.past_jobs, shownJobs);
   return [
     // The client's contact is left out: it belongs only where a buyer asks.
-    ...pack.past_jobs.map((job) => `Past job: ${jobLine(job)}`),
+    // Once the firm picks jobs for a bid, its answers don't mention the others.
+    ...(shown.length > 0 ? shown : pack.past_jobs).map(
+      (job) => `Past job: ${jobFact(job)}`,
+    ),
     ...(pack.reportable_accidents != null
       ? [
           `Accidents reported to the HSE in the last three years: ${pack.reportable_accidents}.`,
@@ -39,9 +69,11 @@ export function packFacts(pack: SupplierPack): string[] {
 export function firmChunk(
   profile: OrganisationProfileRow | null,
   pack: SupplierPack,
+  /** Ids of the past jobs picked for this bid. None means any of them. */
+  shownJobs: string[] = [],
 ): RetrievedChunk | null {
   const chunk = profileChunk(profile);
-  const facts = packFacts(pack);
+  const facts = packFacts(pack, shownJobs);
   if (!chunk || facts.length === 0) return chunk;
   return {
     ...chunk,

@@ -59,6 +59,12 @@ const PolicySchema = z.object({
   document_id: z.string().nullable().optional(),
 });
 
+const ApprovalSchema = z.object({
+  manufacturer: z.string().trim().min(1).max(120),
+  system: z.string().trim().max(200).nullable().optional(),
+  expires_at: z.string().nullable().optional(),
+});
+
 const ProfileSchema = z.object({
   name: z.string().min(1),
   organisation_type: z.string().optional(),
@@ -105,6 +111,7 @@ const ProfileSchema = z.object({
   memberships: z.array(z.string()).default([]),
   frameworks: z.array(FrameworkSchema).default([]),
   policies: z.array(PolicySchema).default([]),
+  manufacturer_approvals: z.array(ApprovalSchema).max(30).optional(),
   carbon_reduction_plan: z.boolean().nullable().optional(),
 });
 
