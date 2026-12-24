@@ -95,17 +95,10 @@ lists whose rules we have read, and the page says how many that is. It doesn't s
 Constructionline Silver or Gold until the firm has a safety certificate, and leaves out
 lists the firm has applied to. Insurance, turnover and past jobs are not counted.
 
-## The answers to roofers' worries
+## Figures in the paperwork checklist
 
-- Joining fees, audited accounts and insurance before award: paragraphs 17 and 29
-  of the [government guidance on dynamic markets](https://www.gov.uk/government/publications/procurement-act-2023-guidance-documents-define-phase/guidance-dynamic-markets-html).
-  They cover dynamic markets run by public buyers, not every supplier list.
-- Written safety policy only from five employees: [HSE](https://www.hse.gov.uk/simple-health-safety/policy/).
 - £5 million employers' liability: [GOV.UK](https://www.gov.uk/employers-liability-insurance).
 - Safety scheme prices: [a comparison dated October 2026](https://thesitebook.co.uk/guides/ssip-accreditation-small-builders). Check them again before relying on them.
-- That time and complexity put small builders off:
-  [a Federation of Master Builders survey](https://www.local.gov.uk/sites/default/files/documents/fmb-report-improving-publ-f30.pdf)
-  from 2013. We haven't asked roofers ourselves.
 
 ## The policies
 
