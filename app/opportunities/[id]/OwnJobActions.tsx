@@ -9,12 +9,15 @@ export function OwnJobActions({
   jobId,
   started,
   hasFiles,
+  over,
 }: {
   jobId: string;
   /** The firm already has questions to answer for this job. */
   started: boolean;
   /** They sent files, which usually hold questions. */
   hasFiles: boolean;
+  /** Won or lost, so there is nothing left to write. */
+  over: boolean;
 }) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
@@ -62,15 +65,17 @@ export function OwnJobActions({
   return (
     <div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        {questionsFirst && answer}
-        <button
-          type="button"
-          className={questionsFirst ? "btn" : "btn primary"}
-          onClick={openQuote}
-        >
-          Write a quote
-        </button>
-        {!questionsFirst && answer}
+        {!over && questionsFirst && answer}
+        {!over && (
+          <button
+            type="button"
+            className={questionsFirst ? "btn" : "btn primary"}
+            onClick={openQuote}
+          >
+            Write a quote
+          </button>
+        )}
+        {!over && !questionsFirst && answer}
         <Link href={`/pipeline/add?job=${jobId}`} className="btn">
           Change the details
         </Link>

@@ -300,6 +300,7 @@ const date = (d: Partial<BidDate>): BidDate => ({
   at_time: null,
   must_attend: false,
   done_at: null,
+  amount: null,
   source_text: null,
   source_document: null,
   ...d,

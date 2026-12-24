@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase";
-import { nextDate, ukDay } from "@/lib/bid-dates";
+import { isJobDate, nextDate, nextJobDate, ukDay } from "@/lib/bid-dates";
 import { getBidDates } from "@/lib/bid-dates-store";
 import { checkMustHaves, type MustHaveRow } from "@/lib/must-haves";
 import { getOrgProfile } from "@/lib/procurement/data";
+import { isAwarded } from "@/lib/bid-results";
 
 export async function GET() {
   const orgId = await getRequestOrgId();
@@ -28,7 +29,8 @@ export async function GET() {
       *,
       opportunity:opportunities (
         id, title, buyer_name, region, deadline_at, value_amount,
-        value_currency, procurement_stage, status, own_job
+        value_currency, procurement_stage, status, own_job,
+        replaced_reason
       )
     `,
     )
@@ -115,12 +117,19 @@ export async function GET() {
           profile,
           { today, deadline: item.opportunity?.deadline_at ?? null },
         );
+    const jobDates = dates?.get(item.opportunity_id as string) ?? [];
     return {
       ...item,
-      next_date: nextDate(
-        dates?.get(item.opportunity_id as string) ?? [],
+      opportunity: item.opportunity && {
+        ...item.opportunity,
+        awarded: isAwarded(item.opportunity),
+      },
+      next_date: (item.status === "won" ? nextJobDate : nextDate)(
+        jobDates,
         today,
       ),
+      // When the dates can't be read, don't ask for them again.
+      has_job_dates: !dates || jobDates.some(isJobDate),
       short_count: (mustHaves ?? []).filter((m) => m.status === "short").length,
       question_count: qData?.total ?? 0,
       answered_count: qData?.answered ?? 0,
