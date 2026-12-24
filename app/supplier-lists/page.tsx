@@ -9,7 +9,6 @@ import { EMPTY_PACK } from "@/lib/supplier-pack/types";
 import { Finder } from "./Finder";
 import { PackEditor } from "./PackEditor";
 import { PAPERWORK_PATH } from "./paths";
-import { Worries } from "./Worries";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +68,6 @@ async function Lists() {
         lists={supplierLists}
         frameworks={frameworks}
       />
-      <Worries />
       <p style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 20 }}>
         The marks compare a list’s published rules with what you’ve told us. The
         buyer decides who gets on, and can change its rules, so read them before
