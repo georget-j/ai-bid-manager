@@ -1,6 +1,14 @@
 import { placeLabel } from "@/lib/procurement/places";
 import { notFound } from "next/navigation";
-import { getOpportunity } from "@/lib/procurement/data";
+import { buyerRoute } from "@/lib/buyer-sites";
+import { getOpportunity, getOrgProfile } from "@/lib/procurement/data";
+import {
+  collectTenderDocuments,
+  namedFiles,
+} from "@/lib/procurement/documents";
+import { signUpDetails } from "@/lib/sign-up-details";
+import { getSupplierPack } from "@/lib/supplier-pack/data";
+import { EMPTY_PACK } from "@/lib/supplier-pack/types";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { OpportunityTabs } from "../OpportunityTabs";
@@ -24,9 +32,11 @@ export default async function RFPResponsePage({ params }: PageProps) {
 
   if (!opp) notFound();
 
-  const docs = ((opp.documents ?? []) as NormalizedDocument[]).filter(
-    (d) => d.url,
-  );
+  const listed = (opp.documents ?? []) as NormalizedDocument[];
+  const route = buyerRoute(opp);
+  const [profile, pack] = orgId
+    ? await Promise.all([getOrgProfile(orgId), getSupplierPack(orgId)])
+    : [null, EMPTY_PACK];
 
   // Fetch question counts for initial render
   let initialCounts = { requirements: 0, questions: 0, guidance: 0, total: 0 };
@@ -73,7 +83,6 @@ export default async function RFPResponsePage({ params }: PageProps) {
           buyer_region: placeLabel({ region: opp.buyer_region }),
           description: opp.description ?? null,
           source_url: opp.source_url ?? null,
-          submission_url: opp.submission_url ?? null,
           value_amount: opp.value_amount ? Number(opp.value_amount) : null,
           value_currency: opp.value_currency ?? null,
           deadline_at: opp.deadline_at ?? null,
@@ -86,7 +95,17 @@ export default async function RFPResponsePage({ params }: PageProps) {
           framework_flag: opp.framework_flag ?? false,
           own: Boolean(opp.added_by_org_id),
         }}
-        initialDocs={docs}
+        initialDocs={collectTenderDocuments(opp)}
+        buyerSite={
+          route && {
+            route,
+            joined:
+              route.kind === "site" &&
+              pack.list_progress[route.accountKey] === "joined",
+            details: signUpDetails(profile),
+            files: namedFiles(listed),
+          }
+        }
         initialUploads={uploads}
         initialCounts={initialCounts}
         canDownload={await canDownload(orgId)}

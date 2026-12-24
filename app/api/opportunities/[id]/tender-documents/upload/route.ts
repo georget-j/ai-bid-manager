@@ -5,6 +5,7 @@ import { getRequestOrgId } from "@/lib/org";
 import { getOpportunity } from "@/lib/procurement/data";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
+  takeUploadedFile,
   uploadTenderDoc,
   TenderDocError,
   tenderDocErrorResponse,
@@ -16,7 +17,8 @@ interface Params {
   params: Promise<{ id: string }>;
 }
 
-// Accepts a manually-uploaded tender document (multipart "file"), stores it in
+// Accepts a manually-uploaded tender document (multipart "file", or the "path" and
+// "name" of one the page put in storage because it was too big), stores it in
 // the central tender document store, and links it to the opportunity for this firm only. The file's
 // requirements/questions are then picked up by POST /extract-all.
 export async function POST(request: NextRequest, { params }: Params) {
@@ -38,7 +40,12 @@ export async function POST(request: NextRequest, { params }: Params) {
   try {
     const form = await request.formData();
     const f = form.get("file");
+    const path = form.get("path");
     if (f instanceof File) file = f;
+    else if (typeof path === "string") {
+      const blob = await takeUploadedFile(orgId, opportunityId, path);
+      if (blob) file = new File([blob], String(form.get("name") ?? ""));
+    }
   } catch {
     return NextResponse.json({ error: "Invalid upload" }, { status: 400 });
   }

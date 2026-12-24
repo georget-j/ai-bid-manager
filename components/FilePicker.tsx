@@ -1,6 +1,11 @@
 "use client";
 
-import { TENDER_FILE_HINT, TENDER_FILE_TYPES } from "@/lib/upload-tender-file";
+import { useState } from "react";
+import {
+  TENDER_FILE_HINT,
+  TENDER_FILE_TYPES,
+  unpackTenderFiles,
+} from "@/lib/upload-tender-file";
 
 /** Picks several of the buyer's files. The page decides when to send them. */
 export function FilePicker({
@@ -14,7 +19,14 @@ export function FilePicker({
   disabled?: boolean;
   label?: string;
 }) {
-  function add(picked: File[]) {
+  const [opening, setOpening] = useState(false);
+  const [problems, setProblems] = useState<string[]>([]);
+
+  async function add(chosen: File[]) {
+    setOpening(true);
+    const { files: picked, problems } = await unpackTenderFiles(chosen);
+    setOpening(false);
+    setProblems(problems);
     const names = new Set(picked.map((f) => f.name));
     // Picking a file again replaces it.
     onChange([...files.filter((f) => !names.has(f.name)), ...picked]);
@@ -28,13 +40,13 @@ export function FilePicker({
           multiple
           accept={TENDER_FILE_TYPES}
           className="sr-only"
-          disabled={disabled}
+          disabled={disabled || opening}
           onChange={(e) => {
-            add([...(e.target.files ?? [])]);
+            void add([...(e.target.files ?? [])]);
             e.target.value = "";
           }}
         />
-        {files.length > 0 ? "Add more files" : label}
+        {opening ? "Opening…" : files.length > 0 ? "Add more files" : label}
       </label>
       <p style={{ fontSize: 14, color: "var(--muted)", margin: "8px 0 0" }}>
         {TENDER_FILE_HINT}
@@ -64,6 +76,20 @@ export function FilePicker({
           </button>
         </div>
       ))}
+      {problems.length > 0 && (
+        <details style={{ fontSize: 15, marginTop: 8 }} open={!files.length}>
+          <summary style={{ cursor: "pointer", color: "var(--warn)" }}>
+            {problems.length === 1
+              ? "1 file left out"
+              : `${problems.length} files left out`}
+          </summary>
+          <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+            {problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { daysUntil, formatDaysLeft } from "@/lib/dates";
 import { placeLabel } from "@/lib/procurement/places";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { buyerRoute } from "@/lib/buyer-sites";
 import { getOpportunity } from "@/lib/procurement/data";
 import { getRequestOrgId } from "@/lib/org";
 import { ownJobLabel, toOwnJobForm } from "@/lib/own-jobs";
@@ -143,6 +144,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
 
   /** Set when the firm added this job itself, so there is no notice. */
   const own = opp.added_by_org_id ? opp.own_job : null;
+  const route = buyerRoute(opp);
   const status = STATUS_STYLES[opp.status] ?? STATUS_STYLES.unknown;
   const ownTime = own ? toOwnJobForm(opp).deadlineTime : "";
   const days = opp.deadline_at ? daysUntil(opp.deadline_at) : null;
@@ -293,6 +295,18 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
             <dt>Where</dt>
             <dd>{placeLabel(opp) || "Not given"}</dd>
           </div>
+          {route && (
+            <div>
+              <dt>Documents</dt>
+              <dd style={{ overflowWrap: "anywhere" }}>
+                {route.kind === "site"
+                  ? `On ${route.name}. You need ${route.free ? "a free" : "an"} account.`
+                  : route.kind === "email"
+                    ? "Bids go by email"
+                    : `On ${route.host}`}
+              </dd>
+            </div>
+          )}
           {own && (
             <div>
               <dt>How it came to you</dt>
@@ -448,14 +462,18 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
               <Row
                 label="Submission link"
                 value={
-                  <a
-                    href={opp.submission_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ color: "var(--accent)" }}
-                  >
-                    {opp.submission_url}
-                  </a>
+                  route && route.kind !== "email" ? (
+                    <a
+                      href={route.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: "var(--accent)" }}
+                    >
+                      {route.link}
+                    </a>
+                  ) : (
+                    opp.submission_url
+                  )
                 }
               />
             )}
