@@ -230,7 +230,7 @@ export function checkMustHaves(
     const { m, row, key } = item;
     const group =
       m.kind === "other"
-        ? `${row.id}|${key}`
+        ? `other|${plain(m.label)}`
         : m.kind === "accreditation"
           ? key
           : m.kind;
