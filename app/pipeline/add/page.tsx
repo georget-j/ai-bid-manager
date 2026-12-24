@@ -47,8 +47,8 @@ export default async function AddJobPage({
         {!job && (
           <p className="subtitle">
             For work you&apos;ve been invited to price or tender for. We&apos;ll
-            keep it with your other bids and help you answer it. Only your firm
-            can see it.
+            help you write a quote, a safety plan or a full answer. Only your
+            firm can see it.
           </p>
         )}
       </div>

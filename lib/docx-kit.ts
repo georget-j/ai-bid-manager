@@ -48,7 +48,7 @@ export interface CoverFact {
 const FONT = "Arial";
 const TEXT = "2B3442";
 export const MUTED = "667085";
-const RULE = "D9DDE3";
+export const RULE = "D9DDE3";
 const PAPER = "F6F3EE";
 const GAP_FILL = "FFE9A8";
 
@@ -489,6 +489,50 @@ export function answerBlocks(theme: DocTheme, text: string): Child[] {
           }),
         ];
     }
+  });
+}
+
+/**
+ * Label and value pairs with a line to write on. An empty value is left for a pen
+ * or a typed name: we never sign for anyone.
+ */
+export function signLines(rows: [string, string][]): Table {
+  const widths = shares([1, 4]);
+  const line = { style: BorderStyle.SINGLE, size: 4, color: "98A1AF" };
+  // Kept together, so a signature never sits alone on a page.
+  return new Table({
+    width: { size: WIDTH, type: WidthType.DXA },
+    columnWidths: widths,
+    layout: TableLayoutType.FIXED,
+    borders: NO_BORDERS,
+    rows: rows.map(
+      (row, r) =>
+        new TableRow({
+          cantSplit: true,
+          height: { value: 520, rule: HeightRule.ATLEAST },
+          children: row.map(
+            (text, c) =>
+              new TableCell({
+                width: { size: widths[c], type: WidthType.DXA },
+                verticalAlign: VerticalAlign.BOTTOM,
+                margins: { top: 80, bottom: 60, left: 0, right: 120 },
+                borders: {
+                  top: NO_BORDER,
+                  left: NO_BORDER,
+                  right: NO_BORDER,
+                  bottom: c === 1 ? line : NO_BORDER,
+                },
+                children: [
+                  para(
+                    text,
+                    c === 0 ? { color: MUTED, size: 19 } : { bold: true },
+                    { spacing: { after: 0 }, keepNext: r < rows.length - 1 },
+                  ),
+                ],
+              }),
+          ),
+        }),
+    ),
   });
 }
 

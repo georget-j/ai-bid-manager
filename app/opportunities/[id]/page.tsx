@@ -3,18 +3,24 @@ import { placeLabel } from "@/lib/procurement/places";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buyerRoute } from "@/lib/buyer-sites";
-import { getOpportunity } from "@/lib/procurement/data";
+import { canDownload } from "@/lib/billing";
+import { getJobPaperwork, getLast } from "@/lib/job-paperwork";
+import { getOpportunity, getOrgProfile } from "@/lib/procurement/data";
+import { startQuote } from "@/lib/quote";
+import { EMPTY_PLAN } from "@/lib/safety-plan";
 import { getRequestOrgId } from "@/lib/org";
-import { ownJobLabel, toOwnJobForm } from "@/lib/own-jobs";
+import { ownJobLabel, toOwnJobForm, type OwnJobDetails } from "@/lib/own-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { OpportunityActions } from "./OpportunityActions";
 import { OwnJobActions } from "./OwnJobActions";
+import { QuoteEditor } from "./QuoteEditor";
+import { SafetyPlanEditor } from "./SafetyPlanEditor";
 import { OpportunityTabs } from "./OpportunityTabs";
 import { OpportunityInsights } from "./OpportunityInsights";
 import { BidDates } from "./BidDates";
 import { BidTeamTools } from "./BidTeamTools";
 import { OpportunityLifecycle } from "./OpportunityLifecycle";
-import type { NormalizedLot } from "@/lib/procurement/types";
+import type { NormalizedLot, OpportunityRow } from "@/lib/procurement/types";
 
 export const dynamic = "force-dynamic";
 
@@ -111,6 +117,42 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+/** The quote and safety plan, or what a new one starts with. */
+async function loadPaperwork(
+  opp: OpportunityRow,
+  orgId: string,
+  own: OwnJobDetails | null | undefined,
+) {
+  const [saved, profile, allowed, lastQuote, lastPlan] = await Promise.all([
+    getJobPaperwork(orgId, opp.id),
+    getOrgProfile(orgId),
+    canDownload(orgId),
+    own ? getLast("quote", orgId, opp.id) : null,
+    getLast("safety_plan", orgId, opp.id),
+  ]);
+  return {
+    quote:
+      saved.quote ??
+      (own
+        ? startQuote({
+            job: {
+              buyer: opp.buyer_name ?? "",
+              place: opp.region ?? "",
+              kind: own.kind,
+            },
+            vatNumber: profile?.vat_number ?? null,
+            last: lastQuote,
+          })
+        : null),
+    plan: saved.safety_plan ?? EMPTY_PLAN,
+    lastPlan,
+    firmReady: Boolean(
+      profile?.name?.trim() && profile.registered_address?.line1,
+    ),
+    locked: !allowed,
+  };
+}
+
 export default async function OpportunityDetailPage({ params }: PageProps) {
   const { id } = await params;
 
@@ -126,24 +168,37 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
   });
 
   let started = false;
-  let onMyBids = false;
+  let hasFiles = false;
+  let stage: string | null = null;
   if (orgId) {
-    const rowsIn = (table: "opportunity_questions" | "bid_pipeline") =>
+    const rowsIn = (table: "opportunity_questions" | "org_tender_documents") =>
       getServiceSupabase()
         .from(table)
         .select("id", { count: "exact", head: true })
         .eq("opportunity_id", id)
         .eq("org_id", orgId);
-    const [questions, bids] = await Promise.all([
+    const [questions, files, bid] = await Promise.all([
       rowsIn("opportunity_questions"),
-      rowsIn("bid_pipeline"),
+      rowsIn("org_tender_documents"),
+      getServiceSupabase()
+        .from("bid_pipeline")
+        .select("status")
+        .eq("opportunity_id", id)
+        .eq("org_id", orgId)
+        .maybeSingle(),
     ]);
     started = (questions.count ?? 0) > 0;
-    onMyBids = (bids.count ?? 0) > 0;
+    hasFiles = (files.count ?? 0) > 0;
+    stage = bid.data?.status ?? null;
   }
 
   /** Set when the firm added this job itself, so there is no notice. */
   const own = opp.added_by_org_id ? opp.own_job : null;
+  // A tender from Find work needs a safety plan only once it's won.
+  const paperwork =
+    orgId && (own || stage === "won")
+      ? await loadPaperwork(opp, orgId, own)
+      : null;
   const route = buyerRoute(opp);
   const status = STATUS_STYLES[opp.status] ?? STATUS_STYLES.unknown;
   const ownTime = own ? toOwnJobForm(opp).deadlineTime : "";
@@ -323,7 +378,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
 
         {/* Actions */}
         {own ? (
-          <OwnJobActions jobId={opp.id} started={started} />
+          <OwnJobActions jobId={opp.id} started={started} hasFiles={hasFiles} />
         ) : (
           <OpportunityActions
             opportunityId={opp.id}
@@ -333,8 +388,27 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
         )}
       </div>
 
+      {paperwork?.quote && own && (
+        <QuoteEditor
+          opportunityId={opp.id}
+          initial={paperwork.quote}
+          kind={own.kind}
+          firmReady={paperwork.firmReady}
+          locked={paperwork.locked}
+        />
+      )}
+      {paperwork && (
+        <SafetyPlanEditor
+          opportunityId={opp.id}
+          initial={paperwork.plan}
+          last={paperwork.lastPlan}
+          kind={own?.kind ?? null}
+          locked={paperwork.locked}
+        />
+      )}
+
       {/* Site visits and the like, once the firm is interested */}
-      {(onMyBids || started) && (
+      {(stage || started) && (
         <div style={{ marginBottom: 16 }}>
           <BidDates opportunityId={opp.id} />
         </div>
