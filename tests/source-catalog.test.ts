@@ -200,6 +200,53 @@ describe("feeds", () => {
     ]);
   });
 
+  describe("a Contracts Finder page with no next link", () => {
+    const window = {
+      from: new Date("2026-11-01T00:00:00Z"),
+      to: new Date("2026-11-16T00:00:00Z"),
+    };
+    const read = async (count: number, cursor?: string) => {
+      const releases = Array.from({ length: count }, (_, i) => ({
+        id: String(i),
+        date: new Date(Date.UTC(2026, 10, 13, 12, 0, i)).toISOString(),
+      }));
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockImplementation(async () => Response.json({ releases })),
+      );
+      return contractsFinderConnector.fetchSince({ ...window, cursor });
+    };
+    const place = (n: number) =>
+      `publishedTo=2026-11-16T00:00:00Z|limit=100|nextCursor=${n}`;
+    const pageUrl = (n: number) => {
+      const url = new URL("https://x.test/Search?limit=100");
+      url.searchParams.set("cursor", Buffer.from(place(n)).toString("base64"));
+      return url.toString();
+    };
+
+    it("is not the end of the list", async () => {
+      const page = await read(99, pageUrl(789867));
+      expect(page.hasMore).toBe(true);
+      expect(page.nextCursor).toBe(pageUrl(789767));
+    });
+
+    it("ends the list once a page is empty", async () => {
+      const page = await read(0, pageUrl(789767));
+      expect(page).toMatchObject({ hasMore: false, nextCursor: null });
+    });
+
+    it("carries on by date from a nearly full first page", async () => {
+      const page = await read(99);
+      const next = new URL(page.nextCursor!).searchParams;
+      expect(next.get("publishedTo")).toBe("2026-11-13T12:00:00.000Z");
+      expect(next.get("publishedFrom")).toBe("2026-11-01T00:00:00.000Z");
+    });
+
+    it("stops at a first page with only a few new notices", async () => {
+      expect((await read(5)).hasMore).toBe(false);
+    });
+  });
+
   it("waits as long as it is asked to, then carries on", async () => {
     vi.useFakeTimers();
     vi.stubGlobal(
