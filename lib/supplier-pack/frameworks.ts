@@ -9,6 +9,8 @@ import type { OpportunityRow } from "@/lib/procurement/types";
 
 export interface OpenFramework {
   id: string;
+  /** The number of the official notice. */
+  notice_id: string;
   title: string;
   buyer: string | null;
   place: string | null;
@@ -47,6 +49,7 @@ export function pickFrameworks(
     })
     .map((t) => ({
       id: t.id,
+      notice_id: t.source_notice_id,
       title: t.title,
       buyer: t.buyer_name,
       place: placeLabel(t),

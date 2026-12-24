@@ -12,11 +12,16 @@ import type { OpenFramework } from "@/lib/supplier-pack/frameworks";
 import {
   coversPlaces,
   isOpen,
+  isReopened,
   matchList,
   sortMatches,
   type AskStatus,
   type MatchedList,
 } from "@/lib/supplier-pack/match";
+import {
+  nextCertificates,
+  type CertificateAdvice,
+} from "@/lib/supplier-pack/next-certificate";
 import type { ListStatus, SupplierPack } from "@/lib/supplier-pack/types";
 import { Section } from "./ui";
 
@@ -91,7 +96,22 @@ export function Finder({
     };
   }, [lists, wanted, profile, pack]);
 
-  const soon = frameworks?.filter((f) => coversPlaces(f, wanted)) ?? [];
+  // Lists the firm is already dealing with don't need another certificate.
+  const advice = useMemo(
+    () =>
+      nextCertificates(
+        open.map((m) => m.list).filter((l) => !progress[l.url]),
+        profile,
+      ),
+    [open, progress, profile],
+  );
+  const maybeOpen = closed.filter(hasChanged);
+
+  // A framework that opened again is already among the open lists.
+  const shownAbove = (f: OpenFramework) =>
+    open.some((m) => m.list.round_url?.endsWith(`/${f.notice_id}`));
+  const soon =
+    frameworks?.filter((f) => coversPlaces(f, wanted) && !shownAbove(f)) ?? [];
   const shown = showAll ? open : open.slice(0, FIRST);
   const hasDetails =
     Boolean(profile?.insurance) ||
@@ -156,16 +176,39 @@ export function Finder({
         </select>
       </label>
 
+      {maybeOpen.length > 0 && (
+        <Section
+          title="May be open again"
+          hint="These were closed, but the buyer’s page has changed since we read it."
+        >
+          {maybeOpen.map((list) => (
+            <p key={list.url} style={{ ...small, fontSize: 14 }}>
+              <a
+                href={list.source_url ?? list.url}
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: "var(--accent)", fontWeight: 600 }}
+              >
+                {list.name} ↗
+              </a>{" "}
+              changed around {day(list.page_changed_on!)}.
+            </p>
+          ))}
+        </Section>
+      )}
+
+      <CertificateCard advice={advice} total={open.length} />
+
       <Section
         title="Open now"
         aside={`${open.length} ${open.length === 1 ? "list" : "lists"}`}
         hint={
           hasDetails ? (
-            "You can apply to these at any time. The best matches for you come first."
+            "You can apply at any time, unless a last day is given. The best matches for you come first."
           ) : (
             <>
-              You can apply to these at any time. Add your insurance and
-              certificates in{" "}
+              You can apply at any time, unless a last day is given. Add your
+              insurance and certificates in{" "}
               <Link href="/profile" style={{ color: "var(--accent)" }}>
                 My business
               </Link>{" "}
@@ -231,13 +274,14 @@ const rowStyle = {
 } as const;
 
 /** Something changed after the facts were read, so the firm should look for itself. */
+const hasChanged = (list: Portal) =>
+  list.page_changed_on !== null && list.page_changed_on > list.checked_on;
+
 function ChangedNote({ list }: { list: Portal }) {
-  if (!list.page_changed_on || list.page_changed_on <= list.checked_on) {
-    return null;
-  }
+  if (!hasChanged(list)) return null;
   return (
     <p style={{ ...small, color: "var(--warn)" }}>
-      The buyer’s page or notice changed around {day(list.page_changed_on)},
+      The buyer’s page or notice changed around {day(list.page_changed_on!)},
       after we last read it. Check the details before you apply.
     </p>
   );
@@ -281,6 +325,56 @@ function Facts({ list }: { list: Portal }) {
   );
 }
 
+const sentence = (s: string) => s[0].toUpperCase() + s.slice(1);
+const lists = (n: number) => `${n} ${n === 1 ? "list" : "lists"}`;
+
+/** The one certificate that would help most, with the rest a tap away. */
+function CertificateCard({
+  advice: { next, known },
+  total,
+}: {
+  advice: CertificateAdvice;
+  total: number;
+}) {
+  if (next.length === 0) return null;
+  const [best, ...others] = next;
+  return (
+    <Section title="Your next certificate">
+      <p style={{ fontSize: 14, lineHeight: 1.6, margin: 0 }}>
+        With <strong>{best.name}</strong>, you’d meet the certificate rules of{" "}
+        {best.opens.length} more {best.opens.length === 1 ? "list" : "lists"}{" "}
+        here. {best.note}
+      </p>
+      <details style={{ marginTop: 6 }}>
+        <summary
+          style={{ cursor: "pointer", fontSize: 13, color: "var(--accent)" }}
+        >
+          {others.length > 0 ? "Which lists, and other choices" : "Which lists"}
+        </summary>
+        <p style={{ ...small, color: "var(--ink-2)" }}>
+          {best.opens.join(", ")}.
+        </p>
+        {others.map((c) => (
+          <p key={c.name} style={{ ...small, marginTop: 8 }}>
+            <strong>{sentence(c.name)}</strong>, for {lists(c.opens.length)}.{" "}
+            {c.note}{" "}
+            <span style={{ color: "var(--ink-2)" }}>{c.opens.join(", ")}.</span>
+          </p>
+        ))}
+        <p style={{ ...small, color: "var(--muted)", marginTop: 8 }}>
+          We know the rules of {known} of the {total} lists here, so check that
+          a list you want asks for it before you pay. Lists can ask for
+          insurance or past jobs as well. Already have it? Add it in{" "}
+          <Link href="/profile" style={{ color: "var(--accent)" }}>
+            My business
+          </Link>
+          .
+        </p>
+      </details>
+    </Section>
+  );
+}
+
 function ListRow({
   match,
   status,
@@ -292,6 +386,7 @@ function ListRow({
 }) {
   const { list, asks } = match;
   const v = verdict(match);
+  const again = isReopened(list);
   return (
     <div style={rowStyle}>
       <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
@@ -302,14 +397,21 @@ function ListRow({
           <p style={{ ...small, color: "var(--muted)" }}>
             {list.area}
             {list.closes_on &&
+              !again &&
               `. Open until ${day(list.closes_on, { day: undefined })}`}
           </p>
+          {again && (
+            <p style={{ ...small, fontWeight: 600 }}>
+              Open again since {day(list.reopened_on!)}.{" "}
+              {list.round_closes_on && `Apply by ${day(list.round_closes_on)}.`}
+            </p>
+          )}
           <span className={`badge ${v.tone}`} style={{ marginTop: 6 }}>
             {v.text}
           </span>
         </div>
         <a
-          href={list.url}
+          href={(again && list.round_url) || list.url}
           target="_blank"
           rel="noreferrer"
           className="btn primary sm"
@@ -364,7 +466,10 @@ function ListRow({
               : "What it covers and how to apply"}
         </summary>
         <p style={{ ...small, color: "var(--ink-2)" }}>
-          {list.what} {list.how}
+          {list.what}{" "}
+          {again
+            ? "Open the buyer’s notice and follow its instructions to apply."
+            : list.how}
         </p>
         <Facts list={list} />
         <select

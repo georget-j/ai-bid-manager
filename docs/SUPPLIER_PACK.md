@@ -30,26 +30,33 @@ read them. Change them in a new migration.
 | `needs`                | Rules we can only state in words                                                                  |
 | `places`               | Region codes, such as `UKG, UKL`. `UK` means everywhere                                           |
 | `closes_on`, `is_open` | The last day to apply, and whether it takes applications now                                      |
+| `reopen_watch`         | For a closed list, how to spot its next round in official notices                                 |
 | `opens_next`           | For a closed list, what is known about when it opens again. Required when it is closed            |
 
 **Frameworks with a deadline** come from the tenders we already collect: live or
 announced ones that name roofing in the title, a lot or the description. New ones
 appear by themselves.
 
-What to know about the lists, checked on 2026-12-23:
+What to know about the lists, checked on 2026-12-23 and 2026-12-24:
 
-- There are 51: 45 taking applications and 6 closed. Five were added in a second
+- There are 52: 46 taking applications and 6 closed. Five were added in a second
   search the same day: Nottinghamshire councils, Orbit, Coventry University, Plymouth
   Council's energy efficiency list and Fife Housing Group.
-- Entry rules are filled in for six open lists: Procurement for Housing's roofing
-  market, Places for People, Powys, Telford, Plymouth Community Homes and
-  Southwark. For the other 39 we didn't find a full set, usually because they sit
-  behind registration.
+- Entry rules are filled in for 13 open lists: Procurement for Housing's roofing
+  market, Places for People, Powys, Telford, Plymouth Community Homes, Southwark,
+  Westmorland and Furness, Orkney, Ministry of Justice, Chelmsford, LHC, Westworks
+  and Shropshire. For the other 33 we read the official notices and any public guide
+  again on 2026-12-24 and found no full set, usually because they sit behind
+  registration.
+- Westworks' rules come from the
+  [invitation attached to its notice](https://www.contractsfinder.service.gov.uk/Notice/Attachment/d8f74780-fdb7-4d00-8908-4b3b2dd530d6).
+  Barcud's plan to open again is in its
+  [invitation to tender](https://www.sell2wales.gov.wales/Assets/NoticeBuilder_FileDownload.aspx?id=371634).
 - For nine we found only the first notice, from 2019 to 2024 (Westworks, Ministry
   of Justice, Midland Heart, Acivico, Aspire, Accent, Westmorland and Furness,
   Aberystwyth and Fife Housing Group). Their entries tell the firm to check first. Confirm these with the
   buyer when you can.
-- The details for Advantage South West come from a copy of its notice on
+- Advantage South West's insurance rule comes from a copy of its notice on
   govmarket.uk, Aberdeenshire's from our copy of the Public Contracts Scotland
   notice, and Telford's from its November 2023 guide.
 - Lists set up under the Public Contracts Regulations 2015 end by 23 February 2029,
@@ -73,12 +80,20 @@ Left out on purpose:
   building works, and the Bishop Wilkinson schools list.
 - Ended or closing: North Tyneside's DPS 85, the EEM property maintenance DPS, the
   Airedale NHS list, and Kirklees' standing list, which stops on 15 January 2027.
-- No sign that they still run: Gateshead, Shropshire, Brighton, Islington and
+- No sign that they still run: Gateshead (its page gives an end date of March 2025), Brighton, Islington and
   Shoreditch Housing Association, and Mid and South Essex NHS.
 - Roofing not named: Crescent Purchasing Consortium minor works, Procure Plus,
   Prosper, First Choice Homes Oldham, the government's housing maintenance
   agreement, and Procurement for Housing's responsive repairs.
 - For large contractors or utilities: National Grid, Cadent and Achilles UVDB.
+
+## Which certificate to get next
+
+`lib/supplier-pack/next-certificate.ts` tries each certificate on the firm and counts
+the open lists in its area whose certificate rules it would then meet. It counts only
+lists whose rules we have read, and the page says how many that is. It doesn't suggest
+Constructionline Silver or Gold until the firm has a safety certificate, and leaves out
+lists the firm has applied to. Insurance, turnover and past jobs are not counted.
 
 ## The answers to roofers' worries
 
