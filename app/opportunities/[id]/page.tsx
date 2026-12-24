@@ -20,9 +20,11 @@ import { getBidDates } from "@/lib/bid-dates-store";
 import { getSupplierPack } from "@/lib/supplier-pack/data";
 import { getRequestOrgId } from "@/lib/org";
 import { ownJobLabel, toOwnJobForm, type OwnJobDetails } from "@/lib/own-jobs";
+import { POSTED_JOB_SOURCE, postedBy } from "@/lib/posted-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { OpportunityActions } from "./OpportunityActions";
 import { OwnJobActions } from "./OwnJobActions";
+import { PostedJobPanel } from "./PostedJobPanel";
 import { QuoteEditor } from "./QuoteEditor";
 import { SafetyPlanEditor } from "./SafetyPlanEditor";
 import { OpportunityTabs } from "./OpportunityTabs";
@@ -260,6 +262,8 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
 
   /** Set when the firm added this job itself, so there is no notice. */
   const own = opp.added_by_org_id ? opp.own_job : null;
+  /** A customer posted it here, so there is no notice and no buyer's site. */
+  const posted = opp.source_name === POSTED_JOB_SOURCE;
   // A tender from Find work needs a safety plan only once it's won.
   const paperwork =
     orgId && (own || stage === "won")
@@ -319,7 +323,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
       )}
 
       {/* Tab navigation */}
-      <OpportunityTabs id={id} />
+      {!posted && <OpportunityTabs id={id} />}
 
       {/* Header */}
       <div className="card card-pad" style={{ marginBottom: 20 }}>
@@ -348,7 +352,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
               <p style={{ fontSize: 16, color: "var(--ink-2)" }}>
                 {opp.buyer_name}
                 {buyerPlace ? ` · ${buyerPlace}` : ""}{" "}
-                {!own && (
+                {!own && !posted && (
                   <Link
                     href={`/opportunities/${opp.id}/buyer`}
                     style={{ fontSize: 15, color: "var(--accent)" }}
@@ -438,6 +442,12 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
               </dd>
             </div>
           )}
+          {posted && (
+            <div>
+              <dt>Posted here</dt>
+              <dd>By {postedBy(opp.notice_type)}</dd>
+            </div>
+          )}
           {own && (
             <div>
               <dt>How it came to you</dt>
@@ -461,7 +471,8 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
             over={over}
           />
         ) : (
-          !over && (
+          !over &&
+          !posted && (
             <OpportunityActions
               opportunityId={opp.id}
               started={started}
@@ -471,15 +482,17 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
         )}
       </div>
 
+      {posted && <PostedJobPanel jobId={opp.id} orgId={orgId} />}
+
       {/* After the bid has gone */}
-      {stage === "submitted" && (
+      {stage === "submitted" && !posted && (
         <DidYouWin
           opportunityId={opp.id}
           announced={isAwarded(opp)}
           winners={winners}
         />
       )}
-      {stage === "lost" && (
+      {stage === "lost" && !posted && (
         <LostBid
           opportunityId={opp.id}
           job={{
@@ -545,7 +558,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
       )}
 
       {/* Description */}
-      {opp.description && (
+      {opp.description && !posted && (
         <div className="card card-pad" style={{ marginBottom: 16 }}>
           <div className="eyebrow" style={{ marginBottom: 10 }}>
             What the job is
@@ -582,7 +595,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
       )}
 
       {/* AI tender brief (derived, org-scoped — never written to the catalog) */}
-      <OpportunityInsights opportunityId={opp.id} />
+      {!posted && <OpportunityInsights opportunityId={opp.id} />}
 
       {/* Lots */}
       {lots.length > 0 && (
@@ -627,7 +640,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
       )}
 
       {/* Procurement details */}
-      {!own && (
+      {!own && !posted && (
         <details className="card fold">
           <summary>Full notice details</summary>
           <div className="fold-body">

@@ -2056,3 +2056,52 @@ ul.how-to {
   padding-bottom: 20px;
   border-bottom: 1px solid var(--border);
 }
+
+/* Prices for a posted job, side by side */
+.replies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 16px;
+}
+.replies article {
+  break-inside: avoid;
+}
+.reply-facts {
+  margin: 14px 0;
+}
+.reply-facts > div {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.reply-facts dt {
+  font-size: 14px;
+  color: var(--muted);
+}
+.reply-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.reply-facts .ask {
+  color: var(--warn);
+  font-weight: 600;
+}
+.job-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.job-photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+}
+
+@media print {
+  .no-print,
+  .public-head,
+  footer {
+    display: none !important;
+  }
+}

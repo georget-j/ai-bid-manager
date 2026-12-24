@@ -9,6 +9,7 @@ import { HomeRecommendations } from "./HomeRecommendations";
 import { HomeCurrentBids } from "./HomeCurrentBids";
 import { HomeReopened } from "./HomeReopened";
 import { HomeClosing } from "./HomeClosing";
+import { HomePostedJobs } from "./HomePostedJobs";
 
 export const dynamic = "force-dynamic";
 
@@ -147,6 +148,7 @@ export default async function HomePage() {
         </Link>
       </div>
 
+      <HomePostedJobs isOperator={data.isOperator} />
       <HomeCurrentBids bids={data.currentBids} />
       <HomeReopened lists={data.reopened} />
 
@@ -160,6 +162,14 @@ export default async function HomePage() {
       )}
 
       <HomeClosing items={data.closing} />
+
+      <p style={{ fontSize: 15, color: "var(--muted)" }}>
+        Need a roofer yourself?{" "}
+        <Link href="/post-a-job" style={{ color: "var(--accent)" }}>
+          Post a job for free
+        </Link>
+        .
+      </p>
 
       {/* Operator-only: source sync status */}
       {data.isOperator && data.sources && data.sources.length > 0 && (

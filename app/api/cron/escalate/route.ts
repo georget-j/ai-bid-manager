@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { deleteOldPostedJobs } from "@/lib/posted-jobs-store";
 import { escalateOverdueReviews } from "@/lib/review-routing";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,11 @@ export async function GET(request: NextRequest) {
   if (auth !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  // Its own errors, so neither job stops the other.
+  await deleteOldPostedJobs().catch((err) =>
+    console.error("[cron/posted-jobs]", err),
+  );
 
   try {
     await escalateOverdueReviews();
