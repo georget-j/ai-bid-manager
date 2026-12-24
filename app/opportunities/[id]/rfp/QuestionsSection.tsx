@@ -832,6 +832,7 @@ export function ExportSection({
   approvalKey,
   locked,
   submissionUrl,
+  own,
 }: {
   opportunityId: string;
   requirements: number;
@@ -841,6 +842,8 @@ export function ExportSection({
   locked: boolean;
   /** Where the buyer takes responses. */
   submissionUrl: string | null;
+  /** The firm added this job itself, so there is no site to send it through. */
+  own: boolean;
 }) {
   const [reqApproved, setReqApproved] = useState(0);
   const [qApproved, setQApproved] = useState(0);
@@ -1053,7 +1056,9 @@ export function ExportSection({
         </>
       )}
       <p style={{ fontSize: 15, color: "var(--ink-2)", margin: "14px 0 0" }}>
-        You send it on the buyer&apos;s own site.{" "}
+        {own
+          ? "Send it to them the way they asked."
+          : "You send it on the buyer's own site."}{" "}
         {submissionUrl && (
           <>
             <a

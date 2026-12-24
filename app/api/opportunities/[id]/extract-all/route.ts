@@ -191,11 +191,15 @@ export async function POST(_request: NextRequest, { params }: Params) {
     return NextResponse.json(
       {
         error: [
-          "This notice doesn't ask any questions yet.",
+          opp.added_by_org_id
+            ? "We couldn't find any questions in what you've added."
+            : "This notice doesn't ask any questions yet.",
           ...(warnings.length > 0
             ? warnings
             : [
-                "The buyer may not have published the tender documents. If you have them, upload them here. Otherwise, check back later.",
+                opp.added_by_org_id
+                  ? "If you were sent a form or a list of questions, upload it here. If you only need to describe how you'd do the job, use the usual roofing headings."
+                  : "The buyer may not have published the tender documents. If you have them, upload them here. Otherwise, check back later.",
               ]),
         ].join(" "),
       },

@@ -59,7 +59,7 @@ export function TextField({
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
-  type?: "text" | "number" | "date";
+  type?: "text" | "number" | "date" | "time";
   required?: boolean;
   style?: React.CSSProperties;
 }) {

@@ -56,6 +56,7 @@ async function otherNotices(ids: string[]): Promise<OtherNotice[]> {
     const { data, error } = await getServiceSupabase()
       .from("opportunities")
       .select("id, replaced_by, procurement_stage, published_at, created_at")
+      .is("added_by_org_id", null)
       .in("replaced_by", ids.slice(i, i + IDS_PER_REQUEST));
     fail("other notices", error);
     found.push(...((data ?? []) as OtherNotice[]));

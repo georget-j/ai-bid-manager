@@ -1,6 +1,7 @@
 import { placeLabel } from "@/lib/procurement/places";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
+import { visibleTo } from "@/lib/own-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import OpenAI from "openai";
 import { CHAT_MODEL } from "@/lib/openai";
@@ -29,6 +30,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       "title, description, buyer_name, buyer_identifier, buyer_region, cpv_codes, value_amount, value_currency, procurement_stage, buyer_briefing",
     )
     .eq("id", opportunityId)
+    .or(visibleTo(orgId))
     .maybeSingle();
 
   if (!opp)
@@ -56,6 +58,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     .select("title, status, value_amount, value_currency, cpv_codes")
     .eq("buyer_name", opp.buyer_name ?? "")
     .neq("id", opportunityId)
+    .is("added_by_org_id", null)
     .order("published_at", { ascending: false })
     .limit(10);
 

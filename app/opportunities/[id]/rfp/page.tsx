@@ -30,13 +30,23 @@ export default async function RFPResponsePage({ params }: PageProps) {
 
   // Fetch question counts for initial render
   let initialCounts = { requirements: 0, questions: 0, guidance: 0, total: 0 };
+  let uploads: string[] = [];
   if (orgId) {
     const supabase = getServiceSupabase();
-    const { data: questions } = await supabase
-      .from("opportunity_questions")
-      .select("question_class")
-      .eq("opportunity_id", id)
-      .eq("org_id", orgId);
+    const [{ data: questions }, { data: files }] = await Promise.all([
+      supabase
+        .from("opportunity_questions")
+        .select("question_class")
+        .eq("opportunity_id", id)
+        .eq("org_id", orgId),
+      supabase
+        .from("org_tender_documents")
+        .select("title")
+        .eq("opportunity_id", id)
+        .eq("org_id", orgId)
+        .order("created_at"),
+    ]);
+    uploads = (files ?? []).map((f) => f.title ?? "Unnamed file");
 
     if (questions) {
       initialCounts = {
@@ -74,8 +84,10 @@ export default async function RFPResponsePage({ params }: PageProps) {
           status: opp.status ?? "unknown",
           cpv_codes: opp.cpv_codes ?? [],
           framework_flag: opp.framework_flag ?? false,
+          own: Boolean(opp.added_by_org_id),
         }}
         initialDocs={docs}
+        initialUploads={uploads}
         initialCounts={initialCounts}
         canDownload={await canDownload(orgId)}
       />

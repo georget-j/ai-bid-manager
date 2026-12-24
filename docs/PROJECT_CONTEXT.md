@@ -86,6 +86,7 @@ Pushing to `main` deploys to production.
 | Grant sources and applications             | `lib/grants/`                                                |
 | Business profile                           | `app/profile/`, scored by `lib/setup-flow.ts`                |
 | Tender response (questions, answers, DOCX) | `app/opportunities/[id]/rfp/`, `lib/export-response-docx.ts` |
+| Jobs a firm adds itself                    | `lib/own-jobs.ts`, `app/pipeline/add/`, `app/api/own-jobs/`  |
 | A buyer's own form, uploaded               | `app/responses/`, `app/api/rfp/`, `lib/responses/drafts.ts`  |
 | Supplier lists: checklist, policies, pack  | `app/supplier-lists/`, `lib/supplier-pack/`                  |
 | Look of every Word file, and branding      | `lib/docx-kit.ts`, `lib/brand.ts`                            |
@@ -120,6 +121,10 @@ Pushing to `main` deploys to production.
 - The product's name is in `lib/product.ts`.
 - Getting a buyer's questions puts the tender on My bids (`markBidStarted`). It
   never moves a bid backwards.
+- A job a firm adds itself is a row in `opportunities` with `added_by_org_id` set,
+  and is private to that firm. Read one tender with `getOpportunity`, which checks.
+  Any other query on that table must filter `added_by_org_id is null`, or use
+  `visibleTo(orgId)`. `tests/own-jobs.test.ts` fails if one doesn't.
 - Answers draw only on the firm's own documents. `hybrid_search_chunks` leaves out
   documents with no owner when it is given an `org_id`.
 - Stripe is the record of who has paid. We store only the customer id and ask

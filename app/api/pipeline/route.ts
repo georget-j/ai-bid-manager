@@ -28,7 +28,7 @@ export async function GET() {
       *,
       opportunity:opportunities (
         id, title, buyer_name, region, deadline_at, value_amount,
-        value_currency, procurement_stage, status
+        value_currency, procurement_stage, status, own_job
       )
     `,
     )

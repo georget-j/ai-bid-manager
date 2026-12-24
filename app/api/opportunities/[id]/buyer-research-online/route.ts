@@ -3,6 +3,7 @@ export const maxDuration = 300;
 import { placeLabel } from "@/lib/procurement/places";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
+import { visibleTo } from "@/lib/own-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { getOpportunityTenderTexts } from "@/lib/tender-docs";
 import { webSearchSummary, type Citation } from "@/lib/research/web-search";
@@ -79,6 +80,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       "title, description, buyer_name, buyer_region, buyer_identifier, buyer_web_research",
     )
     .eq("id", id)
+    .or(visibleTo(orgId))
     .maybeSingle();
 
   if (!opp) return NextResponse.json({ error: "Not found" }, { status: 404 });

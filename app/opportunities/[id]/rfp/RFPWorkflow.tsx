@@ -10,6 +10,8 @@ import { RfpReevaluationSection } from "./RfpReevaluationSection";
 import { daysUntil, formatDaysLeft } from "@/lib/dates";
 import { documentLabel } from "@/lib/procurement/documents";
 import { isRoofingTender } from "@/lib/response-preset";
+import { uploadTenderFile } from "@/lib/upload-tender-file";
+import { FilePicker } from "@/components/FilePicker";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -31,6 +33,8 @@ interface OppData {
   status: string;
   cpv_codes: string[];
   framework_flag: boolean;
+  /** The firm added this job itself. */
+  own: boolean;
 }
 
 interface QuestionCounts {
@@ -120,11 +124,14 @@ function SectionHeading({
 export function RFPWorkflow({
   opp,
   initialDocs,
+  initialUploads,
   initialCounts,
   canDownload,
 }: {
   opp: OppData;
   initialDocs: NormalizedDocument[];
+  /** Names of the files the firm has added. */
+  initialUploads: string[];
   initialCounts: QuestionCounts;
   canDownload: boolean;
 }) {
@@ -148,9 +155,10 @@ export function RFPWorkflow({
   const [addingPreset, setAddingPreset] = useState(false);
   const [presetNote, setPresetNote] = useState<string | null>(null);
 
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploads, setUploads] = useState(initialUploads);
+  const [picked, setPicked] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadErrors, setUploadErrors] = useState<string[]>([]);
 
   const days = opp.deadline_at ? daysUntil(opp.deadline_at) : null;
   const accessibleDocs = docs.filter((d) => d.url);
@@ -255,32 +263,24 @@ export function RFPWorkflow({
 
   // ── Manual upload (portal-locked docs) → central store, then re-extract ────────
 
-  async function uploadTenderFile(file: File) {
+  async function addFiles() {
     setUploading(true);
-    setUploadError(null);
-    const formData = new FormData();
-    formData.append("file", file);
-    try {
-      const res = await fetch(
-        `/api/opportunities/${opp.id}/tender-documents/upload`,
-        { method: "POST", body: formData },
-      );
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setUploadError(
-          data.error === "access-denied"
-            ? "Could not read this file."
-            : (data.error ?? "Upload failed"),
-        );
-        return;
+    setUploadErrors([]);
+    const problems: string[] = [];
+    const left: File[] = [];
+    for (const file of picked) {
+      const problem = await uploadTenderFile(opp.id, file);
+      if (problem) {
+        problems.push(problem);
+        left.push(file);
+      } else {
+        setUploads((all) => [...new Set([...all, file.name])]);
       }
-      setUploadFile(null);
-      await getAllDetails();
-    } catch {
-      setUploadError("Network error — please try again.");
-    } finally {
-      setUploading(false);
     }
+    setPicked(left);
+    setUploadErrors(problems);
+    setUploading(false);
+    if (left.length < picked.length) await getAllDetails();
   }
 
   // ── Render ────────────────────────────────────────────────────────────────────
@@ -335,7 +335,9 @@ export function RFPWorkflow({
             title="Get the buyer's questions"
             subtitle={
               showStep1
-                ? "We read the tender and its documents, and list everything the buyer asks for."
+                ? opp.own
+                  ? "We read what you've added and list everything they ask for."
+                  : "We read the tender and its documents, and list everything the buyer asks for."
                 : "Done. The questions are below."
             }
           />
@@ -370,7 +372,7 @@ export function RFPWorkflow({
                     ? "Check for new questions"
                     : "Get the questions"}
               </button>
-              {docs.length === 0 && (
+              {docs.length === 0 && !opp.own && (
                 <button
                   className="btn ghost"
                   onClick={fetchDocuments}
@@ -576,58 +578,54 @@ export function RFPWorkflow({
             )}
 
             {/* Manual upload (portal-locked fallback) */}
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <label style={{ cursor: "pointer" }}>
-                <input
-                  type="file"
-                  accept=".pdf,.docx,.xlsx,.txt,.md"
-                  style={{ display: "none" }}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) setUploadFile(f);
-                  }}
-                />
-                <span className="btn ghost">Upload a tender document</span>
-              </label>
-              {uploadFile && (
-                <>
-                  <span
-                    style={{
-                      fontSize: 14,
-                      color: "var(--ink)",
-                      maxWidth: 200,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {uploadFile.name}
-                  </span>
-                  <button
-                    className="btn primary"
-                    onClick={() => uploadTenderFile(uploadFile)}
-                    disabled={uploading}
-                  >
-                    {uploading ? "Adding…" : "Add and get the questions"}
-                  </button>
-                  <button
-                    className="btn ghost"
-                    onClick={() => setUploadFile(null)}
-                  >
-                    ✕
-                  </button>
-                </>
-              )}
-              {uploadError && (
-                <span style={{ fontSize: 14, color: "var(--danger)" }}>
-                  {uploadError}
-                </span>
-              )}
-            </div>
-            <p style={{ fontSize: 14, color: "var(--muted)", marginTop: 8 }}>
-              Got the documents from the buyer&apos;s own site? Upload them here
-              as PDF, Word (.docx), Excel (.xlsx) or text.
-            </p>
+            {uploads.length > 0 && (
+              <div style={{ marginBottom: 14 }}>
+                <p style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>
+                  Files you&apos;ve added
+                </p>
+                <ul style={{ margin: 0, paddingLeft: 18, fontSize: 15 }}>
+                  {uploads.map((name) => (
+                    <li key={name} style={{ overflowWrap: "anywhere" }}>
+                      {name}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {!opp.own && (
+              <p
+                style={{ fontSize: 15, color: "var(--ink-2)", marginBottom: 8 }}
+              >
+                Got the documents from the buyer&apos;s own site? Add them here.
+              </p>
+            )}
+            <FilePicker
+              files={picked}
+              onChange={setPicked}
+              disabled={uploading}
+              label={
+                opp.own ? "Add files they sent you" : "Upload tender documents"
+              }
+            />
+            {picked.length > 0 && (
+              <button
+                className="btn primary"
+                style={{ marginTop: 10 }}
+                onClick={addFiles}
+                disabled={uploading || gettingDetails}
+              >
+                {uploading ? "Adding…" : "Add and get the questions"}
+              </button>
+            )}
+            {uploadErrors.map((problem) => (
+              <p
+                key={problem}
+                role="alert"
+                style={{ fontSize: 14, color: "var(--danger)", marginTop: 8 }}
+              >
+                {problem}
+              </p>
+            ))}
 
             {roofing && (
               <div
@@ -754,6 +752,7 @@ export function RFPWorkflow({
           approvalKey={approvalKey}
           locked={!canDownload}
           submissionUrl={opp.submission_url ?? opp.source_url}
+          own={opp.own}
         />
       )}
     </div>

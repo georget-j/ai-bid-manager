@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
+import { visibleTo } from "@/lib/own-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import {
   generateResponseDocx,
@@ -34,8 +35,9 @@ export async function GET(request: NextRequest, { params }: Params) {
   const [{ data: opp }, { data: pipelineRow }] = await Promise.all([
     supabase
       .from("opportunities")
-      .select("title, buyer_name, source_notice_id")
+      .select("title, buyer_name, source_notice_id, added_by_org_id")
       .eq("id", opportunityId)
+      .or(visibleTo(orgId))
       .maybeSingle(),
     supabase
       .from("bid_pipeline")
@@ -162,7 +164,8 @@ export async function GET(request: NextRequest, { params }: Params) {
     {
       title: opp.title ?? "Tender",
       buyer_name: opp.buyer_name ?? null,
-      source_id: opp.source_notice_id ?? null,
+      // An own job's id is ours, and means nothing to the buyer.
+      source_id: opp.added_by_org_id ? null : (opp.source_notice_id ?? null),
     },
     orgName,
     exportQuestions,

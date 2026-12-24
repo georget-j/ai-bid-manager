@@ -7,6 +7,9 @@ const LIMITS: Record<string, Config> = {
   guest: { windowSeconds: 3600, maxRequests: 30 },
   ask: { windowSeconds: 3600, maxRequests: 20 },
   upload: { windowSeconds: 3600, maxRequests: 10 },
+  // A tender pack is often a dozen files.
+  tender_upload: { windowSeconds: 3600, maxRequests: 60 },
+  own_jobs: { windowSeconds: 3600, maxRequests: 30 },
   seed: { windowSeconds: 3600, maxRequests: 3 },
   review_action: { windowSeconds: 3600, maxRequests: 30 },
   review_read: { windowSeconds: 3600, maxRequests: 120 },

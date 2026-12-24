@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BID_STAGES, bidStage } from "@/lib/bid-stages";
 import { byDeadline, daysUntil, formatDaysLeft } from "@/lib/dates";
 import { formatNext, nextMoment, type NextDate } from "@/lib/bid-dates";
+import { ownJobLabel, type OwnJobDetails } from "@/lib/own-jobs";
 import type { BidPipelineStatus } from "@/lib/procurement/types";
 
 interface Bid {
@@ -16,6 +17,8 @@ interface Bid {
     title: string;
     buyer_name: string | null;
     deadline_at: string | null;
+    /** Set when the firm added the job itself. */
+    own_job: OwnJobDetails | null;
   } | null;
   question_count: number;
   answered_count: number;
@@ -106,14 +109,23 @@ export default function MyBidsPage() {
     setBusyId(null);
   }
 
-  async function remove(id: string) {
-    if (!confirm("Take this tender off My bids? Your answers are kept."))
+  async function remove({ id, opportunity_id, opportunity }: Bid) {
+    // My bids is the only way to a job the firm added, so taking it off deletes it.
+    const own = Boolean(opportunity?.own_job);
+    if (
+      !confirm(
+        own
+          ? "Delete this job and any answers you've written for it?"
+          : "Take this tender off My bids? Your answers are kept.",
+      )
+    )
       return;
     setBusyId(id);
     setRowError(null);
-    const res = await fetch(`/api/pipeline/${id}`, { method: "DELETE" }).catch(
-      () => null,
-    );
+    const res = await fetch(
+      own ? `/api/own-jobs/${opportunity_id}` : `/api/pipeline/${id}`,
+      { method: "DELETE" },
+    ).catch(() => null);
     if (res?.ok) setBids((all) => all.filter((b) => b.id !== id));
     else setRowError(id);
     setBusyId(null);
@@ -144,8 +156,12 @@ export default function MyBidsPage() {
     const details = [
       client?.name,
       bid.opportunity?.buyer_name,
+      bid.opportunity?.own_job && ownJobLabel(bid.opportunity.own_job),
       started && `${bid.answered_count} of ${bid.question_count} done`,
     ].filter(Boolean);
+    const removeLabel = bid.opportunity?.own_job
+      ? "Delete this job"
+      : "Take off My bids";
     return (
       <div
         key={bid.id}
@@ -238,11 +254,11 @@ export default function MyBidsPage() {
           </select>
           <button
             type="button"
-            onClick={() => remove(bid.id)}
+            onClick={() => remove(bid)}
             disabled={busyId === bid.id}
             className="icon-btn"
-            aria-label="Take off My bids"
-            title="Take off My bids"
+            aria-label={removeLabel}
+            title={removeLabel}
           >
             ✕
           </button>
@@ -261,6 +277,11 @@ export default function MyBidsPage() {
         <p className="subtitle">
           The jobs you&apos;ve saved, are writing for, or have sent.
         </p>
+        {!empty && (
+          <Link href="/pipeline/add" className="btn">
+            Add a job you&apos;ve been invited to
+          </Link>
+        )}
         {clients.length > 0 && (
           <select
             className="input"
@@ -298,11 +319,23 @@ export default function MyBidsPage() {
         >
           <p style={{ fontSize: 15, color: "var(--ink-2)", marginBottom: 20 }}>
             Nothing here yet. Find a job you like and save it or start your
-            answer.
+            answer. Been invited to price a job? Add it yourself.
           </p>
-          <Link href="/opportunities" className="btn primary">
-            Find work
-          </Link>
+          <div
+            style={{
+              display: "flex",
+              gap: 10,
+              justifyContent: "center",
+              flexWrap: "wrap",
+            }}
+          >
+            <Link href="/opportunities" className="btn primary">
+              Find work
+            </Link>
+            <Link href="/pipeline/add" className="btn">
+              Add a job
+            </Link>
+          </div>
         </div>
       )}
 
@@ -346,16 +379,6 @@ export default function MyBidsPage() {
           <summary>Finished ({finished.length})</summary>
           {finished.map((bid) => renderBid(bid, false))}
         </details>
-      )}
-
-      {!loading && !failed && (
-        <p style={{ fontSize: 15, color: "var(--muted)" }}>
-          Has a buyer sent you a form of their own?{" "}
-          <Link href="/responses" style={{ color: "var(--accent)" }}>
-            Upload it and we&apos;ll help you answer it
-          </Link>
-          .
-        </p>
       )}
     </div>
   );

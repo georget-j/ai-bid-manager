@@ -1989,3 +1989,29 @@ h4 {
     display: none;
   }
 }
+
+/* Pick one of a few, as pills */
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 15px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.choice.on {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.choice:focus-within {
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+label.btn:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}

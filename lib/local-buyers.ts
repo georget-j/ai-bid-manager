@@ -32,6 +32,7 @@ export async function listLocalBuyers(now = new Date()): Promise<LocalBuyer[]> {
       .select(COLUMNS)
       .eq("procurement_stage", "award")
       .is("replaced_by", null)
+      .is("added_by_org_id", null)
       .neq("status", "cancelled")
       .gte(
         "published_at",
