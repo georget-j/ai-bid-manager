@@ -108,7 +108,7 @@ Return ONLY JSON:
   "summary": "2-4 sentences on what the buyer wants done, and where",
   "key_points": ["4-6 short points: the work, what it's worth, the last day to bid, how long it runs, what you must have"],
   "feasibility": "2-3 sentences on whether it's a realistic job${capability ? " for this firm" : ""}: how big and difficult it is, and anything that would rule you out",
-  "gaps": ["3-5 short points: what you'd need to show the buyer"]
+  "gaps": ["3-5 short points: what to have ready to show the buyer, such as cover, similar jobs or safety paperwork. Not questions the tender leaves open"]
 }`;
 
   let insight: Omit<Insight, "created_at">;
