@@ -8,10 +8,13 @@ import { useRouter } from "next/navigation";
 export function OwnJobActions({
   jobId,
   started,
+  hasFiles,
 }: {
   jobId: string;
   /** The firm already has questions to answer for this job. */
   started: boolean;
+  /** They sent files, which usually hold questions. */
+  hasFiles: boolean;
 }) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
@@ -34,12 +37,40 @@ export function OwnJobActions({
     }
   }
 
+  function openQuote() {
+    const quote = document.getElementById("quote") as HTMLDetailsElement | null;
+    if (!quote) return;
+    quote.open = true;
+    quote.scrollIntoView({ behavior: "smooth" });
+  }
+
+  // Most jobs a firm adds need a price. One with questions needs answers first.
+  const questionsFirst = started || hasFiles;
+  const answer = (
+    <Link
+      href={`/opportunities/${jobId}/rfp`}
+      className={questionsFirst ? "btn primary" : "btn"}
+    >
+      {started
+        ? "Carry on with your answer"
+        : hasFiles
+          ? "Start your answer"
+          : "Answer their questions"}
+    </Link>
+  );
+
   return (
     <div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        <Link href={`/opportunities/${jobId}/rfp`} className="btn primary">
-          {started ? "Carry on with your answer" : "Start your answer"}
-        </Link>
+        {questionsFirst && answer}
+        <button
+          type="button"
+          className={questionsFirst ? "btn" : "btn primary"}
+          onClick={openQuote}
+        >
+          Write a quote
+        </button>
+        {!questionsFirst && answer}
         <Link href={`/pipeline/add?job=${jobId}`} className="btn">
           Change the details
         </Link>

@@ -89,6 +89,7 @@ Pushing to `main` deploys to production.
 | Business profile                           | `app/profile/`, scored by `lib/setup-flow.ts`                                             |
 | Tender response (questions, answers, DOCX) | `app/opportunities/[id]/rfp/`, `lib/export-response-docx.ts`                              |
 | Jobs a firm adds itself                    | `lib/own-jobs.ts`, `app/pipeline/add/`, `app/api/own-jobs/`                               |
+| Quote and safety plan for one job          | `lib/quote.ts`, `lib/safety-plan.ts`, `lib/job-paperwork.ts`                              |
 | A buyer's own form, uploaded               | `app/responses/`, `app/api/rfp/`, `lib/responses/drafts.ts`                               |
 | Supplier lists: checklist, policies, pack  | `app/supplier-lists/`, `lib/supplier-pack/`                                               |
 | Past jobs, their photos and project sheets | `app/supplier-lists/Jobs.tsx`, `lib/job-photos.ts`, `lib/supplier-pack/project-sheets.ts` |
@@ -133,6 +134,9 @@ Pushing to `main` deploys to production.
   and is private to that firm. Read one tender with `getOpportunity`, which checks.
   Any other query on that table must filter `added_by_org_id is null`, or use
   `visibleTo(orgId)`. `tests/own-jobs.test.ts` fails if one doesn't.
+- A quote and a safety plan are typed or ticked by the firm, with no AI and nothing
+  ticked in advance. Never reuse or rename a statement's id. `docs/JOB_PAPERWORK.md`
+  has the sources, and why the firm must say if the customer is a homeowner.
 - Answers draw only on the firm's own documents. `hybrid_search_chunks` leaves out
   documents with no owner when it is given an `org_id`.
 - Stripe is the record of who has paid. We store only the customer id and ask
