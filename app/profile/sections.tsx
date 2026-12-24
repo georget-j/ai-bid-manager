@@ -6,7 +6,6 @@
 import { LEGAL_FORM_OPTIONS } from "@/lib/copy";
 import type { InsuranceLine } from "@/lib/procurement/types";
 import {
-  ChipToggleGroup,
   Field,
   SectionCard,
   SelectField,
@@ -17,10 +16,8 @@ import {
 } from "./fields";
 import {
   COMPANY_SIZE_BANDS,
-  DELIVERY_MODELS,
   INSURANCE_LINE_LABELS,
   STANDARD_POLICIES,
-  splitTags,
   type ProfileForm,
   type SectionTick,
 } from "./form-state";
@@ -219,7 +216,7 @@ export function RegisteredDetailsSection({ form, update, tick }: SectionProps) {
 
 export function CapacityPeopleSection({ form, update, tick }: SectionProps) {
   return (
-    <SectionCard title="Capacity and people" tick={tick}>
+    <SectionCard title="Your size and people" tick={tick}>
       <div style={twoCol}>
         <SelectField
           label="Company size"
@@ -240,7 +237,7 @@ export function CapacityPeopleSection({ form, update, tick }: SectionProps) {
       <div style={twoCol}>
         <TextField
           label="Annual turnover (£)"
-          hint="Used to flag opportunities where the contract value may exceed your financial-standing capacity."
+          hint="We use it to warn you when a job may be too big for the buyer to give you."
           type="number"
           value={form.annual_turnover}
           onChange={(v) => update({ annual_turnover: v })}
@@ -255,26 +252,11 @@ export function CapacityPeopleSection({ form, update, tick }: SectionProps) {
         />
       </div>
 
-      <div style={{ marginBottom: 20 }}>
-        <ChipToggleGroup
-          label="Delivery models"
-          options={DELIVERY_MODELS}
-          selected={splitTags(form.delivery_models)}
-          onToggle={(model) => {
-            const current = splitTags(form.delivery_models);
-            const next = current.includes(model)
-              ? current.filter((m) => m !== model)
-              : [...current, model];
-            update({ delivery_models: next.join(", ") });
-          }}
-        />
-      </div>
-
       <div>
         <label style={labelStyle}>Key people</label>
         <p style={hintStyle}>
-          The people buyers ask about — directors, leads, named contacts. Rows
-          need both a name and a role to be saved.
+          Who buyers can expect to deal with, such as the director and whoever
+          runs the jobs. Give each a name and a role.
         </p>
         {form.key_people.map((person, i) => (
           <div
@@ -547,9 +529,9 @@ export function PoliciesSection({ form, update, tick }: SectionProps) {
 
   return (
     <SectionCard
-      title="Policies and compliance"
+      title="Your policies"
       tick={tick}
-      hint="Tick the written policies you keep up to date — tenders routinely ask for these, with the date each was last reviewed."
+      hint="Tick the written policies you have, with the date you last checked each one."
     >
       <div style={{ marginBottom: 16 }}>
         {STANDARD_POLICIES.map((name) => policyRow(name))}
@@ -558,7 +540,7 @@ export function PoliciesSection({ form, update, tick }: SectionProps) {
 
       <SelectField
         label="Do you have a carbon reduction plan?"
-        hint="Larger public-sector contracts ask for one — answering no is fine, it just tells us what to flag."
+        hint="Only bigger contracts ask for one. No is fine."
         value={form.carbon_reduction_plan}
         onChange={(v) => update({ carbon_reduction_plan: v })}
         options={[
@@ -661,7 +643,7 @@ export function FrameworksSection({ form, update, tick }: SectionProps) {
     <SectionCard
       title="Frameworks and memberships"
       tick={tick}
-      hint="Framework places (like G-Cloud) and trade-body memberships strengthen your bids — and some routes to buyers only open through them."
+      hint="Some buyers only ask firms on a framework, and trade bodies help show you do good work."
     >
       <div style={{ marginBottom: 20 }}>
         <label style={labelStyle}>Framework places</label>

@@ -17,25 +17,20 @@ export const metadata: Metadata = {
 const GET_STARTED = [
   {
     title: "Tell us about your business",
-    body: "Where you work, the size of job you want, your insurance and your accreditations. We use this to find jobs that suit you and to help answer the buyer's questions.",
+    body: "Where you work, the size of job you want, your insurance and your certificates.",
     links: [{ label: "Add your business →", href: "/profile" }],
   },
   {
-    title: "Upload your documents",
-    body: "Your answers are drafted from these and your business details, so the more you add, the better they get. Good things to upload: past tender responses, roofing jobs you're proud of, health and safety, quality and environmental policies, insurance certificates, accreditations such as CHAS or Constructionline, and short CVs for the people who would run the job.",
+    title: "Add your documents",
+    body: "We write your answers from these and your business details. Start with a past tender response, your policies and certificates, and two or three jobs you're proud of.",
     links: [{ label: "Open my documents →", href: "/documents" }],
-  },
-  {
-    title: "Answer your first tender",
-    body: "Pick a job in Find work and start your answer. We take you through it step by step, and nothing is sent without you.",
-    links: [{ label: "Find work →", href: "/opportunities" }],
   },
 ];
 
 const TENDERS = [
   {
     title: "Find a job",
-    body: "Find work lists open roofing jobs from councils and other public buyers. Search by title or place, or open Best for you to see the ones that suit your business.",
+    body: "Find work lists open roofing jobs from councils and other public buyers. Best for you shows the ones that suit your business.",
     links: [
       { label: "All open jobs →", href: "/opportunities" },
       { label: "Best for you →", href: "/my-opportunities" },
@@ -43,12 +38,12 @@ const TENDERS = [
   },
   {
     title: "Check it suits you",
-    body: "Open a job and press Does it suit us? We compare it with your business and tell you what's strong and what's missing, before you spend days writing. Save it for later if you're not ready to start.",
+    body: "Open a job and press Does it suit us? We compare it with your business and tell you what's missing, before you spend days writing.",
     links: [{ label: "Find work →", href: "/opportunities" }],
   },
   {
     title: "Write your answer",
-    body: "Press Start your answer. We list the buyer's questions and draft each answer from your own details and documents, showing which document it came from. If the buyer's documents are on their own site, download them and upload them here. Read each answer, change what you like, and mark it as done.",
+    body: "Press Start your answer. We list the buyer's questions and draft each answer. If the documents are on the buyer's own site, we show you how to get them and add them here. Read each answer, change what you like, and mark it as done.",
     links: [{ label: "See my bids →", href: "/pipeline" }],
   },
   {
@@ -58,7 +53,7 @@ const TENDERS = [
   },
   {
     title: "Add a job of your own",
-    body: "Been invited to price a job, or asked by a main contractor, an architect or a framework? Add it to My bids with the files they sent you, and answer it the same way. Only your firm can see it.",
+    body: "Been asked to price a job? Add it to My bids and we'll help with the quote, the safety plan or their questions. Only your firm can see it.",
     links: [{ label: "Add a job →", href: "/pipeline/add" }],
   },
 ];
@@ -177,16 +172,6 @@ export default function HelpPage() {
       </div>
 
       <div className="section-title">Get started</div>
-      <p
-        style={{
-          fontSize: 15,
-          color: "var(--muted)",
-          lineHeight: 1.65,
-          margin: "0 0 14px",
-        }}
-      >
-        Three steps to your first roofing tender.
-      </p>
       {GET_STARTED.map((s, i) => (
         <StepBlock key={s.title} n={i + 1} {...s} />
       ))}
@@ -194,22 +179,12 @@ export default function HelpPage() {
       <div className="section-title" style={{ marginTop: 36 }}>
         Answering a tender
       </div>
-      <p
-        style={{
-          fontSize: 15,
-          color: "var(--muted)",
-          lineHeight: 1.65,
-          margin: "0 0 14px",
-        }}
-      >
-        From finding a job to sending your answer.
-      </p>
       {TENDERS.map((s, i) => (
         <StepBlock key={s.title} n={i + 1} {...s} />
       ))}
 
       <div className="section-title" style={{ marginTop: 36 }}>
-        How the AI works, honestly
+        Where the answers come from
       </div>
       <div className="card card-pad" style={{ marginBottom: 12 }}>
         <p
@@ -220,16 +195,15 @@ export default function HelpPage() {
             margin: 0,
           }}
         >
-          We search your documents for the most relevant passages and draft an
-          answer that cites them. Nothing is made up — anything weakly evidenced
-          is flagged for your review. Each answer shows which of your documents
-          it drew on, so you can check the source in one click. The AI drafts;
-          you decide.
+          AI writes each draft from your own details and documents, and shows
+          which ones it used. If it can&apos;t find something, it leaves a gap
+          for you to fill in. Drafts can still be wrong, so read each one before
+          you mark it as done. Nothing is sent without you.
         </p>
       </div>
 
       <div className="section-title" style={{ marginTop: 36 }}>
-        Your documents &amp; privacy
+        Who can see your documents
       </div>
       <div className="card card-pad" style={{ marginBottom: 12 }}>
         <ul
@@ -250,68 +224,49 @@ export default function HelpPage() {
             </li>
           ))}
         </ul>
-        <p
-          style={{
-            fontSize: 15,
-            color: "var(--muted)",
-            lineHeight: 1.65,
-            marginBottom: 12,
-          }}
-        >
-          Nobody outside your organisation — not other customers, not anyone
-          browsing the app — can see or search what you upload.
-        </p>
         <Link href="/documents" className="btn ghost sm">
           Open my documents →
         </Link>
       </div>
 
-      <div className="section-title" style={{ marginTop: 36 }}>
-        Everything else: grants
-      </div>
-      <p
-        style={{
-          fontSize: 15,
-          color: "var(--muted)",
-          lineHeight: 1.65,
-          margin: "0 0 14px",
-        }}
-      >
-        From finding a grant to a submitted application.
-      </p>
-      {GRANTS.map((s, i) => (
-        <StepBlock key={s.title} n={i + 1} {...s} />
-      ))}
-      <div className="card card-pad" style={{ marginBottom: 12 }}>
-        <p
-          style={{
-            fontSize: 15,
-            fontWeight: 600,
-            color: "var(--ink)",
-            marginBottom: 8,
-          }}
-        >
-          The six application steps
-        </p>
-        <ol
-          style={{
-            margin: 0,
-            paddingLeft: 20,
-            display: "flex",
-            flexDirection: "column",
-            gap: 6,
-          }}
-        >
-          {GRANT_APPLICATION_STEP_NAMES.map((name) => (
-            <li
-              key={name}
-              style={{ fontSize: 15, color: "var(--ink)", lineHeight: 1.5 }}
-            >
-              {name}
-            </li>
+      <details className="fold card" style={{ marginTop: 36 }}>
+        <summary>Applying for grants</summary>
+        <div className="fold-body">
+          {GRANTS.map((s, i) => (
+            <StepBlock key={s.title} n={i + 1} {...s} />
           ))}
-        </ol>
-      </div>
+          <div className="card card-pad" style={{ marginBottom: 12 }}>
+            <p
+              style={{
+                fontSize: 15,
+                fontWeight: 600,
+                color: "var(--ink)",
+                marginBottom: 8,
+              }}
+            >
+              The six application steps
+            </p>
+            <ol
+              style={{
+                margin: 0,
+                paddingLeft: 20,
+                display: "flex",
+                flexDirection: "column",
+                gap: 6,
+              }}
+            >
+              {GRANT_APPLICATION_STEP_NAMES.map((name) => (
+                <li
+                  key={name}
+                  style={{ fontSize: 15, color: "var(--ink)", lineHeight: 1.5 }}
+                >
+                  {name}
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </details>
 
       <div
         className="card"

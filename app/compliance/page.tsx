@@ -116,8 +116,9 @@ export default function CompliancePage() {
               margin: "0 auto 20px",
             }}
           >
-            Open a tender, then Full notice details, to make a compliance matrix
-            and track tender requirements and draft responses.
+            Open a tender in another trade, or one you&apos;re bidding on for a
+            client. Then open More about this notice to make a compliance
+            matrix.
           </p>
           <Link href="/all-tenders" className="btn primary">
             Browse opportunities

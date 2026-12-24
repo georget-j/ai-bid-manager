@@ -133,7 +133,7 @@ Return ONLY JSON:
     };
   } catch {
     return NextResponse.json(
-      { error: "Could not generate insights — please try again." },
+      { error: "We couldn't explain this one. Please try again." },
       { status: 500 },
     );
   }

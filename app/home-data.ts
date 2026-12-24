@@ -412,6 +412,12 @@ export async function getHomeData(): Promise<HomeData> {
     hasAnyDraft: started ?? false,
   });
 
+  // A job the page already shows higher up isn't repeated under "Closing soonest".
+  const shown = new Set([
+    ...(currentBids ?? []).map((bid) => `/opportunities/${bid.id}`),
+    ...(recommendations ?? []).map((job) => job.href),
+  ]);
+
   return {
     isOperator,
     hasProfile: !!profile,
@@ -421,9 +427,9 @@ export async function getHomeData(): Promise<HomeData> {
     recommendations,
     closing:
       open &&
-      [...open.items, ...(grantsDue ?? [])].sort(
-        (a, b) => a.daysLeft - b.daysLeft,
-      ),
+      [...open.items, ...(grantsDue ?? [])]
+        .filter((item) => !shown.has(item.href))
+        .sort((a, b) => a.daysLeft - b.daysLeft),
     currentBids: currentBids ?? [],
     reopened: reopened ?? [],
     sources,

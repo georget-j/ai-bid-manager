@@ -9,23 +9,20 @@ interface LifecycleEvent {
   title: string;
 }
 
-interface Compiled {
-  title: string | null;
-  status: string | null;
-  stage: string;
-  buyer: string | null;
-  valueAmount: number | null;
-  valueCurrency: string | null;
-  deadline: string | null;
-}
-
 interface Lifecycle {
   supported: boolean;
   ocid?: string;
   ftsUrl?: string | null;
-  compiled?: Compiled | null;
   events?: LifecycleEvent[];
 }
+
+const STAGE_LABEL: Record<string, string> = {
+  planning: "Early notice",
+  tender: "Open for bids",
+  award: "Result",
+  contract: "Contract signed",
+  implementation: "Work under way",
+};
 
 const STAGE_COLOR: Record<string, string> = {
   planning: "var(--accent)",
@@ -38,15 +35,6 @@ const STAGE_COLOR: Record<string, string> = {
 
 function stageColor(stage: string): string {
   return STAGE_COLOR[stage] ?? STAGE_COLOR.unknown;
-}
-
-function statusColor(status: string | null): string {
-  const s = (status ?? "").toLowerCase();
-  if (s === "active" || s === "open") return "var(--success)";
-  if (s === "cancelled" || s === "withdrawn") return "var(--danger)";
-  if (s === "complete" || s === "closed" || s === "unsuccessful")
-    return "var(--muted)";
-  return "var(--accent)";
 }
 
 function fmtDate(iso: string | null): string {
@@ -74,12 +62,11 @@ export function OpportunityLifecycle({
 
   // Only Find a Tender notices have a record-package lifecycle.
   if (!data || !data.supported) return null;
-  const compiled = data.compiled ?? null;
   const events = data.events ?? [];
-  if (!compiled && events.length === 0) return null;
+  if (events.length === 0) return null;
 
   return (
-    <div className="card card-pad" style={{ marginBottom: 16 }}>
+    <div style={{ marginBottom: 16 }}>
       <div
         style={{
           display: "flex",
@@ -91,7 +78,7 @@ export function OpportunityLifecycle({
         }}
       >
         <div className="eyebrow" style={{ margin: 0 }}>
-          Tender lifecycle
+          What the buyer has published
         </div>
         {data.ftsUrl && (
           <a
@@ -108,55 +95,6 @@ export function OpportunityLifecycle({
           </a>
         )}
       </div>
-
-      {compiled && (
-        <div
-          style={{
-            display: "flex",
-            gap: 16,
-            flexWrap: "wrap",
-            alignItems: "center",
-            padding: "10px 14px",
-            background: "var(--surface-2)",
-            borderRadius: "var(--r-sm)",
-            border: "1px solid var(--border)",
-            marginBottom: 14,
-          }}
-        >
-          {compiled.status && (
-            <span
-              style={{
-                fontSize: 14,
-                fontWeight: 600,
-                padding: "2px 10px",
-                borderRadius: 999,
-                color: "#fff",
-                background: statusColor(compiled.status),
-                textTransform: "capitalize",
-              }}
-            >
-              {compiled.status}
-            </span>
-          )}
-          <span style={{ fontSize: 14, color: "var(--muted)" }}>
-            Current state
-          </span>
-          {compiled.valueAmount != null && (
-            <span style={{ fontSize: 14, color: "var(--ink-2)" }}>
-              {(compiled.valueCurrency ?? "GBP") === "GBP" ? "£" : ""}
-              {compiled.valueAmount.toLocaleString()}{" "}
-              {(compiled.valueCurrency ?? "GBP") !== "GBP"
-                ? compiled.valueCurrency
-                : ""}
-            </span>
-          )}
-          {compiled.deadline && (
-            <span style={{ fontSize: 14, color: "var(--ink-2)" }}>
-              Deadline {fmtDate(compiled.deadline)}
-            </span>
-          )}
-        </div>
-      )}
 
       {/* Timeline (newest first) */}
       <div style={{ display: "flex", flexDirection: "column" }}>
@@ -206,12 +144,10 @@ export function OpportunityLifecycle({
                   style={{
                     fontSize: 13,
                     fontWeight: 600,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.04em",
                     color: stageColor(e.stage),
                   }}
                 >
-                  {e.stage}
+                  {STAGE_LABEL[e.stage] ?? "Notice"}
                 </span>
                 <span style={{ fontSize: 14, color: "var(--muted)" }}>
                   {fmtDate(e.date)}

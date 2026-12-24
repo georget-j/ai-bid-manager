@@ -54,8 +54,11 @@ const field = { display: "block", fontSize: 14, fontWeight: 500 } as const;
 export function BidDates({
   opportunityId,
   won,
+  hideEmpty = false,
 }: {
   opportunityId: string;
+  /** Show nothing until there is a date, because another page asks for them. */
+  hideEmpty?: boolean;
   /** Set once the bid is won. */
   won?: {
     /** The contract dates in the buyer's notice, or empty. */
@@ -164,7 +167,7 @@ export function BidDates({
       </p>
     );
   }
-  if (!dates) return null;
+  if (!dates || (hideEmpty && dates.length === 0)) return null;
 
   const today = ukDay();
   const inOrder = sortDates(
