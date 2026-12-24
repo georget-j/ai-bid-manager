@@ -11,6 +11,7 @@ import { OpportunityActions } from "./OpportunityActions";
 import { OwnJobActions } from "./OwnJobActions";
 import { OpportunityTabs } from "./OpportunityTabs";
 import { OpportunityInsights } from "./OpportunityInsights";
+import { BidDates } from "./BidDates";
 import { BidTeamTools } from "./BidTeamTools";
 import { OpportunityLifecycle } from "./OpportunityLifecycle";
 import type { NormalizedLot } from "@/lib/procurement/types";
@@ -125,13 +126,20 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
   });
 
   let started = false;
+  let onMyBids = false;
   if (orgId) {
-    const { count } = await getServiceSupabase()
-      .from("opportunity_questions")
-      .select("id", { count: "exact", head: true })
-      .eq("opportunity_id", id)
-      .eq("org_id", orgId);
-    started = (count ?? 0) > 0;
+    const rowsIn = (table: "opportunity_questions" | "bid_pipeline") =>
+      getServiceSupabase()
+        .from(table)
+        .select("id", { count: "exact", head: true })
+        .eq("opportunity_id", id)
+        .eq("org_id", orgId);
+    const [questions, bids] = await Promise.all([
+      rowsIn("opportunity_questions"),
+      rowsIn("bid_pipeline"),
+    ]);
+    started = (questions.count ?? 0) > 0;
+    onMyBids = (bids.count ?? 0) > 0;
   }
 
   /** Set when the firm added this job itself, so there is no notice. */
@@ -324,6 +332,13 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
           />
         )}
       </div>
+
+      {/* Site visits and the like, once the firm is interested */}
+      {(onMyBids || started) && (
+        <div style={{ marginBottom: 16 }}>
+          <BidDates opportunityId={opp.id} />
+        </div>
+      )}
 
       {/* Description */}
       {opp.description && (

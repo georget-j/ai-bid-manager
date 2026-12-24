@@ -5,6 +5,7 @@
 // answer, and an answered question is never deleted.
 
 import { PRESET_SOURCE, presetSectionFor } from "@/lib/response-preset";
+import type { MustHave } from "@/lib/must-haves";
 import type { ExtractedQuestion } from "@/lib/rfp-extract";
 import type { getServiceSupabase } from "@/lib/supabase-service";
 
@@ -30,6 +31,8 @@ export interface QuestionFields {
   source_document: string | null;
   source_document_id: string | null;
   sort_order: number;
+  /** Null when nobody has read the tender for them. */
+  must_haves?: MustHave[] | null;
 }
 
 export interface ExistingQuestion {
@@ -69,6 +72,7 @@ export function toQuestionFields(
     source_document: source.label,
     source_document_id: source.documentId,
     sort_order: sortOrder,
+    must_haves: q.must_haves ?? null,
   };
 }
 
