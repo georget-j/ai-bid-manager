@@ -95,45 +95,10 @@ lists whose rules we have read, and the page says how many that is. It doesn't s
 Constructionline Silver or Gold until the firm has a safety certificate, and leaves out
 lists the firm has applied to. Insurance, turnover and past jobs are not counted.
 
-## What puts roofers off joining (internal)
+## Figures in the paperwork checklist
 
-These notes are for us, not for roofers. They were on the Supplier lists page
-until December 2026, when they were taken off because the site should speak to
-roofers, not about them. Don't put them back on a page a roofer sees.
-
-- "I haven't got time for all this paperwork." Most lists ask for the same things:
-  details, insurance, past jobs and policies. The firm enters them once under My
-  paperwork and reuses them. The policies are written from boxes it ticks.
-- "We're too small." Firms with fewer than five employees don't have to write down
-  a health and safety policy by law. Buyers often still ask, and the standard
-  assessment for building firms accepts a short statement from a firm that size.
-- "Will it cost me anything to join?" On dynamic markets, public buyers can't charge
-  to join. Some take a percentage from firms that win work. Utility companies and
-  private lists can have other rules.
-- "Do I have to buy more insurance first?" Not usually to join a dynamic market.
-  Buyers can't insist that cover for a contract is in place before they award it,
-  but the firm must be able to get it. Anyone who employs people already needs
-  employers' liability cover.
-- "My accounts aren't audited." That's normal for a small firm. On a dynamic market,
-  buyers can't ask for audited accounts if the law doesn't make the firm have them.
-- "What if I say something that isn't true?" Nothing is ticked for the firm, and only
-  what it ticks goes in. It should read each policy before signing, because a buyer
-  can check that it does what the policy says.
-- "Does joining mean I'll get work?" No. It means being asked. The firm then competes
-  for each job, and can turn down any that don't suit it unless the list's rules say
-  otherwise.
-
-Where the answers come from:
-
-- Joining fees, audited accounts and insurance before award: paragraphs 17 and 29
-  of the [government guidance on dynamic markets](https://www.gov.uk/government/publications/procurement-act-2023-guidance-documents-define-phase/guidance-dynamic-markets-html).
-  They cover dynamic markets run by public buyers, not every supplier list.
-- Written safety policy only from five employees: [HSE](https://www.hse.gov.uk/simple-health-safety/policy/).
 - £5 million employers' liability: [GOV.UK](https://www.gov.uk/employers-liability-insurance).
 - Safety scheme prices: [a comparison dated October 2026](https://thesitebook.co.uk/guides/ssip-accreditation-small-builders). Check them again before relying on them.
-- That time and complexity put small builders off:
-  [a Federation of Master Builders survey](https://www.local.gov.uk/sites/default/files/documents/fmb-report-improving-publ-f30.pdf)
-  from 2013. We haven't asked roofers ourselves.
 
 ## The policies
 
