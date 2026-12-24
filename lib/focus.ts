@@ -70,6 +70,13 @@ export function describesRoofWork(tender: {
   );
 }
 
+/** Does the firm do this trade? Going by the codes it picked. */
+export function doesFocusTrade(firm: { cpv_codes: string[] }): boolean {
+  return firm.cpv_codes.some((code) =>
+    FOCUS_TENDER_FILTER.cpvPrefixes.some((p) => code.startsWith(p)),
+  );
+}
+
 /** Why a tender is on the list when its title doesn't name the trade. */
 export function focusNote(tender: {
   title: string;

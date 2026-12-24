@@ -9,7 +9,7 @@ import { MustHaves } from "./MustHaves";
 import { RequirementsSection } from "./RequirementsSection";
 import { QuestionsSection, ExportSection } from "./QuestionsSection";
 import { RfpReevaluationSection } from "./RfpReevaluationSection";
-import { daysUntil, formatDaysLeft } from "@/lib/dates";
+import { formatDaysLeft, jobDaysLeft } from "@/lib/dates";
 import { documentLabel } from "@/lib/procurement/documents";
 import { isRoofingTender } from "@/lib/response-preset";
 import { uploadTenderFile } from "@/lib/upload-tender-file";
@@ -172,7 +172,7 @@ export function RFPWorkflow({
 
   /** The questions are most likely in files the firm has yet to fetch. */
   const needFiles = !!buyerSite && uploads.length === 0 && counts.total === 0;
-  const days = opp.deadline_at ? daysUntil(opp.deadline_at) : null;
+  const days = opp.deadline_at ? jobDaysLeft(opp.deadline_at) : null;
   const accessibleDocs = docs.filter((d) => d.url);
 
   // ── Fetch documents (discovery) ───────────────────────────────────────────────

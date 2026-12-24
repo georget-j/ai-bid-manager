@@ -23,17 +23,23 @@ interface ScoringResult {
 export function OpportunityActions({
   opportunityId,
   started,
+  saved,
+  closed,
   sourceUrl,
 }: {
   opportunityId: string;
   /** The firm already has questions to answer for this tender. */
   started: boolean;
+  /** It is already in My bids. */
+  saved: boolean;
+  /** Too late to send a new bid. */
+  closed: boolean;
   sourceUrl: string | null;
 }) {
   const [analysing, setAnalysing] = useState(false);
   const [addingPipeline, setAddingPipeline] = useState(false);
   const [score, setScore] = useState<ScoringResult | null>(null);
-  const [pipelineAdded, setPipelineAdded] = useState(false);
+  const [pipelineAdded, setPipelineAdded] = useState(saved);
   const [error, setError] = useState<string | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
   const [selectedClientId, setSelectedClientId] = useState<string>("");
@@ -159,12 +165,14 @@ export function OpportunityActions({
 
       {/* Action buttons */}
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        <Link
-          href={`/opportunities/${opportunityId}/rfp`}
-          className="btn primary"
-        >
-          {started ? "Carry on with your answer" : "Start your answer"}
-        </Link>
+        {(started || !closed) && (
+          <Link
+            href={`/opportunities/${opportunityId}/rfp`}
+            className="btn primary"
+          >
+            {started ? "Carry on with your answer" : "Start your answer"}
+          </Link>
+        )}
         <button
           className="btn"
           onClick={addToPipeline}

@@ -102,8 +102,8 @@ export default async function MorePortalsPage() {
             Find work
           </Link>{" "}
           already covers Find a Tender, Contracts Finder, Public Contracts
-          Scotland, Sell2Wales and ProContract. These are places it can&apos;t
-          search for you.
+          Scotland and ProContract. These are places it can&apos;t search for
+          you.
         </p>
       </div>
       <PortalList

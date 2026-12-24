@@ -95,18 +95,20 @@ export async function POST(_request: NextRequest, { params }: Params) {
         .join("\n")
     : "";
 
-  const prompt = `You are a senior UK public-sector bid analyst. Read the tender below and produce a concise, decision-useful brief for a supplier considering whether to bid.
+  const prompt = `You explain public tenders to small roofing firms in the UK deciding whether to go for the job. Read the tender below and tell the firm what it needs to know.
+
+Write as you would speak to a roofer: short sentences and everyday words. Call them "you", never "the supplier", "the bidder" or "the contractor". Say "job", "the buyer" and "price" or "bid". Don't use words from the bidding trade such as lots, framework, procurement, evaluation, mobilisation, compliance, deliverables, competitive or evidence. If the tender uses one that matters, say what it means instead. Only say what the tender says.
 
 TENDER:
 ${tenderContext}
-${capability ? `\nSUPPLIER CAPABILITY (assess fit against this):\n${capability}` : ""}
+${capability ? `\nWHAT THE FIRM DOES:\n${capability}` : ""}
 
 Return ONLY JSON:
 {
-  "summary": "2-4 sentence plain-English executive summary of what the buyer wants and why",
-  "key_points": ["4-6 short bullets: scope, value, deadline, contract length, key requirements"],
-  "feasibility": "2-3 sentences on how feasible/competitive this is${capability ? " for the supplier above" : ""} — complexity, what it takes to win, any disqualifiers",
-  "gaps": ["3-5 short bullets: the most important things a bidder must evidence or address to be competitive"]
+  "summary": "2-4 sentences on what the buyer wants done, and where",
+  "key_points": ["4-6 short points: the work, what it's worth, the last day to bid, how long it runs, what you must have"],
+  "feasibility": "2-3 sentences on whether it's a realistic job${capability ? " for this firm" : ""}: how big and difficult it is, and anything that would rule you out",
+  "gaps": ["3-5 short points: what you'd need to show the buyer"]
 }`;
 
   let insight: Omit<Insight, "created_at">;

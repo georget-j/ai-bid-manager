@@ -2,7 +2,7 @@
 // start of a word, so "roof" finds "roofing" and "re-roofing" but not
 // "waterproof", and "gates" doesn't match "mitigates".
 
-function escapeRegExp(s: string): string {
+export function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
