@@ -1,5 +1,5 @@
 import { daysUntil, formatDaysLeft } from "@/lib/dates";
-import { placeLabel } from "@/lib/procurement/places";
+import { isInPlaces, placeLabel } from "@/lib/procurement/places";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buyerRoute } from "@/lib/buyer-sites";
@@ -8,6 +8,16 @@ import { getJobPaperwork, getLast } from "@/lib/job-paperwork";
 import { getOpportunity, getOrgProfile } from "@/lib/procurement/data";
 import { startQuote } from "@/lib/quote";
 import { EMPTY_PLAN } from "@/lib/safety-plan";
+import {
+  feedbackRights,
+  isAwarded,
+  type BidResult,
+  type LastTime,
+} from "@/lib/bid-results";
+import { getLastTime } from "@/lib/bid-results-store";
+import { ukDay } from "@/lib/bid-dates";
+import { getBidDates } from "@/lib/bid-dates-store";
+import { getSupplierPack } from "@/lib/supplier-pack/data";
 import { getRequestOrgId } from "@/lib/org";
 import { ownJobLabel, toOwnJobForm, type OwnJobDetails } from "@/lib/own-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -18,6 +28,12 @@ import { SafetyPlanEditor } from "./SafetyPlanEditor";
 import { OpportunityTabs } from "./OpportunityTabs";
 import { OpportunityInsights } from "./OpportunityInsights";
 import { BidDates } from "./BidDates";
+import {
+  AddToPastJobs,
+  DidYouWin,
+  LastTimeWithBuyer,
+  LostBid,
+} from "./BidOutcome";
 import { BidTeamTools } from "./BidTeamTools";
 import { OpportunityLifecycle } from "./OpportunityLifecycle";
 import type { NormalizedLot, OpportunityRow } from "@/lib/procurement/types";
@@ -153,6 +169,41 @@ async function loadPaperwork(
   };
 }
 
+/** Who won, from this notice or the award that replaced it. */
+async function findWinners(opp: OpportunityRow): Promise<string[]> {
+  if (opp.winners?.length) return opp.winners;
+  if (opp.replaced_reason !== "awarded" || !opp.replaced_by) return [];
+  return (await getOpportunity(opp.replaced_by))?.winners ?? [];
+}
+
+/** What the past jobs form starts with. The firm checks it before it's saved. */
+async function loadPastJob(opp: OpportunityRow, orgId: string) {
+  const [pack, dates] = await Promise.all([
+    getSupplierPack(orgId),
+    getBidDates(orgId, [opp.id]),
+  ]);
+  const finish = (dates.get(opp.id) ?? []).find((d) => d.kind === "finish");
+  const finished = finish?.on_date && finish.on_date <= ukDay();
+  return {
+    added: pack.past_jobs.some((job) => job.id === opp.id),
+    job: {
+      work: opp.title.slice(0, 300),
+      client: (opp.buyer_name ?? "").slice(0, 200),
+      // A notice gives the buyer's estimate, so only the firm's own figure is used.
+      value: opp.added_by_org_id
+        ? (formatValue(Number(opp.value_amount) || null) ?? "")
+        : "",
+      finished: finished
+        ? new Date(`${finish.on_date}T00:00:00Z`).toLocaleDateString("en-GB", {
+            timeZone: "UTC",
+            month: "long",
+            year: "numeric",
+          })
+        : "",
+    },
+  };
+}
+
 export default async function OpportunityDetailPage({ params }: PageProps) {
   const { id } = await params;
 
@@ -170,6 +221,11 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
   let started = false;
   let hasFiles = false;
   let stage: string | null = null;
+  let result: BidResult | null = null;
+  let forClient = false;
+  /** The bid has been won or lost. */
+  let over = false;
+  let last: LastTime | null = null;
   if (orgId) {
     const rowsIn = (table: "opportunity_questions" | "org_tender_documents") =>
       getServiceSupabase()
@@ -182,7 +238,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
       rowsIn("org_tender_documents"),
       getServiceSupabase()
         .from("bid_pipeline")
-        .select("status")
+        .select("status, client_id, result")
         .eq("opportunity_id", id)
         .eq("org_id", orgId)
         .maybeSingle(),
@@ -190,6 +246,16 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
     started = (questions.count ?? 0) > 0;
     hasFiles = (files.count ?? 0) > 0;
     stage = bid.data?.status ?? null;
+    result = (bid.data?.result as BidResult | null) ?? null;
+    forClient = Boolean(bid.data?.client_id);
+    over = stage === "won" || stage === "lost";
+    if (!over && stage !== "submitted" && stage !== "no-bid" && !forClient) {
+      // The job is still worth reading without it.
+      last = await getLastTime(orgId, id, opp.buyer_name).catch((err) => {
+        console.error("[result]", err);
+        return null;
+      });
+    }
   }
 
   /** Set when the firm added this job itself, so there is no notice. */
@@ -199,6 +265,16 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
     orgId && (own || stage === "won")
       ? await loadPaperwork(opp, orgId, own)
       : null;
+  const winners =
+    stage === "submitted" || stage === "lost" ? await findWinners(opp) : [];
+  const firm =
+    orgId && stage === "lost" && !forClient ? await getOrgProfile(orgId) : null;
+  const pastJob =
+    orgId && stage === "won" && !forClient
+      ? await loadPastJob(opp, orgId)
+      : null;
+  const noticeDay = (iso: string | null | undefined) =>
+    iso ? ukDay(new Date(iso)) : "";
   const route = buyerRoute(opp);
   const status = STATUS_STYLES[opp.status] ?? STATUS_STYLES.unknown;
   const ownTime = own ? toOwnJobForm(opp).deadlineTime : "";
@@ -210,7 +286,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
     <div style={{ maxWidth: 840 }}>
       {/* Back */}
       <Link
-        href={own ? "/pipeline" : "/opportunities"}
+        href={own || over ? "/pipeline" : "/opportunities"}
         style={{
           display: "inline-flex",
           alignItems: "center",
@@ -221,7 +297,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
           marginBottom: 20,
         }}
       >
-        ← {own ? "My bids" : "Find work"}
+        ← {own || over ? "My bids" : "Find work"}
       </Link>
 
       {opp.replaced_by && opp.replaced_reason && (
@@ -378,15 +454,69 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
 
         {/* Actions */}
         {own ? (
-          <OwnJobActions jobId={opp.id} started={started} hasFiles={hasFiles} />
-        ) : (
-          <OpportunityActions
-            opportunityId={opp.id}
+          <OwnJobActions
+            jobId={opp.id}
             started={started}
-            sourceUrl={opp.source_url}
+            hasFiles={hasFiles}
+            over={over}
           />
+        ) : (
+          !over && (
+            <OpportunityActions
+              opportunityId={opp.id}
+              started={started}
+              sourceUrl={opp.source_url}
+            />
+          )
         )}
       </div>
+
+      {/* After the bid has gone */}
+      {stage === "submitted" && (
+        <DidYouWin
+          opportunityId={opp.id}
+          announced={isAwarded(opp)}
+          winners={winners}
+        />
+      )}
+      {stage === "lost" && (
+        <LostBid
+          opportunityId={opp.id}
+          job={{
+            title: opp.title,
+            buyer: opp.buyer_name,
+            firm: firm?.name ?? null,
+          }}
+          saved={result}
+          winners={winners}
+          rights={
+            own ? null : feedbackRights(isInPlaces(opp, ["Scotland"]) === true)
+          }
+        />
+      )}
+      {stage === "won" && (
+        <div style={{ marginBottom: 16 }}>
+          <BidDates
+            key="won"
+            opportunityId={opp.id}
+            won={{
+              suggested: {
+                start: noticeDay(opp.contract_start_at),
+                finish: noticeDay(opp.contract_end_at),
+              },
+              hasAnswers: started,
+            }}
+          />
+        </div>
+      )}
+      {pastJob && (
+        <AddToPastJobs
+          opportunityId={opp.id}
+          job={pastJob.job}
+          added={pastJob.added}
+        />
+      )}
+      {last && <LastTimeWithBuyer last={last} />}
 
       {paperwork?.quote && own && (
         <QuoteEditor
@@ -408,7 +538,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
       )}
 
       {/* Site visits and the like, once the firm is interested */}
-      {(stage || started) && (
+      {(stage || started) && stage !== "won" && stage !== "lost" && (
         <div style={{ marginBottom: 16 }}>
           <BidDates opportunityId={opp.id} />
         </div>

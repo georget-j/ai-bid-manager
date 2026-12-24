@@ -10,7 +10,7 @@ import {
 import { getServiceSupabase } from "@/lib/supabase-service";
 
 export const DATE_COLUMNS =
-  "id, opportunity_id, kind, label, on_date, end_date, at_time, must_attend, done_at, source_text, source_document";
+  "id, opportunity_id, kind, label, on_date, end_date, at_time, must_attend, done_at, amount, source_text, source_document";
 
 /** The firm's dates for these jobs, by job. */
 export async function getBidDates(

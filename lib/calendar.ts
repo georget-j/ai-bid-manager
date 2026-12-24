@@ -1,6 +1,12 @@
 // A calendar file for one bid, so the firm's own phone does the reminding.
 
-import { hasPassed, hasVisited, ukDay, type BidDate } from "@/lib/bid-dates";
+import {
+  dateLabel,
+  hasPassed,
+  hasVisited,
+  ukDay,
+  type BidDate,
+} from "@/lib/bid-dates";
 
 /** Commas, semicolons, backslashes and new lines mean something in this format. */
 function text(value: string): string {
@@ -110,7 +116,7 @@ export function bidCalendar(
     return event(
       d.id,
       when,
-      `${d.label}: ${bid.title}`,
+      `${dateLabel(d)}: ${bid.title}`,
       notes.filter(Boolean).join("\n"),
       // An all-day date starts at midnight, so this is 9am the day before.
       timed ? "-P1D" : "-PT15H",

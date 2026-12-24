@@ -22,7 +22,8 @@ costs £20 a month for each company.
    on, how to sign up and where the files are, then reads the files the firm adds.
 5. It submits on the buyer's portal. The app can't do this step: buyers require
    the supplier to submit through their own account.
-6. It records the result on its bids board.
+6. It says how the bid went. A won job keeps its key dates and can become a past job.
+   A lost one keeps why, for the next bid to that buyer.
 
 ## Decided
 
@@ -51,8 +52,6 @@ costs £20 a month for each company.
 
 ## Ideas worth doing next
 
-- Check reported results against published award notices, which already arrive in
-  the tender feeds, and prompt when a tender the business answered is awarded.
 - Fill in the buyer's own pricing form. Today the firm downloads it, completes it
   and sends it with the response.
 - Read old `.doc` files. Some buyers still use them, and the firm has to save
@@ -99,6 +98,7 @@ Pushing to `main` deploys to production.
 | Look of every Word file, and branding      | `lib/docx-kit.ts`, `lib/brand.ts`                                                         |
 | Must-haves: does the firm fall short       | `lib/must-haves.ts`                                                                       |
 | Site visits, question deadlines, calendar  | `lib/bid-dates.ts`, `lib/calendar.ts`                                                     |
+| After the bid: won, lost and why           | `lib/bid-results.ts`, `app/opportunities/[id]/BidOutcome.tsx`                             |
 | Drafting answers from evidence             | `lib/retrieval.ts`, `lib/generation.ts`                                                   |
 | AI model names                             | `lib/openai.ts`                                                                           |
 | Database                                   | `supabase/migrations/`, applied on merge                                                  |
@@ -199,6 +199,16 @@ Pushing to `main` deploys to production.
   never changes a date the firm edited, ticked off or took off.
 - A date read from a tender is kept only if the buyer's words quoted with it hold
   that day of the month.
+- A won job's dates are in `bid_dates` too, as `JOB_DATE_KINDS`. The firm types them
+  from its contract: never fill one in from a tender without it checking. The job
+  stays under "Jobs you've won" until its last date has gone, or until money held
+  back is ticked as paid.
+- What a buyer must tell a firm that lost (`feedbackRights`): scores and reasons on
+  contracts covered by the
+  [Procurement Act 2023](https://www.gov.uk/government/publications/procurement-act-2023-guidance-documents-procure-phase/guidance-assessment-summaries-html),
+  and in Scotland reasons on request, within 30 days on
+  [regulated contracts](https://www.legislation.gov.uk/asp/2014/12/section/33). Smaller
+  contracts have no such rule, so don't tell a firm it has a right to it.
 - The calendar file is free. It's a reminder, not a response, so it doesn't call
   `requirePlan`.
 - Read every sheet of a workbook. Buyers put the questions on the second or third.
