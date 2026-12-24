@@ -6,7 +6,7 @@
 // never downloaded or re-extracted twice — across orgs — because opportunities (and
 // therefore their attached documents) are a global catalog (migration 023).
 
-import { createHash } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { extractText } from "@/lib/extractors";
 import { isFirstSheetOnly } from "@/lib/extractors/xlsx";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -424,6 +424,45 @@ export async function uploadTenderDoc(
     fileName,
     fromCache: false,
   };
+}
+
+/** Where one firm's big files wait until they are read. */
+function incomingFolder(orgId: string, opportunityId: string): string {
+  return `incoming/${orgId}/${opportunityId}/`;
+}
+
+/** A one-use link for the page to send a file straight to storage. */
+export async function createUploadLink(
+  orgId: string,
+  opportunityId: string,
+): Promise<{ path: string; token: string } | null> {
+  const { data, error } = await getServiceSupabase()
+    .storage.from(BUCKET)
+    .createSignedUploadUrl(
+      `${incomingFolder(orgId, opportunityId)}${randomUUID()}`,
+    );
+  if (error) {
+    console.error("[tender-docs] no upload link:", error.message);
+    return null;
+  }
+  return { path: data.path, token: data.token };
+}
+
+/** Takes a file out of the firm's own folder, and never from anyone else's. */
+export async function takeUploadedFile(
+  orgId: string,
+  opportunityId: string,
+  path: string,
+): Promise<Blob | null> {
+  const folder = incomingFolder(orgId, opportunityId);
+  if (!path.startsWith(folder) || !/^[\w-]+$/.test(path.slice(folder.length))) {
+    return null;
+  }
+  const bucket = getServiceSupabase().storage.from(BUCKET);
+  const { data } = await bucket.download(path);
+  // It is stored again under its contents, so this copy isn't needed.
+  await bucket.remove([path]);
+  return data;
 }
 
 /** Collect distinct document URLs attached to an opportunity (documents + raw_json). */

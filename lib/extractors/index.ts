@@ -16,6 +16,8 @@ const EXTRACTOR_MAP: Record<string, (buf: Buffer, name: string) => Promise<Extra
   '.docx': extractDocx,
   '.csv':  extractCsv,
   '.xlsx': extractXlsx,
+  '.xlsm': extractXlsx,
+  '.xls':  extractXlsx,
   '.html': extractHtml,
   '.htm':  extractHtml,
   '.json': extractJson,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import type { NormalizedDocument } from "@/lib/procurement/types";
 import { RequirementsSection } from "./RequirementsSection";
 import { QuestionsSection, ExportSection } from "./QuestionsSection";
@@ -9,6 +9,7 @@ import { daysUntil, formatDaysLeft } from "@/lib/dates";
 import { documentLabel } from "@/lib/procurement/documents";
 import { isRoofingTender } from "@/lib/response-preset";
 import { uploadTenderFile } from "@/lib/upload-tender-file";
+import { BuyerSiteHelp } from "@/components/BuyerSiteHelp";
 import { FilePicker } from "@/components/FilePicker";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -20,7 +21,6 @@ interface OppData {
   buyer_region: string | null;
   description: string | null;
   source_url: string | null;
-  submission_url: string | null;
   value_amount: number | null;
   value_currency: string | null;
   deadline_at: string | null;
@@ -124,6 +124,7 @@ export function RFPWorkflow({
   initialDocs,
   initialUploads,
   initialCounts,
+  buyerSite,
   canDownload,
 }: {
   opp: OppData;
@@ -131,6 +132,8 @@ export function RFPWorkflow({
   /** Names of the files the firm has added. */
   initialUploads: string[];
   initialCounts: QuestionCounts;
+  /** How to reach the buyer's documents. Null when the notice doesn't say. */
+  buyerSite: ComponentProps<typeof BuyerSiteHelp> | null;
   canDownload: boolean;
 }) {
   const [docs, setDocs] = useState<NormalizedDocument[]>(initialDocs);
@@ -158,6 +161,8 @@ export function RFPWorkflow({
   const [uploading, setUploading] = useState(false);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
 
+  /** The questions are most likely in files the firm has yet to fetch. */
+  const needFiles = !!buyerSite && uploads.length === 0 && counts.total === 0;
   const days = opp.deadline_at ? daysUntil(opp.deadline_at) : null;
   const accessibleDocs = docs.filter((d) => d.url);
 
@@ -279,6 +284,67 @@ export function RFPWorkflow({
     if (left.length < picked.length) await getAllDetails();
   }
 
+  const upload = (
+    <div style={{ marginBottom: 20 }}>
+      {uploads.length > 0 && (
+        <div style={{ marginBottom: 14 }}>
+          <p style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>
+            Files you&apos;ve added
+          </p>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 15 }}>
+            {uploads.map((name) => (
+              <li key={name} style={{ overflowWrap: "anywhere" }}>
+                {name}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {!opp.own && (
+        <>
+          <p style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>
+            Got the documents? Add them here
+          </p>
+          <p
+            style={{
+              fontSize: 16,
+              color: "var(--ink-2)",
+              marginBottom: 10,
+            }}
+          >
+            We read them, list the buyer&apos;s questions and help you write the
+            answers.
+          </p>
+        </>
+      )}
+      <FilePicker
+        files={picked}
+        onChange={setPicked}
+        disabled={uploading}
+        label={opp.own ? "Add files they sent you" : "Upload tender documents"}
+      />
+      {picked.length > 0 && (
+        <button
+          className="btn primary"
+          style={{ marginTop: 10 }}
+          onClick={addFiles}
+          disabled={uploading || gettingDetails}
+        >
+          {uploading ? "Adding…" : "Add and get the questions"}
+        </button>
+      )}
+      {uploadErrors.map((problem) => (
+        <p
+          key={problem}
+          role="alert"
+          style={{ fontSize: 14, color: "var(--danger)", marginTop: 8 }}
+        >
+          {problem}
+        </p>
+      ))}
+    </div>
+  );
+
   // ── Render ────────────────────────────────────────────────────────────────────
 
   // Steps are numbered by what this tender has, so there are never gaps.
@@ -349,6 +415,13 @@ export function RFPWorkflow({
         </div>
         {showStep1 && (
           <>
+            {buyerSite && (
+              <BuyerSiteHelp
+                {...buyerSite}
+                quiet={!needFiles || picked.length > 0}
+              />
+            )}
+            {needFiles && upload}
             <div
               style={{
                 display: "flex",
@@ -358,7 +431,9 @@ export function RFPWorkflow({
               }}
             >
               <button
-                className="btn primary"
+                className={
+                  needFiles || picked.length > 0 ? "btn" : "btn primary"
+                }
                 onClick={getAllDetails}
                 disabled={gettingDetails}
               >
@@ -366,7 +441,9 @@ export function RFPWorkflow({
                   ? "Working…"
                   : counts.total > 0
                     ? "Check for new questions"
-                    : "Get the questions"}
+                    : needFiles
+                      ? "Just read the notice for now"
+                      : "Get the questions"}
               </button>
               {docs.length === 0 && !opp.own && (
                 <button
@@ -573,55 +650,7 @@ export function RFPWorkflow({
               </div>
             )}
 
-            {/* Manual upload (portal-locked fallback) */}
-            {uploads.length > 0 && (
-              <div style={{ marginBottom: 14 }}>
-                <p style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>
-                  Files you&apos;ve added
-                </p>
-                <ul style={{ margin: 0, paddingLeft: 18, fontSize: 15 }}>
-                  {uploads.map((name) => (
-                    <li key={name} style={{ overflowWrap: "anywhere" }}>
-                      {name}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {!opp.own && (
-              <p
-                style={{ fontSize: 15, color: "var(--ink-2)", marginBottom: 8 }}
-              >
-                Got the documents from the buyer&apos;s own site? Add them here.
-              </p>
-            )}
-            <FilePicker
-              files={picked}
-              onChange={setPicked}
-              disabled={uploading}
-              label={
-                opp.own ? "Add files they sent you" : "Upload tender documents"
-              }
-            />
-            {picked.length > 0 && (
-              <button
-                className="btn primary"
-                style={{ marginTop: 10 }}
-                onClick={addFiles}
-                disabled={uploading || gettingDetails}
-              >
-                {uploading ? "Adding…" : "Add and get the questions"}
-              </button>
-            )}
-            {uploadErrors.map((problem) => (
-              <p
-                key={problem}
-                role="alert"
-                style={{ fontSize: 14, color: "var(--danger)", marginTop: 8 }}
-              >
-                {problem}
-              </p>
-            ))}
+            {!needFiles && upload}
 
             {roofing && (
               <div
@@ -739,7 +768,8 @@ export function RFPWorkflow({
           questions={counts.questions}
           approvalKey={approvalKey}
           locked={!canDownload}
-          submissionUrl={opp.submission_url ?? opp.source_url}
+          route={buyerSite?.route ?? null}
+          sourceUrl={opp.source_url}
           own={opp.own}
         />
       )}

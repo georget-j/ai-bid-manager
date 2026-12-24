@@ -2014,3 +2014,44 @@ label.btn:focus-within {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-tint);
 }
+
+/* Details to copy into a buyer's sign-up form */
+.copy-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 16px;
+}
+.copy-value > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.copy-label {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+}
+.how-to {
+  margin: 0;
+  padding-left: 22px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+ol.how-to {
+  list-style: decimal;
+}
+ul.how-to {
+  list-style: disc;
+}
+.how-to li {
+  margin-bottom: 6px;
+}
+.buyer-site {
+  margin-bottom: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}

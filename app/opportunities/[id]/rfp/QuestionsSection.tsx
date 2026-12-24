@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import type { BuyerRoute } from "@/lib/buyer-sites";
 import { PlanPrompt } from "@/components/PlanPrompt";
 import { draftAnswers } from "@/lib/draft-answers-client";
 import { AnswerText } from "@/components/AnswerText";
@@ -831,7 +832,8 @@ export function ExportSection({
   questions,
   approvalKey,
   locked,
-  submissionUrl,
+  route,
+  sourceUrl,
   own,
 }: {
   opportunityId: string;
@@ -841,10 +843,13 @@ export function ExportSection({
   /** True until the company has a plan. */
   locked: boolean;
   /** Where the buyer takes responses. */
-  submissionUrl: string | null;
+  route: BuyerRoute | null;
+  /** The notice, for when it doesn't say where. */
+  sourceUrl: string | null;
   /** The firm added this job itself, so there is no site to send it through. */
   own: boolean;
 }) {
+  const sendLink = route?.kind === "email" ? null : (route?.link ?? sourceUrl);
   const [reqApproved, setReqApproved] = useState(0);
   const [qApproved, setQApproved] = useState(0);
   const [mandatoryUnapproved, setMandatoryUnapproved] = useState<string[]>([]);
@@ -1058,11 +1063,17 @@ export function ExportSection({
       <p style={{ fontSize: 15, color: "var(--ink-2)", margin: "14px 0 0" }}>
         {own
           ? "Send it to them the way they asked."
-          : "You send it on the buyer's own site."}{" "}
-        {submissionUrl && (
+          : route?.kind === "email"
+            ? `Email it to ${route.email}, unless the documents say otherwise.`
+            : route?.kind === "site"
+              ? `You send it on ${route.name}, from your own account.`
+              : route?.note
+                ? "Send it the way the buyer's notice says."
+                : "You send it on the buyer's own site."}{" "}
+        {sendLink && (
           <>
             <a
-              href={submissionUrl}
+              href={sendLink}
               target="_blank"
               rel="noopener noreferrer"
               style={{ color: "var(--accent)" }}

@@ -18,6 +18,8 @@ costs £20 a month for each company.
 3. It opens one. The app pulls out the buyer's questions and drafts answers from
    the business's own details and documents. The business edits and approves them.
 4. It starts the £20 a month plan, if it hasn't already, and downloads the response.
+   Most buyers keep their documents behind a sign-in. The app says which site a job is
+   on, how to sign up and where the files are, then reads the files the firm adds.
 5. It submits on the buyer's portal. The app can't do this step: buyers require
    the supplier to submit through their own account.
 6. It records the result on its bids board.
@@ -89,6 +91,8 @@ Pushing to `main` deploys to production.
 | Jobs a firm adds itself                    | `lib/own-jobs.ts`, `app/pipeline/add/`, `app/api/own-jobs/`  |
 | A buyer's own form, uploaded               | `app/responses/`, `app/api/rfp/`, `lib/responses/drafts.ts`  |
 | Supplier lists: checklist, policies, pack  | `app/supplier-lists/`, `lib/supplier-pack/`                  |
+| Buyers' sites: which one, how to sign up   | `lib/buyer-sites.ts`, `components/BuyerSiteHelp.tsx`         |
+| Files the firm adds: ZIPs and big files    | `lib/upload-tender-file.ts`, `lib/tender-docs.ts`            |
 | Look of every Word file, and branding      | `lib/docx-kit.ts`, `lib/brand.ts`                            |
 | Drafting answers from evidence             | `lib/retrieval.ts`, `lib/generation.ts`                      |
 | AI model names                             | `lib/openai.ts`                                              |
@@ -96,6 +100,8 @@ Pushing to `main` deploys to production.
 
 ### Rules that aren't obvious from the code
 
+- Never sign in to a buyer's site for a firm, share one login between firms, or store a
+  password. It breaks the sites' terms. The firm downloads the files and adds them.
 - The main menu is only the roofing journey. A page for anything else goes in
   `NAV_EXTRA_GROUPS`. `/opportunities` lists roofing tenders and `/all-tenders`
   lists every trade; both use `components/TenderBrowser.tsx`.
