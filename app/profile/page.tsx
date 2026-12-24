@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useLeaveWarning } from "@/components/use-leave-warning";
 import { ProfileAiFill } from "@/components/ProfileAiFill";
 import { TRADES, selectedTrades, toggleTrade } from "@/lib/trades";
 import { ROOF_KINDS, pickedRoofKinds, toggleRoofKind } from "@/lib/firm-jobs";
@@ -36,6 +37,7 @@ import {
   applyRegisterEnrichment,
   computeSectionTicks,
   newProfileForm,
+  formProblem,
   formToCompleteness,
   formToPayload,
   DELIVERY_MODELS,
@@ -58,7 +60,13 @@ export default function ProfilePage() {
   const [form, setForm] = useState<ProfileForm>(newProfileForm);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  /** Changed since it was last saved. */
+  const [dirty, setDirty] = useState(false);
+  useLeaveWarning(dirty);
   const [loading, setLoading] = useState(true);
+  /** Never show an empty form instead: saving it would wipe what is stored. */
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [canLookUp, setCanLookUp] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [enriching, setEnriching] = useState(false);
   const [enrichNote, setEnrichNote] = useState<string | null>(null);
@@ -67,13 +75,22 @@ export default function ProfilePage() {
 
   useEffect(() => {
     fetch("/api/profile")
-      .then((r) => r.json())
-      .then((data: { profile: Record<string, unknown> | null }) => {
-        if (data.profile) setForm(rowToForm(data.profile));
-        else if (!window.location.hash) setStep(0);
-        setLoading(false);
+      .then((r) => {
+        if (!r.ok) throw new Error(`Profile did not load (${r.status})`);
+        return r.json();
       })
-      .catch(() => setLoading(false));
+      .then(
+        (data: {
+          profile: Record<string, unknown> | null;
+          canLookUp: boolean;
+        }) => {
+          if (data.profile) setForm(rowToForm(data.profile));
+          else if (!window.location.hash) setStep(0);
+          setCanLookUp(data.canLookUp);
+        },
+      )
+      .catch(() => setLoadFailed(true))
+      .finally(() => setLoading(false));
   }, []);
 
   // Other pages link to sections that are shut, so open the one asked for.
@@ -90,6 +107,7 @@ export default function ProfilePage() {
   const update = useCallback((patch: Partial<ProfileForm>) => {
     setForm((f) => ({ ...f, ...patch }));
     setSaved(false);
+    setDirty(true);
   }, []);
 
   /** AI proposals are draft-only: they merge into the form here and the user
@@ -97,6 +115,7 @@ export default function ProfilePage() {
   const handleAiApply = useCallback((fields: Record<string, unknown>) => {
     setForm((f) => applyAiFields(f, fields));
     setSaved(false);
+    setDirty(true);
   }, []);
 
   async function enrichFromRegisters() {
@@ -128,6 +147,7 @@ export default function ProfilePage() {
           (enrichment.notes ?? []).join(" ") || "Updated from registers.",
         );
         setSaved(false);
+        setDirty(true);
       }
     } catch {
       setEnrichNote("Network error.");
@@ -136,10 +156,26 @@ export default function ProfilePage() {
     }
   }
 
-  async function handleSave(e: React.FormEvent) {
+  async function handleSave(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setSaved(false);
+    // The browser can't point at a box inside a shut section, so open it first.
+    const wrong = e.currentTarget.querySelector<HTMLInputElement>(
+      "input:invalid, select:invalid",
+    );
+    if (wrong) {
+      const section = wrong.closest("details");
+      if (section) section.open = true;
+      wrong.reportValidity();
+      return;
+    }
     if (!form.name.trim()) {
       setError("Add your business name first.");
+      return;
+    }
+    const problem = formProblem(form);
+    if (problem) {
+      setError(problem);
       return;
     }
     setSaving(true);
@@ -155,7 +191,10 @@ export default function ProfilePage() {
       if (!res.ok) {
         const data = (await res.json()) as { error?: string };
         setError(data.error ?? "We couldn't save that. Please try again.");
-      } else if (step !== null) {
+        return;
+      }
+      setDirty(false);
+      if (step !== null) {
         setStep(step + 1);
         window.scrollTo(0, 0);
       } else {
@@ -172,6 +211,29 @@ export default function ProfilePage() {
     return (
       <div style={{ maxWidth: 760, paddingTop: 48, textAlign: "center" }}>
         <p style={{ color: "var(--muted)", fontSize: 16 }}>Loading…</p>
+      </div>
+    );
+  }
+
+  if (loadFailed) {
+    return (
+      <div style={{ maxWidth: 640 }} role="alert">
+        <div
+          className="page-head"
+          style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}
+        >
+          <h1>We couldn&apos;t load your details</h1>
+          <p className="subtitle">
+            Nothing is lost. Check your connection and try again.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn primary"
+          onClick={() => window.location.reload()}
+        >
+          Try again
+        </button>
       </div>
     );
   }
@@ -231,19 +293,21 @@ export default function ProfilePage() {
         <PageTabs tabs={BUSINESS_TABS} />
       )}
 
-      {/* Draft-only AI fill: applies into the form below; Save still decides. */}
-      {shows(0) && (
+      {/* Draft-only AI fill: applies into the form below; Save still decides.
+          Left out of set-up, when there are no documents or website to read. */}
+      {!inSetup && (
         <ProfileAiFill
           profile={form as unknown as Record<string, unknown>}
           onApply={handleAiApply}
         />
       )}
 
-      <form onSubmit={handleSave}>
+      <form onSubmit={handleSave} noValidate>
         {shows(0) && (
           <BusinessSection
             form={form}
             update={update}
+            canLookUp={canLookUp}
             enriching={enriching}
             enrichNote={enrichNote}
             onEnrich={enrichFromRegisters}

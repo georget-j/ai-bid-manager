@@ -31,7 +31,8 @@ const heading = (text: string, newPage = false) =>
 const textLines = (text: string) =>
   text
     .split(/\n+/)
-    .map((line) => line.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, "").trim())
+    // Takes off "1." or "2)", but not the start of a size such as "2.4m".
+    .map((line) => line.replace(/^\s*(?:[-•*]|\d+[.)](?!\d))\s*/, "").trim())
     .filter(Boolean);
 
 const listed = (reference: "bullets" | "steps", lines: string[]): Child[] =>
