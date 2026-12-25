@@ -193,7 +193,7 @@ describe("filling in older notices", () => {
     new Response(JSON.stringify(body), { status });
 
   it("adds what was missed, and skips a notice that no longer exists", async () => {
-    const { fillInRoofingDetails } = await import("@/lib/procurement/fill-in");
+    const { fillInDetails } = await import("@/lib/procurement/fill-in");
     db.rows = [
       { id: "a", source_notice_id: "1-2026" },
       { id: "b", source_notice_id: "2-2026" },
@@ -215,7 +215,7 @@ describe("filling in older notices", () => {
         )
         .mockResolvedValueOnce(answer(404, {})),
     );
-    expect(await fillInRoofingDetails(10_000)).toBe(2);
+    expect(await fillInDetails(10_000)).toBe(2);
     expect(db.updates[0]).toMatchObject({ winners: ["A Roofer"] });
     // No price on the notice, so the stored one is left alone.
     expect(db.updates[0]).not.toHaveProperty("value_amount");
@@ -223,10 +223,10 @@ describe("filling in older notices", () => {
   });
 
   it("stops when the site isn't answering, and tries again next time", async () => {
-    const { fillInRoofingDetails } = await import("@/lib/procurement/fill-in");
+    const { fillInDetails } = await import("@/lib/procurement/fill-in");
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(answer(500, {})));
-    expect(await fillInRoofingDetails(10_000)).toBe(0);
+    expect(await fillInDetails(10_000)).toBe(0);
     expect(db.updates).toEqual([]);
   });
 });

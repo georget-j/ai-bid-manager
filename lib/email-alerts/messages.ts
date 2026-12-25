@@ -1,7 +1,7 @@
 // Every email we send, starting with "is this you?" and the morning list. Email apps ignore
 // stylesheets, so styles are inline and the layout is a table.
 
-import { daysUntil } from "@/lib/dates";
+import { jobDaysLeft } from "@/lib/dates";
 import { escapeHtml } from "@/lib/html";
 import { PRODUCT_NAME } from "@/lib/product";
 import { placeLabel } from "@/lib/procurement/places";
@@ -99,7 +99,8 @@ function closes(deadline: string | null, now: Date): string | null {
     month: "long",
     timeZone: "Europe/London",
   });
-  const days = daysUntil(deadline, now);
+  const days = jobDaysLeft(deadline, now);
+  if (days <= 0) return `Closes today, ${date}`;
   return days <= 7
     ? `Closes in ${days} day${days === 1 ? "" : "s"}, ${date}`
     : `Closes ${date}`;

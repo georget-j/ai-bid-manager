@@ -9,7 +9,7 @@ export const metadata = {
 const SERVICES = [
   {
     title: "Opportunity discovery",
-    body: "Automated ingestion from Find a Tender, Contracts Finder, Public Contracts Scotland, and Sell2Wales. New notices are stored raw before normalisation. Duplicate processing is prevented by content hash.",
+    body: "Automated ingestion from Find a Tender, Contracts Finder and Public Contracts Scotland. New notices are stored raw before normalisation. Duplicate processing is prevented by content hash.",
     detail: [
       "OCDS-format normalisation",
       "Full audit trail of raw payloads",

@@ -1,7 +1,7 @@
 import { groupByBuyer, type LocalBuyer } from "@/lib/buyers-near";
 import { comingUp, type ComingJob, type NoticeRow } from "@/lib/coming-up";
 import { FOCUS_TENDER_FILTER } from "@/lib/focus";
-import { titleTermFilter } from "@/lib/procurement/terms";
+import { tradeFilters } from "@/lib/procurement/terms";
 import { getServiceSupabase } from "@/lib/supabase-service";
 
 const DAY_MS = 86_400_000;
@@ -15,16 +15,9 @@ const COLUMNS =
   "cpv_codes, lot_titles, value_amount, winners, how_bought, published_at, " +
   "contract_start_at, contract_end_at, expected_at, procurement_stage";
 
-/** Roofing by code, title or lot name, for a query's `or`. */
+/** Roofing by code, title, lot name or description, for a query's `or`. */
 export function roofingFilter(): string {
-  const { cpvPrefixes, titleTerms } = FOCUS_TENDER_FILTER;
-  return [
-    ...cpvPrefixes.map((p) => `cpv_search.ilike."% ${p}%"`),
-    ...titleTerms.flatMap((t) => [
-      titleTermFilter(t),
-      titleTermFilter(t, "lot_titles"),
-    ]),
-  ].join(",");
+  return tradeFilters(FOCUS_TENDER_FILTER).join(",");
 }
 
 /** Who gave out roofing contracts in the last year, and what is coming up. */

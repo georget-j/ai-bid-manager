@@ -10,7 +10,7 @@ const STEPS = [
   {
     number: "01",
     title: "Connect procurement sources",
-    body: "Link your account to Find a Tender, Contracts Finder, Public Contracts Scotland, and Sell2Wales. The platform ingests live notices automatically and stores raw payloads for a full audit trail.",
+    body: "Link your account to Find a Tender, Contracts Finder and Public Contracts Scotland. The platform ingests live notices automatically and stores raw payloads for a full audit trail.",
   },
   {
     number: "02",
