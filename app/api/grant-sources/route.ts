@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
+import { requireOperator } from "@/lib/admin-auth";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { getGrantConnector } from "@/lib/grants/connectors";
 import { seedGrantSources } from "@/lib/grants/sync";
 
 export async function GET() {
+  const refused = await requireOperator();
+  if (refused) return refused;
+
   const supabase = getServiceSupabase();
 
   const { count } = await supabase

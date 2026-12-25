@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { PRODUCT_NAME } from "@/lib/product";
 
 export const metadata = {
-  title: "Resources — UK Bid Intelligence",
+  title: `Resources | ${PRODUCT_NAME}`,
   description: "Guides, checklists, and tools for UK public-sector bidding.",
 };
 

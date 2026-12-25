@@ -5,7 +5,9 @@ import { getServiceSupabase } from "@/lib/supabase";
 import { getRequestOrgId } from "@/lib/org";
 import { getRoutingConfig } from "@/lib/routing";
 import { logReviewAction } from "@/lib/audit";
-import { escapeHtml } from "@/lib/html";
+import { reviewMessage } from "@/lib/email-alerts/messages";
+import { emailSettings, sendEmail } from "@/lib/email-alerts/send";
+import { emailTokenFor, reviewerFor } from "@/lib/reviewers";
 import { getAuthUser } from "@/lib/supabase-server";
 
 export const dynamic = "force-dynamic";
@@ -15,40 +17,6 @@ const BodySchema = z.object({
   why_it_matters: z.string().optional(),
   owner_topic: z.string().min(1),
 });
-
-function buildInfoRequestEmail(params: {
-  questionText: string;
-  item: string;
-  whyItMatters?: string;
-  rfpTitle: string;
-}): string {
-  const { questionText, item, whyItMatters, rfpTitle } = params;
-  const eTitle = escapeHtml(rfpTitle);
-  const eQuestion = escapeHtml(questionText);
-  const eItem = escapeHtml(item);
-  const eWhy = whyItMatters ? escapeHtml(whyItMatters) : undefined;
-  return `<!DOCTYPE html>
-<html>
-<body style="font-family:system-ui,sans-serif;max-width:600px;margin:40px auto;color:#111827;">
-  <div style="border-left:4px solid #F59E0B;padding:16px 20px;background:#FFFBEB;margin-bottom:24px;">
-    <p style="margin:0;font-size:13px;color:#78350F;font-weight:600;">Information Requested</p>
-    <p style="margin:4px 0 0;font-size:12px;color:#374151;">${eTitle}</p>
-  </div>
-
-  <p style="font-size:13px;color:#374151;margin-bottom:4px;font-weight:600;">RFP Question</p>
-  <p style="font-size:13px;color:#111827;margin-bottom:20px;">${eQuestion}</p>
-
-  <p style="font-size:13px;color:#374151;margin-bottom:4px;font-weight:600;">Information needed from you</p>
-  <p style="font-size:13px;color:#111827;margin-bottom:12px;">${eItem}</p>
-
-  ${eWhy ? `<p style="font-size:12px;color:#6B7280;margin-bottom:20px;font-style:italic;">${eWhy}</p>` : ""}
-
-  <p style="font-size:12px;color:#9CA3AF;margin-top:24px;">
-    Please reply to this email or contact the RFP team with the requested information.
-  </p>
-</body>
-</html>`;
-}
 
 export async function POST(
   req: Request,
@@ -110,53 +78,52 @@ export async function POST(
     .single();
 
   const routingConfig = await getRoutingConfig(ownerTopic);
-  if (!routingConfig?.owner_email) {
+  const person = await reviewerFor(orgId, routingConfig?.owner_email);
+  const token = person ? await emailTokenFor(orgId, person) : null;
+  const settings = emailSettings();
+  if (!person || !token || !settings || process.env.DEMO_MODE === "true") {
     return NextResponse.json(
-      { error: `No owner configured for topic: ${ownerTopic}` },
+      {
+        error:
+          "We can't email your team about this yet. Tell them yourself for now.",
+      },
       { status: 422 },
     );
   }
 
-  const ownerEmail = routingConfig.owner_email;
-  const questionText = queryData?.query_text ?? "";
   const rfpTitle =
     ((queryData?.rfp_context as Record<string, unknown> | null)
-      ?.rfp_title as string) ?? "RFP";
+      ?.rfp_title as string) ?? "Your response";
+  const failed = await sendEmail(
+    settings,
+    person,
+    reviewMessage({
+      subject: `Something is needed for ${rfpTitle}`,
+      heading: "Something is needed for a response",
+      parts: [
+        ["For", rfpTitle],
+        ["What's needed", item],
+        ["Why", whyItMatters ?? ""],
+        ["Question", queryData?.query_text ?? ""],
+      ],
+      link: `${settings.appUrl}/review/${id}`,
+      linkLabel: "Open the answer",
+      appUrl: settings.appUrl,
+      token,
+    }),
+    { token },
+  );
+  if (failed) {
+    return NextResponse.json(
+      { error: "We couldn't send that email. Try again in a minute." },
+      { status: 502 },
+    );
+  }
 
   await logReviewAction(id, "system", "info_requested", {
     team: ownerTopic,
     item,
-    to: ownerEmail,
+    to: person,
   });
-
-  if (process.env.DEMO_MODE !== "true") {
-    try {
-      const apiKey = process.env.RESEND_API_KEY;
-      if (apiKey) {
-        const { Resend } = await import("resend");
-        const resend = new Resend(apiKey);
-        const fromEmail =
-          process.env.RESEND_FROM_EMAIL ?? "rfp-agent@noreply.com";
-        await resend.emails.send({
-          from: fromEmail,
-          to: ownerEmail,
-          subject: `Information needed for RFP response — ${rfpTitle}`,
-          html: buildInfoRequestEmail({
-            questionText,
-            item,
-            whyItMatters,
-            rfpTitle,
-          }),
-        });
-      }
-    } catch (err) {
-      console.error("[notify-missing] email error:", err);
-    }
-  } else {
-    console.log(
-      `[notify-missing] DEMO_MODE — would notify ${ownerEmail} about: ${item}`,
-    );
-  }
-
-  return NextResponse.json({ success: true, notified_email: ownerEmail });
+  return NextResponse.json({ success: true, notified_email: person });
 }

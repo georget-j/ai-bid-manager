@@ -4,10 +4,11 @@ import type {
   InvestorOrganizerRow,
 } from "@/lib/events/types";
 import { EventsExplorer } from "./EventsExplorer";
+import { PRODUCT_NAME } from "@/lib/product";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Investor Events — UK Bid Intelligence" };
+export const metadata = { title: `Investor Events | ${PRODUCT_NAME}` };
 
 const DEFAULT_DAYS = 120;
 const MAX_EVENTS = 500;
