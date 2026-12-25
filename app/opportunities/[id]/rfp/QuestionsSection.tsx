@@ -11,6 +11,7 @@ import { dropRepeatedInstructions } from "@/lib/opportunity-questions";
 import { hasGaps } from "@/lib/opportunity-answers";
 import type { PastAnswer } from "@/lib/past-answers";
 import { ConflictNotice, OverLimitNotice, saveAnswer } from "./save-answer";
+import { canWriteAgain, DraftAll } from "./DraftAll";
 import { GapForm, hasUnsavedGaps } from "./GapForm";
 import { useAnswerDraft } from "./use-answer-draft";
 import { SentBackNote, SignOff } from "./SignOff";
@@ -156,7 +157,8 @@ function QuestionCard({
   async function fillIn(text: string): Promise<boolean> {
     const saved = await save({
       ai_draft: text,
-      answer_status: hasGaps(text) ? "needs-review" : "drafted",
+      // "drafted" even with gaps left, so it isn't written again over theirs.
+      answer_status: "drafted",
     });
     if (saved) onReopened?.();
     return saved;
@@ -706,6 +708,7 @@ function isStrongDraft(q: OppQuestion): boolean {
   return (
     q.answer_status === "drafted" &&
     q.confidence_level === "high" &&
+    !hasGaps(q.ai_draft ?? "") &&
     !lengthNote(q.ai_draft ?? "", q).over
   );
 }
@@ -720,6 +723,7 @@ export function QuestionsSection({
   initialTotal,
   onApproval,
   roofing,
+  hasProof,
   team,
   shareKey,
 }: {
@@ -727,6 +731,8 @@ export function QuestionsSection({
   initialTotal: number;
   onApproval?: () => void;
   roofing: boolean;
+  /** False when there's little to write a draft from yet. */
+  hasProof: boolean;
   team: BidTeam | null;
   /** Changes when questions are shared out, so the names are read again. */
   shareKey: number;
@@ -805,16 +811,17 @@ export function QuestionsSection({
     );
   }
 
-  async function answerAll() {
-    const unanswered = listed
-      .filter((q) => q.answer_status === "unanswered")
-      .map((q) => q.id);
-    if (unanswered.length === 0) return;
+  async function answerAll(rows: OppQuestion[]) {
+    if (rows.length === 0) return;
 
     setAnsweringAll(true);
-    setAnswerProgress({ answered: 0, total: unanswered.length });
+    setAnswerProgress({ answered: 0, total: rows.length });
 
-    await draftAnswers(opportunityId, unanswered, setAnswerProgress);
+    await draftAnswers(
+      opportunityId,
+      rows.map((q) => q.id),
+      setAnswerProgress,
+    );
 
     // Single reload after all questions are answered
     await loadQuestions();
@@ -867,9 +874,8 @@ export function QuestionsSection({
   const signedOff = questions.filter(
     (q) => q.answer_status === "approved" && q.signed_off_at,
   ).length;
-  const unanswered = listed.filter(
-    (q) => q.answer_status === "unanswered",
-  ).length;
+  const unanswered = listed.filter((q) => q.answer_status === "unanswered");
+  const again = listed.filter(canWriteAgain);
   const highConfDrafted = listed.filter(isStrongDraft).length;
 
   const open = questions.find((q) => q.id === openId);
@@ -979,17 +985,13 @@ export function QuestionsSection({
                 : `Mark the ${highConfDrafted} strongest as done`}
             </button>
           )}
-          {unanswered > 1 && (
-            <button
-              className="btn primary"
-              onClick={answerAll}
-              disabled={answeringAll}
-            >
-              {answeringAll
-                ? `Drafting… (${answerProgress?.answered ?? 0}/${answerProgress?.total ?? unanswered})`
-                : `Write first drafts for all ${unanswered}`}
-            </button>
-          )}
+          <DraftAll
+            unanswered={unanswered}
+            again={hasProof ? again : []}
+            primary={hasProof}
+            progress={answeringAll ? answerProgress : null}
+            onDraft={answerAll}
+          />
         </div>
       </div>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { BackToBid } from "@/components/BackToBid";
 import { CredentialsPanel } from "@/components/CredentialsPanel";
 import { DocumentList } from "@/components/DocumentList";
 import { DocumentUpload } from "@/components/DocumentUpload";
@@ -43,6 +44,7 @@ export default function DocumentsPage() {
           </p>
         </div>
       </div>
+      <BackToBid />
       <PageTabs tabs={BUSINESS_TABS} />
 
       {/* One uploader for both states, so its progress messages survive when the

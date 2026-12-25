@@ -6,6 +6,7 @@ import { byImportance, lengthNote, limitText } from "@/lib/answer-limits";
 import { draftAnswers } from "@/lib/draft-answers-client";
 import { hasGaps } from "@/lib/opportunity-answers";
 import { ConflictNotice, OverLimitNotice, saveAnswer } from "./save-answer";
+import { canWriteAgain, DraftAll } from "./DraftAll";
 import { GapForm, hasUnsavedGaps } from "./GapForm";
 import { useAnswerDraft } from "./use-answer-draft";
 import { SentBackNote, SignOff } from "./SignOff";
@@ -150,7 +151,8 @@ function RequirementCard({
   async function fillIn(text: string): Promise<boolean> {
     const saved = await save({
       ai_draft: text,
-      answer_status: hasGaps(text) ? "needs-review" : "drafted",
+      // "drafted" even with gaps left, so it isn't written again over theirs.
+      answer_status: "drafted",
     });
     if (saved) onApproval?.();
     return saved;
@@ -591,12 +593,15 @@ export function RequirementsSection({
   opportunityId,
   initialTotal,
   onApproval,
+  hasProof,
   team,
   shareKey,
 }: {
   opportunityId: string;
   initialTotal: number;
   onApproval?: () => void;
+  /** False when there's little to write a draft from yet. */
+  hasProof: boolean;
   team: BidTeam | null;
   /** Changes when questions are shared out, so the names are read again. */
   shareKey: number;
@@ -659,16 +664,17 @@ export function RequirementsSection({
     ]);
   }
 
-  async function draftAll() {
-    const unanswered = requirements
-      .filter((r) => r.answer_status === "unanswered")
-      .map((r) => r.id);
-    if (unanswered.length === 0) return;
+  async function draftAll(rows: OppQuestion[]) {
+    if (rows.length === 0) return;
 
     setAnsweringAll(true);
-    setAnswerProgress({ answered: 0, total: unanswered.length });
+    setAnswerProgress({ answered: 0, total: rows.length });
 
-    await draftAnswers(opportunityId, unanswered, setAnswerProgress);
+    await draftAnswers(
+      opportunityId,
+      rows.map((r) => r.id),
+      setAnswerProgress,
+    );
 
     await loadRequirements();
     onApproval?.();
@@ -683,7 +689,8 @@ export function RequirementsSection({
   ).length;
   const unanswered = requirements.filter(
     (r) => r.answer_status === "unanswered",
-  ).length;
+  );
+  const again = requirements.filter(canWriteAgain);
 
   // Done ones fold away. An open one stays where it is until it's shut.
   const finished = requirements.filter(
@@ -754,18 +761,13 @@ export function RequirementsSection({
           flexWrap: "wrap",
         }}
       >
-        {unanswered > 1 && (
-          <button
-            className="btn primary"
-            onClick={draftAll}
-            disabled={answeringAll}
-            style={{ flexShrink: 0 }}
-          >
-            {answeringAll
-              ? `Drafting… (${answerProgress?.answered ?? 0}/${answerProgress?.total ?? unanswered})`
-              : `Write first drafts for all ${unanswered}`}
-          </button>
-        )}
+        <DraftAll
+          unanswered={unanswered}
+          again={hasProof ? again : []}
+          primary={hasProof}
+          progress={answeringAll ? answerProgress : null}
+          onDraft={draftAll}
+        />
       </div>
 
       {/* Progress bar */}

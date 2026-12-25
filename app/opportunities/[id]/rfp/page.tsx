@@ -45,9 +45,11 @@ export default async function RFPResponsePage({ params }: PageProps) {
   let uploads: string[] = [];
   let shownJobs: string[] = [];
   let forClient = false;
+  /** Anything to write answers from, beyond the details on My business. */
+  let hasProof = true;
   if (orgId) {
     const supabase = getServiceSupabase();
-    const [{ data: questions }, { data: files }, { data: bid }] =
+    const [{ data: questions }, { data: files }, { data: bid }, { count }] =
       await Promise.all([
         supabase
           .from("opportunity_questions")
@@ -66,6 +68,11 @@ export default async function RFPResponsePage({ params }: PageProps) {
           .eq("opportunity_id", id)
           .eq("org_id", orgId)
           .maybeSingle(),
+        supabase
+          .from("documents")
+          .select("id", { count: "exact", head: true })
+          .eq("org_id", orgId)
+          .eq("collection", "main"),
         // My business may have changed since the tender was read.
         settleMustHaves(orgId, id).catch((err) =>
           console.error("[must-haves]", err),
@@ -73,6 +80,7 @@ export default async function RFPResponsePage({ params }: PageProps) {
       ]);
     shownJobs = bid?.shown_jobs ?? [];
     forClient = Boolean(bid?.client_id);
+    hasProof = forClient || count !== 0 || pack.past_jobs.length > 0;
     uploads = (files ?? []).map((f) => f.title ?? "Unnamed file");
 
     if (questions) {
@@ -127,6 +135,7 @@ export default async function RFPResponsePage({ params }: PageProps) {
         // A bid for a client can't show the firm's own jobs.
         pastJobs={forClient ? null : pack.past_jobs}
         initialShownJobs={shownJobs}
+        hasProof={hasProof}
         initialCounts={initialCounts}
         canDownload={await canDownload(orgId)}
         initialTeam={orgId ? await getBidTeam(orgId, id) : null}
