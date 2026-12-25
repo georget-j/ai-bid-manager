@@ -216,7 +216,7 @@ describe("what a generated answer becomes", () => {
     expect(f).not.toHaveProperty("ai_draft");
     expect(f.answer_status).toBe("needs-review");
     expect(f.confidence_reason).toBe(
-      "No evidence.\nYou need to add: MCS certificate of your solar installer",
+      "We had little to go on for this one, so check every line.\nYou need to add: MCS certificate of your solar installer",
     );
   });
 
@@ -246,7 +246,35 @@ describe("what a generated answer becomes", () => {
       [],
     );
     expect(f.answer_status).toBe("needs-review");
-    expect(f.confidence_reason).toContain("Fill in the parts marked");
+  });
+
+  it("keeps notes to the firm out of what the buyer reads", () => {
+    const f = answerFields(
+      response({
+        draft_answer: `### Our jobs
+We renewed the hall roof in 2024. Our current information does not set out the size of that roof.
+
+- Four roofers were on site.
+- We will not claim it as a like-for-like school project.
+
+The tender documents do not give the access hours, so we will agree them with you.`,
+        confidence: {
+          level: "medium",
+          reason: "The source confirms one job only.",
+        },
+      }),
+      [],
+    );
+    expect(f.ai_draft).toBe(`### Our jobs
+We renewed the hall roof in 2024.
+
+- Four roofers were on site.
+
+The tender documents do not give the access hours, so we will agree them with you.`);
+    expect(f.answer_status).toBe("needs-review");
+    expect(f.confidence_reason).toBe(
+      "Read this one closely before you mark it as done.",
+    );
   });
 
   it("never calls an answer without a source confident", () => {

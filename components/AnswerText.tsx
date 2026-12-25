@@ -8,7 +8,8 @@ function Text({ content }: { content: Inline[] }) {
         key={i}
         style={{ background: "#ffe9a8", color: "#7a4b00", fontWeight: 600 }}
       >
-        {part.text}
+        {/* The box for it is further down the card. */}
+        {part.text.replace(/^\[ADD:\s*/i, "[")}
       </mark>
     ) : part.style === "bold" ? (
       <strong key={i}>{part.text}</strong>

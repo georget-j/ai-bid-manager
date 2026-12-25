@@ -11,6 +11,7 @@ import { dropRepeatedInstructions } from "@/lib/opportunity-questions";
 import { hasGaps } from "@/lib/opportunity-answers";
 import type { PastAnswer } from "@/lib/past-answers";
 import { ConflictNotice, OverLimitNotice, saveAnswer } from "./save-answer";
+import { GapForm, hasUnsavedGaps } from "./GapForm";
 import { useAnswerDraft } from "./use-answer-draft";
 import { SentBackNote, SignOff } from "./SignOff";
 import {
@@ -150,6 +151,15 @@ function QuestionCard({
     if (length.over && !anyLength) return setAskLength(true);
     setAskLength(false);
     if (await save({ answer_status: "approved" })) onApproval?.();
+  }
+
+  async function fillIn(text: string): Promise<boolean> {
+    const saved = await save({
+      ai_draft: text,
+      answer_status: hasGaps(text) ? "needs-review" : "drafted",
+    });
+    if (saved) onReopened?.();
+    return saved;
   }
 
   async function unapprove() {
@@ -466,10 +476,13 @@ function QuestionCard({
         q.ai_draft &&
         !editing &&
         (hasGaps(q.ai_draft) ? (
-          <p style={{ fontSize: 15, color: "var(--danger)", marginTop: 12 }}>
-            Press Edit and fill in the parts marked [ADD: …]. Then you can mark
-            this as done.
-          </p>
+          <GapForm
+            questionId={q.id}
+            text={q.ai_draft}
+            version={q.updated_at}
+            saving={saving}
+            onFill={fillIn}
+          />
         ) : (
           <button
             className="btn primary"
@@ -1018,11 +1031,12 @@ export function QuestionsSection({
           )}
           <div className="card" style={{ overflow: "hidden" }}>
             {listed.map((q) => {
-              const status = readUnsaved(q.id)
-                ? NOT_SAVED
-                : (teamStatus(q, team) ??
-                  STATUS_TEXT[q.answer_status] ??
-                  STATUS_TEXT.unanswered);
+              const status =
+                readUnsaved(q.id) || hasUnsavedGaps(q.id)
+                  ? NOT_SAVED
+                  : (teamStatus(q, team) ??
+                    STATUS_TEXT[q.answer_status] ??
+                    STATUS_TEXT.unanswered);
               const about = [
                 nameOf(team, q.assigned_to) &&
                   `For ${nameOf(team, q.assigned_to)}`,

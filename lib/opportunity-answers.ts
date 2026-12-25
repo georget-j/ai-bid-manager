@@ -1,5 +1,6 @@
 // Turning a generated answer into what the firm sees on its question card.
 
+import { dropSentences } from "@/lib/answer-gaps";
 import type { RetrievedChunk, RFPResponse } from "@/lib/schema";
 
 const SCORE = { high: 85, medium: 60, low: 35 } as const;
@@ -48,6 +49,36 @@ function sources(
   return [...response.citations, ...extra];
 }
 
+const OURS =
+  "(?:our (?:\\w+ ){0,2}(?:information|material|evidence|details|sources?)|(?:the|this) (?:source|supplied|available|provided) (?:information|material|evidence|sources?))";
+const NOTES = [
+  new RegExp(
+    `\\b${OURS}\\b[^.]*\\b(?:(?:do|does|did)(?: not|n[’']t)|cannot|can[’']t)\\b`,
+    "i",
+  ),
+  new RegExp(`\\b(?:not|isn[’']t|nothing|no)\\b[^.]*\\bin ${OURS}\\b`, "i"),
+  /\bwe (?:will not|won[’']t|do not|don[’']t|cannot|can[’']t|are not|aren[’']t)(?: be)?(?: able to)? (?:claim|claiming)\b/i,
+];
+
+/**
+ * A sentence about what the firm hasn't told us, such as "Our current information
+ * does not set out the number of staff". The model is told not to write these to
+ * the buyer, and sometimes does.
+ */
+function isNoteToFirm(sentence: string): boolean {
+  return NOTES.some((note) => note.test(sentence));
+}
+
+/** The model's own words for its workings, which mean nothing to a roofer. */
+const JARGON =
+  /\b(?:sources?|chunks?|knowledge base|draft_answer|(?:direct|strong|weak|no|supporting|specific) evidence|evidence (?:shows?|confirms?|supports?|is|does|provided))\b/i;
+
+const PLAIN_REASON = {
+  high: null,
+  medium: "Read this one closely before you mark it as done.",
+  low: "We had little to go on for this one, so check every line.",
+} as const;
+
 /**
  * `response` must already have been through verifyCitations.
  *
@@ -59,7 +90,9 @@ export function answerFields(
   response: RFPResponse,
   chunks: RetrievedChunk[],
 ): AnswerFields {
-  const draft = response.draft_answer.trim();
+  const written = response.draft_answer.trim();
+  const draft = dropSentences(written, isNoteToFirm);
+  const cut = draft !== written;
   const citations = sources(response, chunks);
   const unsupported = citations.length === 0;
   const level = unsupported ? "low" : (response.confidence?.level ?? "low");
@@ -69,13 +102,13 @@ export function answerFields(
   const missing = response.missing_information
     .map((m) => m.item.trim())
     .filter(Boolean);
+  const said = response.confidence?.reason?.trim();
   const reason = [
-    keepDraft && hasGaps(draft)
-      ? "Fill in the parts marked [ADD: …] before you approve this."
-      : null,
     keepDraft && unsupported
-      ? "Nothing in your details or documents backs this up. Check every claim before you approve it."
-      : response.confidence?.reason?.trim(),
+      ? "Nothing in your details or documents backs this up. Check every line before you mark it as done."
+      : said && !JARGON.test(said)
+        ? said
+        : PLAIN_REASON[level],
     missing.length > 0 ? `You need to add: ${missing.join("; ")}` : null,
   ]
     .filter(Boolean)
@@ -84,7 +117,7 @@ export function answerFields(
   return {
     ...(keepDraft ? { ai_draft: draft } : {}),
     answer_status:
-      keepDraft && level !== "low" && !hasGaps(draft)
+      keepDraft && level !== "low" && !hasGaps(draft) && !cut
         ? "drafted"
         : "needs-review",
     confidence_level: level,

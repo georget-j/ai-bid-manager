@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { AnswerText } from "@/components/AnswerText";
 import { byImportance, lengthNote, limitText } from "@/lib/answer-limits";
 import { draftAnswers } from "@/lib/draft-answers-client";
 import { hasGaps } from "@/lib/opportunity-answers";
 import { ConflictNotice, OverLimitNotice, saveAnswer } from "./save-answer";
+import { GapForm, hasUnsavedGaps } from "./GapForm";
 import { useAnswerDraft } from "./use-answer-draft";
 import { SentBackNote, SignOff } from "./SignOff";
 import {
@@ -143,6 +145,15 @@ function RequirementCard({
     if (length.over && !anyLength) return setAskLength(true);
     setAskLength(false);
     if (await save({ answer_status: "approved" })) finish();
+  }
+
+  async function fillIn(text: string): Promise<boolean> {
+    const saved = await save({
+      ai_draft: text,
+      answer_status: hasGaps(text) ? "needs-review" : "drafted",
+    });
+    if (saved) onApproval?.();
+    return saved;
   }
 
   async function unapprove() {
@@ -340,21 +351,29 @@ function RequirementCard({
       {/* Compliance statement */}
       {req.ai_draft && !editing && (
         <div style={{ marginTop: 6 }}>
-          <p
+          <div
             style={{
               fontSize: 15,
               lineHeight: 1.65,
               color: "var(--ink-2)",
               margin: "0 0 8px",
-              whiteSpace: "pre-wrap",
               background: "var(--surface-2)",
               padding: "10px 14px",
               borderRadius: "var(--r-sm)",
               border: "1px solid var(--border)",
             }}
           >
-            {req.ai_draft}
-          </p>
+            <AnswerText text={req.ai_draft} />
+          </div>
+          {hasGaps(req.ai_draft) && (
+            <GapForm
+              questionId={req.id}
+              text={req.ai_draft}
+              version={req.updated_at}
+              saving={saving}
+              onFill={fillIn}
+            />
+          )}
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <button
               className="btn ghost"
@@ -695,9 +714,10 @@ export function RequirementsSection({
         </div>
       );
     }
-    const status = readUnsaved(req.id)
-      ? { label: "Not saved yet", color: "var(--danger)" }
-      : (teamStatus(req, team) ?? statusOf(req));
+    const status =
+      readUnsaved(req.id) || hasUnsavedGaps(req.id)
+        ? { label: "Not saved yet", color: "var(--danger)" }
+        : (teamStatus(req, team) ?? statusOf(req));
     const writer = nameOf(team, req.assigned_to);
     return (
       <button
