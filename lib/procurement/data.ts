@@ -299,12 +299,86 @@ export async function getPipelineByOrg(
   return (data ?? []) as BidPipelineRow[];
 }
 
+/**
+ * Takes a bid off My bids. Its stage, past jobs and notes are kept, and come back if
+ * the firm adds the tender again. False when it isn't this firm's.
+ */
+export async function removeFromPipeline(
+  id: string,
+  orgId: string,
+): Promise<boolean> {
+  const supabase = getServiceSupabase();
+  const { data: bid, error } = await supabase
+    .from("bid_pipeline")
+    .select("*")
+    .eq("id", id)
+    .eq("org_id", orgId)
+    .maybeSingle();
+  if (error) throw new Error(`Failed to read bid: ${error.message}`);
+  if (!bid) return false;
+  const { error: keepError } = await supabase.from("removed_bids").upsert(
+    {
+      org_id: orgId,
+      opportunity_id: bid.opportunity_id,
+      bid,
+      removed_at: new Date().toISOString(),
+    },
+    { onConflict: "org_id,opportunity_id" },
+  );
+  if (keepError) throw new Error(`Failed to keep bid: ${keepError.message}`);
+  const { error: removeError } = await supabase
+    .from("bid_pipeline")
+    .delete()
+    .eq("id", id)
+    .eq("org_id", orgId);
+  if (removeError) {
+    throw new Error(`Failed to remove bid: ${removeError.message}`);
+  }
+  return true;
+}
+
+/**
+ * Puts back a bid that was taken off My bids, as it was. Returns the client it was
+ * for. A failure only means the tender is added afresh.
+ */
+async function restoreToPipeline(
+  opportunityId: string,
+  orgId: string,
+): Promise<string | null> {
+  const supabase = getServiceSupabase();
+  const { data: kept, error } = await supabase
+    .from("removed_bids")
+    .select("bid")
+    .eq("opportunity_id", opportunityId)
+    .eq("org_id", orgId)
+    .maybeSingle();
+  if (error) console.error("[bids] could not look back:", error.message);
+  if (!kept) return null;
+  const { error: addError } = await supabase
+    .from("bid_pipeline")
+    .upsert(kept.bid, {
+      onConflict: "opportunity_id,org_id",
+      ignoreDuplicates: true,
+    });
+  if (addError) {
+    console.error("[bids] could not put back:", addError.message);
+    return null;
+  }
+  await supabase
+    .from("removed_bids")
+    .delete()
+    .eq("opportunity_id", opportunityId)
+    .eq("org_id", orgId);
+  return (kept.bid as { client_id?: string | null }).client_id ?? null;
+}
+
 export async function addToPipeline(
   opportunityId: string,
   orgId: string,
   clientId: string | null = null,
 ): Promise<BidPipelineRow> {
   const supabase = getServiceSupabase();
+  const pastClient = await restoreToPipeline(opportunityId, orgId);
   // Saving a tender that is already on the board must not send it back to
   // "new-match", so status is only set by the column default on first insert.
   const { data, error } = await supabase
@@ -313,7 +387,8 @@ export async function addToPipeline(
       {
         opportunity_id: opportunityId,
         org_id: orgId,
-        client_id: clientId,
+        // What was written for a client is about them, so it stays theirs.
+        client_id: clientId ?? pastClient,
         updated_at: new Date().toISOString(),
       },
       { onConflict: "opportunity_id,org_id" },
@@ -334,6 +409,7 @@ export async function markBidStarted(
   orgId: string,
 ): Promise<void> {
   const supabase = getServiceSupabase();
+  await restoreToPipeline(opportunityId, orgId);
   const { error: addError } = await supabase.from("bid_pipeline").upsert(
     {
       opportunity_id: opportunityId,

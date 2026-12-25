@@ -31,6 +31,9 @@ export const maxDuration = 60;
 // The page asks again for whatever is left (see draftAnswers).
 const STOP_STARTING_AFTER_MS = 35_000;
 
+const DRAFT_FAILED =
+  "We couldn't write this one just now. Press Try again, or write it yourself.";
+
 const encoder = new TextEncoder();
 
 function sseEvent(event: string, data: unknown): Uint8Array {
@@ -211,18 +214,15 @@ export async function POST(request: NextRequest, { params }: Params) {
                 }),
               );
             } catch (err) {
-              // Surface WHY so the card explains itself instead of rendering a
-              // blank "needs-review" with no answer and no reason. (This was the
-              // visible symptom of the migration-043 RAG bug.)
-              const reason =
-                err instanceof Error ? err.message : "unknown error";
+              // Say so on the card, or it would need the firm without saying why.
+              console.error("[draft]", err);
               await supabase
                 .from("opportunity_questions")
                 .update({
                   answer_status: "needs-review",
                   confidence_level: "low",
                   confidence_score: 0,
-                  confidence_reason: `AI generation failed: ${reason}. Click Regenerate to retry.`,
+                  confidence_reason: DRAFT_FAILED,
                   updated_at: new Date().toISOString(),
                 })
                 .eq("id", q.id)

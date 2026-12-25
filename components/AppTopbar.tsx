@@ -4,6 +4,7 @@ import { Logo } from "@/components/Logo";
 import { PRODUCT_NAME } from "@/lib/product";
 import { useEffect } from "react";
 import { send } from "@/lib/send";
+import { dropAllUnsaved } from "@/lib/unsaved-answers";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { NAV_EXTRA, isExtraPath } from "@/components/nav-items";
@@ -107,6 +108,7 @@ export function AppTopbar({ isGuest = false }: { isGuest?: boolean }) {
 
   async function handleSignOut() {
     await send("/api/auth/logout");
+    dropAllUnsaved();
     window.location.assign("/login");
   }
 

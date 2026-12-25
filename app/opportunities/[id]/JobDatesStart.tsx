@@ -5,7 +5,12 @@
 
 import { useState } from "react";
 import { TextField } from "@/app/profile/fields";
-import { addMonths, isDay, type BidDate } from "@/lib/bid-dates";
+import {
+  addMonths,
+  isDay,
+  jobOrderProblem,
+  type BidDate,
+} from "@/lib/bid-dates";
 import { parseValue } from "@/lib/own-jobs";
 
 const pair = {
@@ -63,6 +68,11 @@ export function JobDatesStart({
     );
     if (dates.length === 0) {
       setProblem("Add at least one date.");
+      return;
+    }
+    const order = jobOrderProblem(dates);
+    if (order) {
+      setProblem(order);
       return;
     }
     setBusy(true);

@@ -1,6 +1,7 @@
 "use client";
 
 import { send } from "@/lib/send";
+import { dropAllUnsaved } from "@/lib/unsaved-answers";
 
 export function SignOut({
   label,
@@ -11,6 +12,7 @@ export function SignOut({
 }) {
   async function leave() {
     await send("/api/auth/logout", { everywhere });
+    dropAllUnsaved();
     window.location.assign("/login");
   }
   return (

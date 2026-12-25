@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { byImportance } from "@/lib/answer-limits";
+import { byImportance, lengthNote, limitText } from "@/lib/answer-limits";
 import { draftAnswers } from "@/lib/draft-answers-client";
 import { hasGaps } from "@/lib/opportunity-answers";
-import { ConflictNotice, saveAnswer } from "./save-answer";
+import { ConflictNotice, OverLimitNotice, saveAnswer } from "./save-answer";
+import { useAnswerDraft } from "./use-answer-draft";
+import { readUnsaved } from "@/lib/unsaved-answers";
 
 interface OppQuestion {
   id: string;
@@ -29,10 +31,6 @@ interface OppQuestion {
     excerpt: string;
     relevance: string;
   }> | null;
-}
-
-function wordCount(text: string) {
-  return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
 function statusOf(req: OppQuestion): { label: string; color: string } {
@@ -68,8 +66,10 @@ function RequirementCard({
   onDone: () => void;
   onClose: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(req.ai_draft ?? "");
+  const { editing, draft, editedFrom, restored, type, edit, stop } =
+    useAnswerDraft(req);
+  /** Marking it as done waits for a yes when it is over the buyer's limit. */
+  const [askLength, setAskLength] = useState(false);
   const [saving, setSaving] = useState(false);
   const [answering, setAnswering] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,14 +78,6 @@ function RequirementCard({
     theirs: OppQuestion;
     change: { ai_draft?: string; answer_status: string };
   } | null>(null);
-
-  // Keep draft in sync if parent updates (render-time state adjust — the
-  // documented "adjust state when props change" pattern; skipped while editing)
-  const [prevSync, setPrevSync] = useState({ ai_draft: req.ai_draft, editing });
-  if (prevSync.ai_draft !== req.ai_draft || prevSync.editing !== editing) {
-    setPrevSync({ ai_draft: req.ai_draft, editing });
-    if (!editing) setDraft(req.ai_draft ?? "");
-  }
 
   async function startAnswering() {
     setAnswering(true);
@@ -116,14 +108,20 @@ function RequirementCard({
     return false;
   }
 
-  async function saveDraft(done = false) {
+  async function saveDraft(done = false, anyLength = false) {
+    if (done && length.over && !anyLength) return setAskLength(true);
+    setAskLength(false);
     const change = {
       ai_draft: draft,
       answer_status: done ? "approved" : "drafted",
     };
-    if (!(await save(change))) return;
-    setEditing(false);
+    // Checked against the version they started from, so theirs never replaces a
+    // colleague's without asking.
+    const from = { ...req, updated_at: editedFrom };
+    if (!(await save(change, from))) return;
+    stop();
     if (done) finish();
+    else onApproval?.();
   }
 
   function finish() {
@@ -131,7 +129,9 @@ function RequirementCard({
     onDone();
   }
 
-  async function markDone() {
+  async function markDone(anyLength = false) {
+    if (length.over && !anyLength) return setAskLength(true);
+    setAskLength(false);
     if (await save({ answer_status: "approved" })) finish();
   }
 
@@ -143,7 +143,7 @@ function RequirementCard({
     if (!conflict) return;
     const { change, theirs } = conflict;
     if (!(await save(change, theirs))) return;
-    setEditing(false);
+    stop();
     if (change.answer_status === "approved") finish();
   }
 
@@ -151,12 +151,13 @@ function RequirementCard({
     if (!conflict) return;
     onUpdate(conflict.theirs);
     setConflict(null);
-    setEditing(false);
+    stop();
   }
 
   const status = statusOf(req);
 
-  const wc = wordCount(draft);
+  const length = lengthNote(editing ? draft : (req.ai_draft ?? ""), req);
+  const limit = limitText(req);
 
   return (
     <div
@@ -290,7 +291,11 @@ function RequirementCard({
             req.ai_draft &&
             !hasGaps(req.ai_draft) &&
             !editing && (
-              <button className="btn" onClick={markDone} disabled={saving}>
+              <button
+                className="btn"
+                onClick={() => markDone()}
+                disabled={saving}
+              >
                 Mark as done
               </button>
             )}
@@ -342,8 +347,7 @@ function RequirementCard({
             <button
               className="btn ghost"
               onClick={() => {
-                setDraft(req.ai_draft ?? "");
-                setEditing(true);
+                edit(req.ai_draft ?? "");
               }}
             >
               Edit
@@ -372,7 +376,7 @@ function RequirementCard({
       {/* No draft: the firm writes this one */}
       {!req.ai_draft && !editing && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          <button className="btn" onClick={() => setEditing(true)}>
+          <button className="btn" onClick={() => edit(req.ai_draft ?? "")}>
             Write it myself
           </button>
           {req.answer_status === "needs-review" && (
@@ -390,9 +394,18 @@ function RequirementCard({
       {/* Edit textarea */}
       {editing && (
         <div style={{ marginTop: 8 }}>
+          {restored && (
+            <p
+              role="status"
+              style={{ fontSize: 14, color: "var(--warn)", margin: "0 0 6px" }}
+            >
+              We kept what you typed last time. It isn&apos;t saved yet.
+            </p>
+          )}
           <textarea
+            aria-label="Your answer"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => type(e.target.value)}
             rows={6}
             style={{
               width: "100%",
@@ -438,17 +451,18 @@ function RequirementCard({
                 {error}
               </span>
             )}
-            <button className="btn ghost" onClick={() => setEditing(false)}>
+            <button className="btn ghost" onClick={stop}>
               Cancel
             </button>
             <span
               style={{
                 fontSize: 14,
-                color: "var(--muted)",
+                color: length.over ? "var(--danger)" : "var(--muted)",
                 marginLeft: "auto",
+                fontWeight: length.over ? 600 : 400,
               }}
             >
-              {wc} word{wc !== 1 ? "s" : ""}
+              {length.text}
             </span>
           </div>
         </div>
@@ -458,6 +472,18 @@ function RequirementCard({
         <p role="alert" style={{ fontSize: 14, color: "var(--danger)" }}>
           {error}
         </p>
+      )}
+
+      {askLength && length.over && (
+        <OverLimitNotice
+          limit={limit}
+          saving={saving}
+          onShorten={() => {
+            setAskLength(false);
+            if (!editing) edit(req.ai_draft ?? "");
+          }}
+          onSend={() => (editing ? saveDraft(true, true) : markDone(true))}
+        />
       )}
 
       {conflict && (
@@ -531,7 +557,7 @@ export function RequirementsSection({
 }) {
   const [requirements, setRequirements] = useState<OppQuestion[]>([]);
   const [loading, setLoading] = useState(false);
-  /** Several can be open, so opening one never loses what's typed in another. */
+  /** Several can be open at once. */
   const [openIds, setOpenIds] = useState<string[]>([]);
   const [answeringAll, setAnsweringAll] = useState(false);
   const [answerProgress, setAnswerProgress] = useState<{
@@ -680,7 +706,9 @@ export function RequirementsSection({
                 </div>
               );
             }
-            const status = statusOf(req);
+            const status = readUnsaved(req.id)
+              ? { label: "Not saved yet", color: "var(--danger)" }
+              : statusOf(req);
             return (
               <button
                 key={req.id}

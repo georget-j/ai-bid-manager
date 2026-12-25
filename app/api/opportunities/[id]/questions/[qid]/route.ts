@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import * as z from "zod";
 import { hasGaps } from "@/lib/opportunity-answers";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase";
@@ -6,6 +7,15 @@ import { getServiceSupabase } from "@/lib/supabase";
 interface Params {
   params: Promise<{ id: string; qid: string }>;
 }
+
+const ChangeSchema = z.object({
+  ai_draft: z.string().optional(),
+  answer_status: z
+    .enum(["unanswered", "drafted", "needs-review", "approved"])
+    .optional(),
+  /** The answer's updated_at when this person opened it. */
+  expected_updated_at: z.string().optional(),
+});
 
 export async function PATCH(request: NextRequest, { params }: Params) {
   const orgId = await getRequestOrgId();
@@ -15,12 +25,11 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
   const { id: opportunityId, qid } = await params;
 
-  const body = (await request.json()) as {
-    ai_draft?: string;
-    answer_status?: string;
-    /** The answer's updated_at when this person opened it. */
-    expected_updated_at?: string;
-  };
+  const parsed = ChangeSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+  const body = parsed.data;
 
   if (body.ai_draft === undefined && body.answer_status === undefined) {
     return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
@@ -75,7 +84,11 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const { data, error } = await save.select().maybeSingle();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("[answers]", error.message);
+    return NextResponse.json(
+      { error: "We couldn't save that. Please try again." },
+      { status: 500 },
+    );
   }
   if (!data) {
     const { data: current } = await supabase

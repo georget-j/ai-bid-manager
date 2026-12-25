@@ -14,6 +14,7 @@ import { photosFor } from "@/lib/job-photos";
 import { getDocTheme, getSupplierPack } from "@/lib/supplier-pack/data";
 import { pickJobs } from "@/lib/supplier-pack/facts";
 import { requirePlan } from "@/lib/billing";
+import { checkBeforeSending } from "@/lib/send-check";
 
 interface Params {
   params: Promise<{ id: string }>;
@@ -100,20 +101,26 @@ export async function GET(request: NextRequest, { params }: Params) {
     );
   }
 
-  // Approved-only export is gated on every mandatory item being approved.
+  // The one to send needs every must-have done, and something in it.
   if (approvedOnly) {
-    const mandatoryUnapproved = questions.filter(
-      (q) =>
-        q.is_mandatory &&
-        q.question_class !== "guidance" &&
-        q.answer_status !== "approved",
-    );
+    const { mustFinish: mandatoryUnapproved, empty } =
+      checkBeforeSending(questions);
     if (mandatoryUnapproved.length > 0) {
       return NextResponse.json(
         {
           error: "mandatory-unapproved",
           message: `${mandatoryUnapproved.length} mandatory item(s) are not yet approved.`,
           items: mandatoryUnapproved.map((q) => q.question_text),
+        },
+        { status: 409 },
+      );
+    }
+    if (empty) {
+      return NextResponse.json(
+        {
+          error: "nothing-done",
+          message:
+            "No answers are marked as done yet, so there's nothing to send.",
         },
         { status: 409 },
       );

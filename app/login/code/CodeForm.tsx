@@ -10,6 +10,7 @@ import { SaveRecoveryCode } from "@/components/account/SaveRecoveryCode";
 import { Logo } from "@/components/Logo";
 import { PRODUCT_NAME } from "@/lib/product";
 import { send } from "@/lib/send";
+import { dropAllUnsaved } from "@/lib/unsaved-answers";
 
 export function CodeForm({ next }: { next: string }) {
   const [lost, setLost] = useState(false);
@@ -39,6 +40,7 @@ export function CodeForm({ next }: { next: string }) {
 
   async function startAgain() {
     await send("/api/auth/logout");
+    dropAllUnsaved();
     window.location.assign("/login");
   }
 
@@ -60,7 +62,9 @@ export function CodeForm({ next }: { next: string }) {
           <>
             <form onSubmit={submit} className="login-form">
               <h1 className="login-title">
-                {lost ? "Use your recovery code" : "Enter the code on your phone"}
+                {lost
+                  ? "Use your recovery code"
+                  : "Enter the code on your phone"}
               </h1>
               <p className="login-note">
                 {lost

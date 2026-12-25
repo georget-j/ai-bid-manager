@@ -141,7 +141,7 @@ export default function MyBidsPage() {
       !confirm(
         own
           ? "Delete this job and any answers you've written for it?"
-          : "Take this tender off My bids? Your answers are kept.",
+          : "Take this tender off My bids? Your answers and notes are kept, and come back if you add it again.",
       )
     )
       return;
