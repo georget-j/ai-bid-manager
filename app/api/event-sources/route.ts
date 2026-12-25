@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
+import { requireOperator } from "@/lib/admin-auth";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { getEventConnector } from "@/lib/events/connectors";
 import { seedEventSources } from "@/lib/events/sync";
 import { seedInvestorOrganizers } from "@/lib/events/seed";
 
 export async function GET() {
+  const refused = await requireOperator();
+  if (refused) return refused;
+
   const supabase = getServiceSupabase();
 
   const { count } = await supabase

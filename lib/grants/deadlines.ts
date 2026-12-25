@@ -1,6 +1,8 @@
-import { Resend } from "resend";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { daysUntil } from "@/lib/dates";
+import { grantDeadlinesMessage } from "@/lib/email-alerts/messages";
+import { emailSettings, sendEmail } from "@/lib/email-alerts/send";
+import { getEmailAlert } from "@/lib/email-alerts/store";
 
 // Upcoming grant-application deadlines + an email digest. An application = a grant-linked
 // response draft still being worked (stage drafting/submitted) whose grant deadline is
@@ -58,64 +60,37 @@ export async function collectDeadlineDigests(
   return byOrg;
 }
 
-/** Owner/admin emails for an org (digest recipients). */
-export async function orgNotifyEmails(orgId: string): Promise<string[]> {
-  const { data, error } = await getServiceSupabase()
-    .from("org_memberships")
-    .select("email, role")
-    .eq("org_id", orgId)
-    .in("role", ["owner", "admin"]);
-  if (error) throw new Error(`Failed to load notify emails: ${error.message}`);
-  return [
-    ...new Set(
-      (data ?? [])
-        .map((m) => (m.email as string)?.trim())
-        // Guests have a made-up address (lib/org.ts) that would bounce.
-        .filter((e): e is string => !!e && !e.endsWith("@anonymous.local")),
-    ),
-  ];
-}
-
-/** Send one deadline-digest email. Best-effort (no-op without RESEND_API_KEY). */
+/**
+ * Email a firm its deadlines. Only goes to an address that agreed to our emails, with
+ * a link to stop them. Returns whether it went.
+ */
 export async function sendDeadlineDigest(
-  to: string[],
+  orgId: string,
   items: DeadlineItem[],
+  now = new Date(),
 ): Promise<boolean> {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || to.length === 0 || items.length === 0) return false;
-  const fromEmail = process.env.RESEND_FROM_EMAIL ?? "rfp-agent@noreply.com";
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  const settings = emailSettings();
+  if (!settings || items.length === 0) return false;
+  const alert = await getEmailAlert(orgId);
+  if (alert?.status !== "on") return false;
 
-  const sorted = [...items].sort((a, b) => a.daysLeft - b.daysLeft);
-  const rows = sorted
-    .map(
-      (i) =>
-        `<tr><td style="padding:6px 10px;border-bottom:1px solid #eee"><a href="${appUrl}/rfp/drafts/${i.draftId}">${i.title}</a>${
-          i.funder
-            ? `<br><span style="color:#888;font-size:12px">${i.funder}</span>`
-            : ""
-        }</td><td style="padding:6px 10px;border-bottom:1px solid #eee;white-space:nowrap;color:${
-          i.daysLeft <= 3 ? "#dc2626" : "#b45309"
-        }">${i.daysLeft === 0 ? "Due today" : `${i.daysLeft}d left`}</td></tr>`,
-    )
-    .join("");
-
-  const html = `
-    <div style="font-family:system-ui,sans-serif;max-width:560px">
-      <h2 style="font-size:16px">Grant deadlines coming up</h2>
-      <p style="font-size:13px;color:#444">You have ${items.length} grant application${
-        items.length === 1 ? "" : "s"
-      } with a deadline in the next 14 days.</p>
-      <table style="border-collapse:collapse;width:100%;font-size:13px">${rows}</table>
-      <p style="font-size:12px;color:#888;margin-top:16px"><a href="${appUrl}/my-applications">Open My Applications →</a></p>
-    </div>`;
-
-  const resend = new Resend(apiKey);
-  await resend.emails.send({
-    from: fromEmail,
-    to,
-    subject: `${items.length} grant deadline${items.length === 1 ? "" : "s"} coming up`,
-    html,
-  });
-  return true;
+  const failed = await sendEmail(
+    settings,
+    alert.email,
+    grantDeadlinesMessage({
+      grants: [...items]
+        .sort((a, b) => a.daysLeft - b.daysLeft)
+        .map((i) => ({
+          ...i,
+          link: `${settings.appUrl}/rfp/drafts/${i.draftId}`,
+        })),
+      appUrl: settings.appUrl,
+      token: alert.token,
+    }),
+    {
+      token: alert.token,
+      idempotencyKey: `grant-deadlines/${orgId}/${now.toISOString().slice(0, 10)}`,
+    },
+  );
+  return !failed;
 }

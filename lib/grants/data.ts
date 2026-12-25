@@ -10,6 +10,32 @@ import type { GrantRow, GrantMatchRow } from "./types";
  */
 export const DEFAULT_EXCLUDED_GRANT_SOURCES = [CURATED_PROGRAMMES_SOURCE];
 
+/**
+ * After this long without a good read we no longer know a source's grants are open.
+ * Sources are read nightly, so a month is far more than a bad week.
+ */
+const STALE_AFTER_DAYS = 30;
+
+/**
+ * Sources whose grants are hidden because we haven't managed to read them lately.
+ * Nothing is deleted: they show again after the next good read. Rows with no read at
+ * all (uploads, curated) don't go out of date this way.
+ */
+export async function staleGrantSources(now = new Date()): Promise<string[]> {
+  const cutoff = new Date(now.getTime() - STALE_AFTER_DAYS * 86_400_000);
+  const { data, error } = await getServiceSupabase()
+    .from("grant_sources")
+    .select("name")
+    .lt("last_successful_sync_at", cutoff.toISOString());
+  if (error) throw new Error(`Failed to check grant sources: ${error.message}`);
+  return (data ?? []).map((s) => s.name as string);
+}
+
+/** Everything a list of grants to apply for should leave out. */
+export async function hiddenGrantSources(): Promise<string[]> {
+  return [...DEFAULT_EXCLUDED_GRANT_SOURCES, ...(await staleGrantSources())];
+}
+
 /** PostgREST `not in` filter value — each source quoted, e.g. `("a","b")`. */
 export function excludedSourcesFilter(sources: string[]): string {
   return `(${sources.map((s) => `"${s}"`).join(",")})`;
@@ -36,7 +62,7 @@ export interface ListGrantsOptions {
   amountMax?: number;
   /** Deadline status: "open" (future/none), "soon" (≤30d), "closed" (past). */
   deadline?: string;
-  /** Source names to hide. Defaults to DEFAULT_EXCLUDED_GRANT_SOURCES; pass [] for none. */
+  /** Source names to hide. Defaults to hiddenGrantSources(); pass [] for none. */
   excludeSources?: string[];
   limit?: number;
   offset?: number;
@@ -59,7 +85,7 @@ export async function listGrants(
   } = opts;
   const limit = opts.limit ?? 50;
   const offset = opts.offset ?? 0;
-  const excludeSources = opts.excludeSources ?? DEFAULT_EXCLUDED_GRANT_SOURCES;
+  const excludeSources = opts.excludeSources ?? (await hiddenGrantSources());
 
   const supabase = getServiceSupabase();
   let query = supabase
@@ -202,14 +228,17 @@ export async function getFunderProfile(
   name: string,
 ): Promise<FunderProfile | null> {
   const supabase = getServiceSupabase();
-  const { data, error } = await supabase
-    .from("grants")
-    .select(
-      "id, title, amount_min, amount_max, status, deadline_at, published_at, funder_region, themes, regions",
-    )
-    .eq("funder_name", name)
-    .order("published_at", { ascending: false, nullsFirst: false })
-    .limit(500);
+  const [{ data, error }, stale] = await Promise.all([
+    supabase
+      .from("grants")
+      .select(
+        "id, title, source_name, amount_min, amount_max, status, deadline_at, published_at, funder_region, themes, regions",
+      )
+      .eq("funder_name", name)
+      .order("published_at", { ascending: false, nullsFirst: false })
+      .limit(500),
+    staleGrantSources(),
+  ]);
   if (error || !data || data.length === 0) return null;
 
   const amounts = data
@@ -221,14 +250,23 @@ export async function getFunderProfile(
     ? amounts[Math.floor((amounts.length - 1) / 2)]
     : 0;
 
+  const isOpen = (status: string) =>
+    ["open", "forthcoming", "rolling"].includes(status);
+  // What a funder gave before still counts, but not calls that may have closed since.
+  const listed = data.filter(
+    (g) => !(isOpen(g.status) && stale.includes(g.source_name)),
+  );
+
   const statusBreakdown: Record<string, number> = {};
   const themeCounts = new Map<string, number>();
   const regionSet = new Set<string>();
   let region: string | null = null;
   let openCount = 0;
-  for (const g of data) {
+  for (const g of listed) {
     statusBreakdown[g.status] = (statusBreakdown[g.status] ?? 0) + 1;
-    if (["open", "forthcoming", "rolling"].includes(g.status)) openCount++;
+    if (isOpen(g.status)) openCount++;
+  }
+  for (const g of data) {
     if (!region && g.funder_region) region = g.funder_region;
     for (const t of (g.themes ?? []) as string[])
       themeCounts.set(t, (themeCounts.get(t) ?? 0) + 1);
@@ -250,7 +288,7 @@ export async function getFunderProfile(
       .map(([theme, count]) => ({ theme, count })),
     regions: [...regionSet].slice(0, 12),
     openCount,
-    grants: data.slice(0, 60).map((g) => ({
+    grants: listed.slice(0, 60).map((g) => ({
       id: g.id,
       title: g.title,
       amount_min: g.amount_min,

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   collectDeadlineDigests,
-  orgNotifyEmails,
   sendDeadlineDigest,
 } from "@/lib/grants/deadlines";
 
@@ -24,16 +23,10 @@ export async function GET(req: NextRequest) {
 
   const byOrg = await collectDeadlineDigests(14);
   let orgsNotified = 0;
-  let emailsSent = 0;
 
   for (const [orgId, items] of byOrg) {
     try {
-      const to = await orgNotifyEmails(orgId);
-      const sent = await sendDeadlineDigest(to, items);
-      if (sent) {
-        orgsNotified++;
-        emailsSent += to.length;
-      }
+      if (await sendDeadlineDigest(orgId, items)) orgsNotified++;
     } catch (err) {
       console.error("[grant-deadline-digest]", orgId, err);
     }
@@ -42,6 +35,5 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     orgsWithDeadlines: byOrg.size,
     orgsNotified,
-    emailsSent,
   });
 }

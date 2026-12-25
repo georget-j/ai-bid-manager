@@ -1,4 +1,4 @@
-// The two emails: "is this you?" and the morning list. Email apps ignore
+// Every email we send, starting with "is this you?" and the morning list. Email apps ignore
 // stylesheets, so styles are inline and the layout is a table.
 
 import { jobDaysLeft } from "@/lib/dates";
@@ -27,6 +27,10 @@ const CLAY = "#c7431c";
 
 export function managePath(token: string): string {
   return `/email-alerts/${token}`;
+}
+
+function stopLink(appUrl: string, token: string): string {
+  return `<a href="${escapeHtml(appUrl + managePath(token))}" style="color:${MUTED};">Stop these emails</a>`;
 }
 
 function button(href: string, label: string): string {
@@ -161,7 +165,7 @@ ${t.buyer ? `<div style="margin-top:4px;font-size:14px;line-height:1.5;">${escap
       heading: `${count} ${what}`,
       body: `${rows}
 <div style="border-top:1px solid ${LINE};padding-top:22px;">${button(all, more > 0 ? `See ${more} more` : "See all open roofing tenders")}</div>`,
-      footer: `${escapeHtml(why)}<br><a href="${escapeHtml(manage)}" style="color:${MUTED};">Stop these emails</a>`,
+      footer: `${escapeHtml(why)}<br>${stopLink(o.appUrl, o.token)}`,
     }),
     text: `${count} ${what}
 
@@ -175,5 +179,103 @@ ${more > 0 ? `${more} more` : "All open roofing tenders"}: ${all}
 
 ${why}
 Stop these emails: ${manage}`,
+  };
+}
+
+export interface GrantDeadline {
+  title: string;
+  funder: string | null;
+  daysLeft: number;
+  link: string;
+}
+
+export function grantDeadlinesMessage(o: {
+  grants: GrantDeadline[];
+  appUrl: string;
+  token: string;
+}): Message {
+  const count = o.grants.length;
+  const heading = `${count} grant deadline${count === 1 ? "" : "s"} coming up`;
+  const why = "You have started applying for these grants.";
+  const listed = o.grants.map((g) => ({
+    ...g,
+    title: tidyTitle(g.title, 140),
+    left:
+      g.daysLeft === 0
+        ? "Due today"
+        : `${g.daysLeft} day${g.daysLeft === 1 ? "" : "s"} left`,
+  }));
+  const all = `${o.appUrl}/my-applications`;
+  return {
+    subject: heading,
+    html: layout({
+      appUrl: o.appUrl,
+      preview: listed
+        .map((g) => g.title)
+        .join(", ")
+        .slice(0, 140),
+      heading,
+      body: `${listed
+        .map(
+          (g) =>
+            `<div style="padding:16px 0;border-top:1px solid ${LINE};">
+<a href="${escapeHtml(g.link)}" style="font-size:16px;line-height:1.4;font-weight:600;color:${SKY};text-decoration:underline;">${escapeHtml(g.title)}</a>
+${g.funder ? `<div style="margin-top:4px;font-size:14px;line-height:1.5;">${escapeHtml(g.funder)}</div>` : ""}
+<div style="margin-top:2px;font-size:14px;line-height:1.5;color:${MUTED};">${g.left}</div>
+</div>`,
+        )
+        .join("\n")}
+<div style="border-top:1px solid ${LINE};padding-top:22px;">${button(all, "See your applications")}</div>`,
+      footer: `${why}<br>${stopLink(o.appUrl, o.token)}`,
+    }),
+    text: `${heading}
+
+${listed
+  .map((g) => [g.title, g.funder, g.left, g.link].filter(Boolean).join("\n"))
+  .join("\n\n")}
+
+Your applications: ${all}
+
+${why}
+Stop these emails: ${o.appUrl}${managePath(o.token)}`,
+  };
+}
+
+/** Asks someone in the firm to look at an answer, or for something it needs. */
+export function reviewMessage(o: {
+  subject: string;
+  heading: string;
+  /** Pairs of a label and what it says. Empty ones are left out. */
+  parts: [string, string][];
+  link: string;
+  linkLabel: string;
+  appUrl: string;
+  token: string;
+}): Message {
+  const parts = o.parts.filter(([, text]) => text);
+  const why = "You are named as the person to ask for your firm.";
+  return {
+    subject: tidyTitle(o.subject, 140),
+    html: layout({
+      appUrl: o.appUrl,
+      preview: parts[0]?.[1].slice(0, 140) ?? o.heading,
+      heading: o.heading,
+      body: `${parts
+        .map(
+          ([label, text]) =>
+            `<p style="margin:0 0 18px;font-size:15px;line-height:1.6;"><strong>${escapeHtml(label)}</strong><br>${escapeHtml(text)}</p>`,
+        )
+        .join("\n")}
+${button(o.link, escapeHtml(o.linkLabel))}`,
+      footer: `${why}<br>${stopLink(o.appUrl, o.token)}`,
+    }),
+    text: `${o.heading}
+
+${parts.map(([label, text]) => `${label}\n${text}`).join("\n\n")}
+
+${o.linkLabel}: ${o.link}
+
+${why}
+Stop these emails: ${o.appUrl}${managePath(o.token)}`,
   };
 }

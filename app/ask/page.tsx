@@ -30,14 +30,7 @@ export default function AskPage() {
         </p>
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 280px",
-          gap: 32,
-          alignItems: "start",
-        }}
-      >
+      <div className="ask-layout">
         <div>
           <Suspense
             fallback={
@@ -58,7 +51,7 @@ export default function AskPage() {
           </Suspense>
         </div>
 
-        <aside style={{ position: "sticky", top: 80 }}>
+        <aside>
           <div className="eyebrow" style={{ marginBottom: 12 }}>
             Try one of these
           </div>

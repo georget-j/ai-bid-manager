@@ -340,8 +340,9 @@ export async function syncSource(
   if (upsertedIds.length > 0) {
     try {
       await matchAlertsForOpportunities(upsertedIds);
-    } catch {
+    } catch (err) {
       // Alert matching failures must not fail the sync
+      console.error("[alerts]", err);
     }
   }
 
