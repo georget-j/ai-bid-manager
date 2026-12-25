@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
     .maybeSingle();
   if (existing) {
     return NextResponse.json(
-      { error: "That email is already a member of this organisation." },
+      { error: "They're already in your team." },
       { status: 409 },
     );
   }

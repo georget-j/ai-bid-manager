@@ -9,6 +9,7 @@ import {
 import { signUpDetails } from "@/lib/sign-up-details";
 import { getSupplierPack } from "@/lib/supplier-pack/data";
 import { EMPTY_PACK } from "@/lib/supplier-pack/types";
+import { getBidTeam } from "@/lib/bid-team-store";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { OpportunityTabs } from "../OpportunityTabs";
@@ -123,6 +124,7 @@ export default async function RFPResponsePage({ params }: PageProps) {
         initialShownJobs={shownJobs}
         initialCounts={initialCounts}
         canDownload={await canDownload(orgId)}
+        initialTeam={orgId ? await getBidTeam(orgId, id) : null}
       />
     </div>
   );

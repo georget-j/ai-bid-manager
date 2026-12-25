@@ -5,9 +5,11 @@ import type { NormalizedDocument } from "@/lib/procurement/types";
 import { BidDates } from "../BidDates";
 import type { PastJob } from "@/lib/supplier-pack/types";
 import { JobsToShow } from "./JobsToShow";
+import type { BidTeam } from "@/lib/bid-team";
 import { MustHaves } from "./MustHaves";
 import { RequirementsSection } from "./RequirementsSection";
 import { QuestionsSection, ExportSection } from "./QuestionsSection";
+import { TeamShare } from "./TeamShare";
 import { RfpReevaluationSection } from "./RfpReevaluationSection";
 import { formatDaysLeft, jobDaysLeft } from "@/lib/dates";
 import { documentLabel } from "@/lib/procurement/documents";
@@ -132,6 +134,7 @@ export function RFPWorkflow({
   initialCounts,
   buyerSite,
   canDownload,
+  initialTeam,
 }: {
   opp: OppData;
   initialDocs: NormalizedDocument[];
@@ -144,7 +147,11 @@ export function RFPWorkflow({
   /** How to reach the buyer's documents. Null when the notice doesn't say. */
   buyerSite: ComponentProps<typeof BuyerSiteHelp> | null;
   canDownload: boolean;
+  /** Null for a firm of one. */
+  initialTeam: BidTeam | null;
 }) {
+  const [team, setTeam] = useState(initialTeam);
+  const [shareKey, setShareKey] = useState(0);
   const [docs, setDocs] = useState<NormalizedDocument[]>(initialDocs);
   const [fetchingDocs, setFetchingDocs] = useState(false);
   const [fetchDocsError, setFetchDocsError] = useState<string | null>(null);
@@ -689,6 +696,17 @@ export function RFPWorkflow({
         />
       )}
 
+      {team && counts.requirements + counts.questions > 0 && (
+        <TeamShare
+          key={`team-${extractionKey}`}
+          opportunityId={opp.id}
+          team={team}
+          refreshKey={approvalKey}
+          onTeam={setTeam}
+          onShared={() => setShareKey((k) => k + 1)}
+        />
+      )}
+
       {/* ── Requirements ── */}
       {counts.requirements > 0 && (
         <div className="card card-pad">
@@ -701,6 +719,8 @@ export function RFPWorkflow({
             key={extractionKey}
             opportunityId={opp.id}
             initialTotal={counts.requirements}
+            team={team}
+            shareKey={shareKey}
             onApproval={() => setApprovalKey((k) => k + 1)}
           />
         </div>
@@ -718,6 +738,8 @@ export function RFPWorkflow({
             key={extractionKey}
             opportunityId={opp.id}
             initialTotal={counts.questions}
+            team={team}
+            shareKey={shareKey}
             onApproval={() => setApprovalKey((k) => k + 1)}
             roofing={roofing}
           />
@@ -747,6 +769,7 @@ export function RFPWorkflow({
           route={buyerSite?.route ?? null}
           sourceUrl={opp.source_url}
           own={opp.own}
+          team={team}
         />
       )}
     </div>

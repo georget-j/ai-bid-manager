@@ -21,6 +21,11 @@ export function HomeCurrentBids({ bids }: { bids: CurrentBid[] }) {
             <span className="row-main">
               <span className="row-title">{bid.title}</span>
               {bid.from && <div className="row-meta">{bid.from}</div>}
+              {bid.tasks && (
+                <div className="row-meta" style={{ color: "var(--ink)" }}>
+                  <b>{bid.tasks}</b>
+                </div>
+              )}
               {bid.next && (
                 <div className="row-meta">
                   <span

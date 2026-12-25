@@ -47,7 +47,9 @@ export async function requireOrgRole(
   }
   if (isGuest(user) && min !== "member") {
     return NextResponse.json(
-      { error: "Guest workspaces cannot manage organisation access" },
+      {
+        error: "Create an account first. Then you can add people to your firm.",
+      },
       { status: 403 },
     );
   }
@@ -57,7 +59,7 @@ export async function requireOrgRole(
   }
   if (ROLE_RANK[role] < ROLE_RANK[min]) {
     return NextResponse.json(
-      { error: "Forbidden — insufficient organisation role" },
+      { error: "Only an owner or an admin can do this. Ask one of them." },
       { status: 403 },
     );
   }
@@ -116,14 +118,12 @@ export async function joinByInvite(
   email: string,
 ): Promise<void> {
   if (!(await claimInvite(invite))) throw new Error("Invitation already used");
-  const { error } = await getServiceSupabase()
-    .from("org_memberships")
-    .insert({
-      org_id: invite.org_id,
-      user_id: userId,
-      email,
-      role: invite.role,
-    });
+  const { error } = await getServiceSupabase().from("org_memberships").insert({
+    org_id: invite.org_id,
+    user_id: userId,
+    email,
+    role: invite.role,
+  });
   if (error) throw new Error(`Failed to join org: ${error.message}`);
 }
 
@@ -174,8 +174,7 @@ export async function getOrCreateOrgForUser(
     return existing;
   }
 
-  const membershipEmail =
-    normalizedEmail ?? `guest-${userId}@anonymous.local`;
+  const membershipEmail = normalizedEmail ?? `guest-${userId}@anonymous.local`;
   const orgName = normalizedEmail ?? "Guest workspace";
 
   // Named after the account, not the email: two emails can look the same once
@@ -194,17 +193,15 @@ export async function getOrCreateOrgForUser(
     throw new Error(`Failed to create org: ${error?.message}`);
   }
 
-  const { error: joinError } = await supabase
-    .from("org_memberships")
-    .upsert(
-      {
-        org_id: newOrg.id,
-        user_id: userId,
-        email: membershipEmail,
-        role: "owner",
-      },
-      { onConflict: "org_id,user_id" },
-    );
+  const { error: joinError } = await supabase.from("org_memberships").upsert(
+    {
+      org_id: newOrg.id,
+      user_id: userId,
+      email: membershipEmail,
+      role: "owner",
+    },
+    { onConflict: "org_id,user_id" },
+  );
   if (joinError) throw new Error(`Failed to join org: ${joinError.message}`);
 
   return newOrg.id;

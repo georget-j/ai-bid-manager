@@ -6,9 +6,17 @@ import { draftAnswers } from "@/lib/draft-answers-client";
 import { hasGaps } from "@/lib/opportunity-answers";
 import { ConflictNotice, OverLimitNotice, saveAnswer } from "./save-answer";
 import { useAnswerDraft } from "./use-answer-draft";
+import { SentBackNote, SignOff } from "./SignOff";
+import {
+  nameOf,
+  needsSignOff,
+  teamStatus,
+  type BidTeam,
+  type TeamFields,
+} from "@/lib/bid-team";
 import { readUnsaved } from "@/lib/unsaved-answers";
 
-interface OppQuestion {
+interface OppQuestion extends TeamFields {
   id: string;
   question_text: string;
   section_ref: string | null;
@@ -56,8 +64,10 @@ function RequirementCard({
   onApproval,
   onDone,
   onClose,
+  team,
 }: {
   req: OppQuestion;
+  team: BidTeam | null;
   opportunityId: string;
   onUpdate: (updated: OppQuestion) => void;
   onAnswered: () => Promise<void>;
@@ -154,7 +164,7 @@ function RequirementCard({
     stop();
   }
 
-  const status = statusOf(req);
+  const status = teamStatus(req, team) ?? statusOf(req);
 
   const length = lengthNote(editing ? draft : (req.ai_draft ?? ""), req);
   const limit = limitText(req);
@@ -306,6 +316,8 @@ function RequirementCard({
           )}
         </div>
       </div>
+
+      <SentBackNote q={req} />
 
       {/* Needs-review callout */}
       {req.answer_status === "needs-review" && req.confidence_reason && (
@@ -468,6 +480,16 @@ function RequirementCard({
         </div>
       )}
 
+      {!editing && (
+        <SignOff
+          q={req}
+          team={team}
+          opportunityId={opportunityId}
+          onUpdate={onUpdate}
+          onChecked={finish}
+        />
+      )}
+
       {error && !editing && (
         <p role="alert" style={{ fontSize: 14, color: "var(--danger)" }}>
           {error}
@@ -550,10 +572,15 @@ export function RequirementsSection({
   opportunityId,
   initialTotal,
   onApproval,
+  team,
+  shareKey,
 }: {
   opportunityId: string;
   initialTotal: number;
   onApproval?: () => void;
+  team: BidTeam | null;
+  /** Changes when questions are shared out, so the names are read again. */
+  shareKey: number;
 }) {
   const [requirements, setRequirements] = useState<OppQuestion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -567,7 +594,7 @@ export function RequirementsSection({
 
   useEffect(() => {
     if (initialTotal > 0) loadRequirements();
-  }, [initialTotal]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [initialTotal, shareKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function loadRequirements() {
     setLoading(true);
@@ -593,13 +620,20 @@ export function RequirementsSection({
   const close = (id: string) =>
     setOpenIds((ids) => ids.filter((open) => open !== id));
 
+  /** The person checking goes on to the next one waiting for them. */
+  const checking = team?.checker === team?.me ? team?.checker : null;
+  const isToDo = (r: OppQuestion) =>
+    checking && requirements.some((x) => needsSignOff(x, checking))
+      ? needsSignOff(r, checking)
+      : r.answer_status !== "approved";
+
   /** Shuts this one and opens the next that isn't done. */
   function openNext(id: string) {
     const at = requirements.findIndex((r) => r.id === id);
     const next = [
       ...requirements.slice(at + 1),
       ...requirements.slice(0, at),
-    ].find((r) => r.answer_status !== "approved");
+    ].find(isToDo);
     setOpenIds((ids) => [
       ...ids.filter((open) => open !== id && open !== next?.id),
       ...(next ? [next.id] : []),
@@ -674,7 +708,7 @@ export function RequirementsSection({
       )}
 
       {/* Cards */}
-      {loading ? (
+      {loading && requirements.length === 0 ? (
         <p style={{ fontSize: 15, color: "var(--muted)" }}>
           Loading requirements…
         </p>
@@ -693,6 +727,7 @@ export function RequirementsSection({
                 >
                   <RequirementCard
                     req={req}
+                    team={team}
                     opportunityId={opportunityId}
                     onUpdate={updateReq}
                     onAnswered={async () => {
@@ -708,7 +743,8 @@ export function RequirementsSection({
             }
             const status = readUnsaved(req.id)
               ? { label: "Not saved yet", color: "var(--danger)" }
-              : statusOf(req);
+              : (teamStatus(req, team) ?? statusOf(req));
+            const writer = nameOf(team, req.assigned_to);
             return (
               <button
                 key={req.id}
@@ -718,6 +754,11 @@ export function RequirementsSection({
               >
                 <span className="row-main">
                   <span className="clamp-2">{req.question_text}</span>
+                  {writer && (
+                    <span className="row-meta" style={{ display: "block" }}>
+                      For {writer}
+                    </span>
+                  )}
                 </span>
                 <span className="row-side" style={{ color: status.color }}>
                   {status.label}

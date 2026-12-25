@@ -71,7 +71,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if (membership.role === "owner" && role !== "owner") {
     if ((await ownerCount(orgId)) <= 1) {
       return NextResponse.json(
-        { error: "An organisation must keep at least one owner." },
+        { error: "Your firm must keep at least one owner." },
         { status: 409 },
       );
     }
@@ -106,7 +106,7 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
 
   if (membership.role === "owner" && (await ownerCount(orgId)) <= 1) {
     return NextResponse.json(
-      { error: "An organisation must keep at least one owner." },
+      { error: "Your firm must keep at least one owner." },
       { status: 409 },
     );
   }

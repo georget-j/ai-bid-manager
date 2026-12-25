@@ -687,7 +687,11 @@ export default function ProfilePage() {
           >
             your past jobs with photos
           </Link>{" "}
-          to show buyers.
+          to show buyers. Someone else helps with bids?{" "}
+          <Link href="/team" style={{ color: "var(--accent)" }}>
+            Add them to your team
+          </Link>
+          .
         </p>
       )}
     </div>
