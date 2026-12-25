@@ -1,5 +1,6 @@
 "use client";
 
+import { shortPounds } from "@/lib/money";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { UK_REGIONS } from "@/app/profile/form-state";
@@ -34,12 +35,6 @@ const HOW: Record<HowBought, string> = {
 const heading = { fontSize: 18, fontWeight: 600, margin: "0 0 2px" } as const;
 const small = { fontSize: 14, lineHeight: 1.6, margin: "2px 0 0" } as const;
 
-function money(n: number): string {
-  if (n >= 1_000_000) return `£${Number((n / 1_000_000).toFixed(1))}m`;
-  if (n >= 1_000) return `£${Math.round(n / 1_000)}k`;
-  return `£${Math.round(n)}`;
-}
-
 function month(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", {
     month: "short",
@@ -68,7 +63,9 @@ function comingWhen(job: ComingJob): string {
 function summary(jobs: BoughtJob[]): string {
   const count = `${jobs.length} roofing contract${jobs.length === 1 ? "" : "s"}`;
   const values = jobs.flatMap((j) => j.value ?? []).sort((a, b) => a - b);
-  const [low, high] = [values[0], values.at(-1)].map((v) => v && money(v));
+  const [low, high] = [values[0], values.at(-1)].map(
+    (v) => v && shortPounds(v),
+  );
   const range = !low ? "" : low === high ? `, ${low}` : `, ${low} to ${high}`;
   const quiet = jobs.filter(
     (j) => j.howBought && j.howBought !== "advertised",
@@ -396,7 +393,7 @@ function ComingRow({
             )}
           </h3>
           <p style={{ ...small, color: "var(--muted)" }}>
-            {[job.buyer, job.place, job.value && money(job.value)]
+            {[job.buyer, job.place, job.value && shortPounds(job.value)]
               .filter(Boolean)
               .join(" · ")}
           </p>
@@ -466,7 +463,10 @@ function FundedRow({
               .join(" · ")}
           </p>
           <p style={{ ...small, color: "var(--ink-2)" }}>
-            {grant.amount ? `Given ${money(grant.amount)}` : "Given a grant"} by{" "}
+            {grant.amount
+              ? `Given ${shortPounds(grant.amount)}`
+              : "Given a grant"}{" "}
+            by{" "}
             <a
               href={funder.url}
               target="_blank"
@@ -535,7 +535,7 @@ function Job({ job }: { job: BoughtJob }) {
       <p style={{ ...small, color: "var(--ink-2)" }}>
         {[
           month(job.published),
-          job.value && money(job.value),
+          job.value && shortPounds(job.value),
           job.winners.length > 0 &&
             `won by ${job.winners.slice(0, 2).join(", ")}${others > 0 ? ` and ${others} more` : ""}`,
         ]

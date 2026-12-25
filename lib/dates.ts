@@ -66,6 +66,37 @@ export function londonParts(iso: string): { date: string; time: string } {
   };
 }
 
+/**
+ * Days left on a job, as someone in the UK would count them on a calendar: 0 is
+ * today, 1 is tomorrow whatever the time. Negative once the closing time has gone.
+ */
+export function jobDaysLeft(
+  iso: string,
+  now: number | Date = Date.now(),
+): number {
+  const closes = londonParts(iso);
+  const today = londonParts(new Date(now).toISOString()).date;
+  const days = Math.round(
+    (Date.parse(closes.date) - Date.parse(today)) / DAY_MS,
+  );
+  // A deadline with no time is stored as midnight and lasts all day.
+  const passed = closes.time !== "00:00" && Date.parse(iso) < Number(now);
+  return days === 0 && passed ? -1 : days;
+}
+
+/** "22 January 2027, 12 noon". The time is left out when the buyer gave none. */
+export function formatClosing(iso: string): string {
+  const day = new Date(iso).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Europe/London",
+  });
+  const { time } = londonParts(iso);
+  if (time === "00:00") return day;
+  return `${day}, ${time === "12:00" ? "12 noon" : time}`;
+}
+
 /** The instant a UK clock shows this date and time, summer or winter. */
 export function londonTimeToIso(date: string, time: string): string {
   const asUtc = new Date(`${date}T${time}:00Z`).getTime();

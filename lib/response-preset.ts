@@ -6,6 +6,7 @@
 // questions of its own. And when the buyer does ask one of these things, in any
 // words, the same points guide the draft and show on the question card.
 
+import { describesRoofWork } from "@/lib/focus";
 import type { QuestionFields } from "@/lib/opportunity-questions";
 import { cpvPrefix } from "@/lib/procurement/cpv";
 import { TRADES } from "@/lib/trades";
@@ -326,9 +327,11 @@ const ROOFING_CPV = cpvPrefix(
 /** Buyers often file roofing under a general code, so the title counts too. */
 export function isRoofingTender(tender: {
   title: string;
+  description?: string | null;
   cpv_codes?: string[] | null;
 }): boolean {
   return (
+    describesRoofWork(tender) ||
     /\b(?:re-?)?roof(?:s|ing|ed)?\b/i.test(tender.title) ||
     (tender.cpv_codes ?? []).some((code) => code.startsWith(ROOFING_CPV))
   );

@@ -11,7 +11,9 @@ import {
   whyNot,
   type Reason,
 } from "@/lib/firm-jobs";
-import { matchCpvCodes } from "./cpv";
+import { jobDaysLeft } from "@/lib/dates";
+import { describesRoofWork, doesFocusTrade } from "@/lib/focus";
+import { cpvPrefix, matchCpvCodes } from "./cpv";
 import { isInPlaces, placeLabel } from "./places";
 import { mentionsTerm } from "./terms";
 
@@ -25,20 +27,14 @@ export interface ScoringResult {
   risks: string[];
   missingRequirements: string[];
   /**
-   * False when the profile says what the business does and nothing in the
-   * notice matches it. Such a tender can still score on region, value and
-   * deadline, but shouldn't be recommended.
+   * False when the profile says what the business does and the notice's codes and
+   * name don't match it. Such a tender can still score on region, value and
+   * deadline, but shouldn't be recommended. A mention in the description isn't
+   * enough: most building jobs mention a roof somewhere.
    */
   relevant: boolean;
   /** Why it shouldn't be recommended even though it is the firm's trade, or null. */
   leftOut: LeftOut | null;
-}
-
-function daysUntilDeadline(deadlineAt: string | null): number | null {
-  if (!deadlineAt) return null;
-  return Math.ceil(
-    (new Date(deadlineAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24),
-  );
 }
 
 function recommendAction(score: number): RecommendedAction {
@@ -202,7 +198,7 @@ export function scoreOpportunity(
   }
 
   // Time left
-  const days = daysUntilDeadline(opp.deadline_at);
+  const days = opp.deadline_at ? jobDaysLeft(opp.deadline_at) : null;
   if (days === null) {
     score += 5;
     risks.push("The notice doesn't give a deadline.");
@@ -250,7 +246,13 @@ export function scoreOpportunity(
     missingRequirements,
     relevant:
       heritage ||
-      cpv.within.length + cpv.broader.length + mentioned.length > 0 ||
+      cpv.within.length > 0 ||
+      // For a scaffolder, "Roof works and other special trade work" but not
+      // "Building work". Roofers need the notice to say so, which is below.
+      (!doesFocusTrade(profile) &&
+        cpv.broader.some((code) => cpvPrefix(code).length > 3)) ||
+      trade.some((term) => mentionsTerm(name, term)) ||
+      (doesFocusTrade(profile) && describesRoofWork(opp)) ||
       profile.cpv_codes.length + terms.length === 0,
     leftOut: no?.about ?? (outsideArea ? "area" : null),
   };

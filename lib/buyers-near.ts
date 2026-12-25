@@ -75,7 +75,10 @@ export function isRoofingAward(
   );
   return (
     FOCUS_TENDER_FILTER.titleTerms.some((t) => mentionsTerm(text, t)) ||
-    FOCUS_TENDER_FILTER.cpvPrefixes.some((p) => a.cpv_codes?.[0]?.startsWith(p))
+    [
+      ...FOCUS_TENDER_FILTER.cpvPrefixes,
+      ...FOCUS_TENDER_FILTER.described!.cpvPrefixes,
+    ].some((p) => a.cpv_codes?.[0]?.startsWith(p))
   );
 }
 

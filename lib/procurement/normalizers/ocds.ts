@@ -76,6 +76,11 @@ function extractCpvCodes(tender: AnyRecord): string[] {
   return [...new Set(codes)].slice(0, MAX_CPV_CODES);
 }
 
+/** Before VAT where the notice gives that. Some buyers only give it with VAT. */
+function amountOf(value: AnyRecord | undefined): number | null {
+  return value?.amount ?? value?.amountGross ?? null;
+}
+
 function normalizeLots(lots: unknown[]): NormalizedLot[] {
   return lots.map((l) => {
     const lot = l as AnyRecord;
@@ -83,7 +88,7 @@ function normalizeLots(lots: unknown[]): NormalizedLot[] {
       id: lot.id ? String(lot.id) : null,
       title: lot.title ?? null,
       description: lot.description ?? null,
-      valueAmount: lot.value?.amount ?? null,
+      valueAmount: amountOf(lot.value),
       valueCurrency: lot.value?.currency ?? "GBP",
       cpvCodes: lot.classification?.id ? [String(lot.classification.id)] : [],
       deadlineAt: lot.tenderPeriod?.endDate ?? null,
@@ -184,7 +189,9 @@ export function normalizeOcdsRelease(
   const contractPeriod: AnyRecord = tender.contractPeriod ?? {};
   const value: AnyRecord = tender.value ?? r.value ?? {};
 
-  const deadlineAt: string | null = tenderPeriod.endDate ?? null;
+  // When firms apply first and price later, the only date is for applying.
+  const deadlineAt: string | null =
+    tenderPeriod.endDate ?? tender.expressionOfInterestDeadline ?? null;
   const stage = mapOcdsStage(r.tag);
   const award = stage === "award" ? readAward(r) : null;
   const planned = stage === "planning" ? plannedDates(tender) : null;
@@ -211,7 +218,7 @@ export function normalizeOcdsRelease(
     region: workRegion(tender, buyer?.address),
 
     // What was paid, rather than what the buyer first expected.
-    valueAmount: award?.value ?? value.amount ?? null,
+    valueAmount: award?.value ?? amountOf(value),
     valueCurrency: value.currency ?? "GBP",
 
     publishedAt: r.date ?? null,

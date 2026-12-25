@@ -148,21 +148,19 @@ export function findCopies(notices: LiveNotice[]): Map<string, string> {
     if (!n.deadline_at) continue;
     let original: LiveNotice | undefined;
     for (let d = day(n) - 2; d <= day(n) + 2 && !original; d++) {
-      original = originals
-        .get(d)
-        ?.find(
-          (o) =>
-            o.source_name !== n.source_name &&
-            isSameTender(
-              {
-                title: n.title,
-                buyerName: n.buyer_name,
-                deadlineAt: n.deadline_at,
-                procurementStage: n.procurement_stage,
-              },
-              o,
-            ),
-        );
+      original = originals.get(d)?.find(
+        (o) =>
+          o.source_name !== n.source_name &&
+          isSameTender(
+            {
+              title: n.title,
+              buyerName: n.buyer_name,
+              deadlineAt: n.deadline_at,
+              procurementStage: n.procurement_stage,
+            },
+            o,
+          ),
+      );
     }
     if (original) copies.set(n.id, original.id);
     else originals.set(day(n), [...(originals.get(day(n)) ?? []), n]);
@@ -198,7 +196,9 @@ export async function markDuplicates(
   }
 
   const copies = findCopies(live);
-  const changed = live.filter((n) => (copies.get(n.id) ?? null) !== n.replaced_by);
+  const changed = live.filter(
+    (n) => (copies.get(n.id) ?? null) !== n.replaced_by,
+  );
   for (const n of changed) {
     const original = copies.get(n.id) ?? null;
     const { error } = await supabase

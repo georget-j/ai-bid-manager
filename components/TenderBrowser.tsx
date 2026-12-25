@@ -12,24 +12,18 @@ import { focusNote } from "@/lib/focus";
 import { POSTED_JOB_SOURCE, postedBy } from "@/lib/posted-jobs";
 import { tenderFilterFor, whyNot } from "@/lib/firm-jobs";
 import { getRequestOrgId } from "@/lib/org";
-import { daysUntil, formatDaysLeft } from "@/lib/dates";
+import { formatDaysLeft, jobDaysLeft } from "@/lib/dates";
+import { shortPounds } from "@/lib/money";
 import { placeLabel } from "@/lib/procurement/places";
 
-function formatValue(amount: number | null | undefined, _currency = "GBP") {
-  if (!amount) return null;
-  if (amount >= 1_000_000)
-    return `£${(amount / 1_000_000).toFixed(amount % 1_000_000 === 0 ? 0 : 1)}m`;
-  if (amount >= 1_000) return `£${Math.round(amount / 1_000)}k`;
-  return `£${amount.toLocaleString()}`;
-}
-
 function formatDeadline(deadlineAt: string | null | undefined) {
-  if (!deadlineAt) return { label: "Not given", urgent: false };
-  const days = daysUntil(deadlineAt);
+  if (!deadlineAt) return { label: "No deadline given", urgent: false };
+  const days = jobDaysLeft(deadlineAt);
   const date = new Date(deadlineAt).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "Europe/London",
   });
   if (days < 0) return { label: `Closed ${date}`, urgent: false };
   if (days > 21) return { label: `Closes ${date}`, urgent: false };
@@ -186,11 +180,11 @@ export async function TenderBrowser({
     { key: "buyer", label: buyer && `Buyer: ${buyer}` },
     {
       key: "valueMin",
-      label: valueMin && `From ${formatValue(Number(valueMin))}`,
+      label: valueMin && `From ${shortPounds(Number(valueMin))}`,
     },
     {
       key: "valueMax",
-      label: valueMax && `Up to ${formatValue(Number(valueMax))}`,
+      label: valueMax && `Up to ${shortPounds(Number(valueMax))}`,
     },
   ].flatMap(({ key, label }) => {
     if (!label) return [];
@@ -453,7 +447,7 @@ export async function TenderBrowser({
         }}
       >
         <span style={{ fontSize: 15, color: "var(--muted)" }}>
-          {total === 0
+          {total === 0 || opportunities.length === 0
             ? `No ${roofingOnly ? "jobs" : "tenders"} found`
             : `${status ? "" : "About "}${total.toLocaleString()} ${roofingOnly ? "job" : "tender"}${total === 1 ? "" : "s"}${totalPages > 1 ? ` · showing ${rangeStart.toLocaleString()}–${rangeEnd.toLocaleString()}` : ""}`}
         </span>
@@ -502,13 +496,15 @@ export async function TenderBrowser({
               marginBottom: 12,
             }}
           >
-            {posted
-              ? "No customers have a job open here right now."
-              : hasFilters
-                ? "No tenders match your filters."
-                : roofingOnly
-                  ? "No open roofing tenders right now."
-                  : "No tenders yet."}
+            {total > 0
+              ? "You've gone past the last page."
+              : posted
+                ? "No customers have a job open here right now."
+                : hasFilters
+                  ? "No tenders match your filters."
+                  : roofingOnly
+                    ? "No open roofing tenders right now."
+                    : "No tenders yet."}
           </p>
           <p
             style={{
@@ -519,13 +515,20 @@ export async function TenderBrowser({
               margin: "0 auto 20px",
             }}
           >
-            {hasFilters
-              ? "Try removing some filters or broadening your search."
-              : isOperator
-                ? "Connect a procurement source and run a sync to start seeing live UK tenders here."
-                : "New tenders are added as buyers publish them. Check back soon."}
+            {total > 0
+              ? "Go back to the start of the list."
+              : hasFilters
+                ? "Try removing some filters or broadening your search."
+                : isOperator
+                  ? "Connect a procurement source and run a sync to start seeing live UK tenders here."
+                  : "New tenders are added as buyers publish them. Check back soon."}
           </p>
-          {!hasFilters && isOperator && (
+          {total > 0 && (
+            <Link href={pageHref(1)} className="btn primary">
+              See the first page
+            </Link>
+          )}
+          {total === 0 && !hasFilters && isOperator && (
             <Link href="/sources" className="btn primary">
               Connect a source
             </Link>
@@ -538,10 +541,9 @@ export async function TenderBrowser({
         <div className="card" style={{ overflow: "hidden" }}>
           {opportunities.map((opp: OpportunityRow, i: number) => {
             const deadline = formatDeadline(opp.deadline_at);
-            const value = formatValue(
-              Number(opp.value_amount) || null,
-              opp.value_currency ?? "GBP",
-            );
+            const value = Number(opp.value_amount)
+              ? shortPounds(Number(opp.value_amount))
+              : null;
             // Every open job is listed here. Those that plainly don't suit the firm
             // say why, in place of the note.
             const no = firm && whyNot(opp, firm);
