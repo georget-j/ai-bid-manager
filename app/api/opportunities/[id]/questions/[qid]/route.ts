@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
+import { getBidTeam } from "@/lib/bid-team-store";
 import { hasGaps } from "@/lib/opportunity-answers";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase";
@@ -13,6 +14,10 @@ const ChangeSchema = z.object({
   answer_status: z
     .enum(["unanswered", "drafted", "needs-review", "approved"])
     .optional(),
+  /** The person checking the bid is happy with the answer as it is. */
+  signed_off: z.literal(true).optional(),
+  /** The person checking wants this changed first. */
+  sent_back_note: z.string().trim().min(1).max(1000).optional(),
   /** The answer's updated_at when this person opened it. */
   expected_updated_at: z.string().optional(),
 });
@@ -31,24 +36,39 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   }
   const body = parsed.data;
 
-  if (body.ai_draft === undefined && body.answer_status === undefined) {
-    return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
+  const checking =
+    body.signed_off === true || body.sent_back_note !== undefined;
+  const writing =
+    body.ai_draft !== undefined || body.answer_status !== undefined;
+  if (checking === writing || (body.signed_off && body.sent_back_note)) {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+
+  const team =
+    checking || body.answer_status === "approved"
+      ? await getBidTeam(orgId, opportunityId)
+      : null;
+  const isChecker = Boolean(team?.checker) && team?.checker === team?.me;
+  if (checking && !isChecker) {
+    return NextResponse.json(
+      { error: "Someone else checks the answers on this bid now." },
+      { status: 403 },
+    );
   }
 
   const supabase = getServiceSupabase();
 
+  let writer: string | null = null;
   if (body.answer_status === "approved") {
-    let text = body.ai_draft;
-    if (text === undefined) {
-      const { data: current } = await supabase
-        .from("opportunity_questions")
-        .select("ai_draft")
-        .eq("id", qid)
-        .eq("opportunity_id", opportunityId)
-        .eq("org_id", orgId)
-        .maybeSingle();
-      text = current?.ai_draft ?? "";
-    }
+    const { data: current } = await supabase
+      .from("opportunity_questions")
+      .select("ai_draft, assigned_to")
+      .eq("id", qid)
+      .eq("opportunity_id", opportunityId)
+      .eq("org_id", orgId)
+      .maybeSingle();
+    const text = body.ai_draft ?? current?.ai_draft;
+    writer = current?.assigned_to ?? null;
     if (!text?.trim()) {
       return NextResponse.json(
         { error: "Write an answer before approving it." },
@@ -69,6 +89,26 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if (body.ai_draft !== undefined) update.ai_draft = body.ai_draft;
   if (body.answer_status !== undefined)
     update.answer_status = body.answer_status;
+  const signOff = {
+    signed_off_by: team?.me,
+    signed_off_at: new Date().toISOString(),
+  };
+  if (body.answer_status === "approved") {
+    update.sent_back_note = null;
+    // Whoever finishes an answer nobody was given gets it back if it's sent back.
+    if (team && !writer) update.assigned_to = team.me;
+    // Nobody checks the checker's own work.
+    if (isChecker) Object.assign(update, signOff);
+  }
+  if (body.signed_off) {
+    // The words haven't changed, so neither does the version.
+    delete update.updated_at;
+    Object.assign(update, signOff);
+  }
+  if (body.sent_back_note) {
+    update.answer_status = "drafted";
+    update.sent_back_note = body.sent_back_note;
+  }
 
   let save = supabase
     .from("opportunity_questions")
@@ -81,6 +121,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if (body.expected_updated_at) {
     save = save.eq("updated_at", body.expected_updated_at);
   }
+  // Only a finished answer can be signed off or sent back.
+  if (checking) save = save.eq("answer_status", "approved");
   const { data, error } = await save.select().maybeSingle();
 
   if (error) {

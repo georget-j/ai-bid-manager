@@ -112,11 +112,14 @@ describe("before a bid is downloaded to send", () => {
 
   it("names scored questions it would leave out, though they aren't must-haves", () => {
     const open = row({ answer_status: "drafted", question_text: "Programme?" });
-    const check = checkBeforeSending([
-      row({}),
-      open,
-      row({ question_class: "guidance", answer_status: "unanswered" }),
-    ]);
+    const check = checkBeforeSending(
+      [
+        row({}),
+        open,
+        row({ question_class: "guidance", answer_status: "unanswered" }),
+      ],
+      null,
+    );
     expect(check.leftOut).toEqual([open]);
     expect(check.mustFinish).toEqual([]);
     expect(check.empty).toBe(false);
@@ -124,18 +127,21 @@ describe("before a bid is downloaded to send", () => {
 
   it("has nothing to send when nothing is done", () => {
     expect(
-      checkBeforeSending([row({ answer_status: "unanswered" })]).empty,
+      checkBeforeSending([row({ answer_status: "unanswered" })], null).empty,
     ).toBe(true);
   });
 
   it("points out answers over the buyer's limit, but only those going out", () => {
     const long = Array(12).fill("roof").join(" ");
     const over = row({ word_limit: 10, ai_draft: long });
-    const check = checkBeforeSending([
-      over,
-      row({ word_limit: 10, ai_draft: long, answer_status: "drafted" }),
-      row({ word_limit: 20, ai_draft: long }),
-    ]);
+    const check = checkBeforeSending(
+      [
+        over,
+        row({ word_limit: 10, ai_draft: long, answer_status: "drafted" }),
+        row({ word_limit: 20, ai_draft: long }),
+      ],
+      null,
+    );
     expect(check.tooLong).toEqual([over]);
   });
 });

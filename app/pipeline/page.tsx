@@ -43,6 +43,8 @@ interface Bid {
   next_date: NextDate | null;
   /** Must-haves the firm falls short on. */
   short_count: number;
+  /** "You have 3 answers to write", for firms with several people. */
+  my_tasks: string | null;
 }
 
 /** Answers started from a buyer's form instead of a tender on the site. */
@@ -293,6 +295,11 @@ export default function MyBidsPage() {
             >
               Find out why
             </Link>
+          )}
+          {!stage.done && stage.key !== "submitted" && bid.my_tasks && (
+            <div style={{ ...meta, color: "var(--ink)", fontWeight: 600 }}>
+              {bid.my_tasks}
+            </div>
           )}
           {!stage.done && stage.key !== "submitted" && bid.next_date && (
             <div

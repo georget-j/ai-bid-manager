@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase";
 import { isJobDate, nextDate, nextJobDate, ukDay } from "@/lib/bid-dates";
+import { getMyTasks } from "@/lib/bid-team-store";
 import { getBidDates } from "@/lib/bid-dates-store";
 import { checkMustHaves, type MustHaveRow } from "@/lib/must-haves";
 import { getOrgProfile } from "@/lib/procurement/data";
@@ -58,7 +59,7 @@ export async function GET() {
   }
 
   // What each bid needs next, all read at once
-  const [{ data: qRows }, { data: mRows }, dates, profile, news] =
+  const [{ data: qRows }, { data: mRows }, dates, profile, news, tasks] =
     await Promise.all([
       supabase
         .from("opportunity_questions")
@@ -83,6 +84,10 @@ export async function GET() {
       getCustomerNews(orgId).catch((err) => {
         console.error("[posted-jobs]", err);
         return [];
+      }),
+      getMyTasks(orgId, oppIds).catch((err) => {
+        console.error("[bid-team]", err);
+        return new Map<string, string>();
       }),
     ]);
   const today = ukDay();
@@ -142,6 +147,7 @@ export async function GET() {
       // When the dates can't be read, don't ask for them again.
       has_job_dates: !dates || jobDates.some(isJobDate),
       short_count: (mustHaves ?? []).filter((m) => m.status === "short").length,
+      my_tasks: tasks.get(item.opportunity_id as string) ?? null,
       question_count: qData?.total ?? 0,
       answered_count: qData?.answered ?? 0,
       matrix_count: mIds.length,

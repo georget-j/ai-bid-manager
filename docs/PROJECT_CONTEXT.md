@@ -98,6 +98,7 @@ Pushing to `main` deploys to production.
 | Look of every Word file, and branding      | `lib/docx-kit.ts`, `lib/brand.ts`                                                         |
 | Must-haves: does the firm fall short       | `lib/must-haves.ts`                                                                       |
 | Site visits, question deadlines, calendar  | `lib/bid-dates.ts`, `lib/calendar.ts`                                                     |
+| Sharing a bid: who writes, who signs off   | `lib/bid-team.ts`, `lib/bid-team-store.ts`, `app/opportunities/[id]/rfp/TeamShare.tsx`    |
 | After the bid: won, lost and why           | `lib/bid-results.ts`, `app/opportunities/[id]/BidOutcome.tsx`                             |
 | Buildings given repair money               | `lib/repair-grants/`, shown on `/local-buyers`. See `docs/SOURCE_CATALOG.md`              |
 | Jobs customers post, and roofers' prices   | `lib/posted-jobs.ts`, `lib/posted-jobs-store.ts`, `app/(public)/post-a-job/`, `my-job/`   |
@@ -210,6 +211,15 @@ Pushing to `main` deploys to production.
   rule, and can't be sent while an answer still has an `[ADD: …]`. What it would leave
   out is worked out in `lib/send-check.ts` and shown above the button: scored questions
   aren't must-haves, so the must-have count alone doesn't say a bid is finished.
+- Sharing a bid only shows for firms of two or more: `getBidTeam` is null for one
+  person. Giving someone a question tells the others who has it and stops nobody else
+  answering it. Nothing is emailed: Home and My bids say what each person has to do.
+- Signing off is optional for each bid (`bid_pipeline.checked_by`). When it's on, the
+  document to send waits for every finished answer to be signed off. A database trigger
+  takes the sign-off away when the words change. If the person checking leaves the
+  firm, the bid goes back to needing nobody. Forms uploaded on `/responses` have none
+  of this.
+- Accounts have no name, so colleagues are called what their email address suggests.
 - What someone types into an answer is kept in their browser until they save, cancel or
   sign out (`lib/unsaved-answers.ts`).
 - An answer over the buyer's limit can be marked as done only by a person who has been

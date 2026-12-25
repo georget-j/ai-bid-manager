@@ -31,6 +31,7 @@ import {
   ukDay,
   type NextDate,
 } from "@/lib/bid-dates";
+import { getMyTasks } from "@/lib/bid-team-store";
 import { getBidDates } from "@/lib/bid-dates-store";
 import { byDeadline, daysUntil, jobDaysLeft } from "@/lib/dates";
 import {
@@ -72,6 +73,8 @@ export interface CurrentBid {
   /** A site visit or the like that comes before the deadline. */
   next: NextDate | null;
   won: boolean;
+  /** What the signed-in person has to do on it, where a team shares it. */
+  tasks?: string;
   /** Its answers are written on the job's own page. */
   onJobPage?: boolean;
 }
@@ -183,10 +186,11 @@ async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
     .in("status", ["in-progress", "awaiting-review", "won"]);
   if (error) throw new Error(`Failed to load bids: ${error.message}`);
 
-  const dates = await getBidDates(
-    orgId,
-    (data ?? []).map((row) => row.opportunity_id as string),
-  ).catch(() => null);
+  const ids = (data ?? []).map((row) => row.opportunity_id as string);
+  const [dates, tasks] = await Promise.all([
+    getBidDates(orgId, ids).catch(() => null),
+    getMyTasks(orgId, ids).catch(() => null),
+  ]);
   const today = ukDay();
 
   const won = (data ?? [])
@@ -232,15 +236,19 @@ async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
           deadline: o.deadline_at as string | null,
           next: nextDate(dates?.get(row.opportunity_id as string) ?? [], today),
           won: false,
+          tasks: tasks?.get(row.opportunity_id as string),
           onJobPage: o.source_name === POSTED_JOB_SOURCE,
         },
       ];
     })
-    .sort((a, b) =>
-      byDeadline(
-        nextMoment(a.deadline, a.next),
-        nextMoment(b.deadline, b.next),
-      ),
+    .sort(
+      (a, b) =>
+        // Only a few fit, so the ones waiting for this person come first.
+        Number(Boolean(b.tasks)) - Number(Boolean(a.tasks)) ||
+        byDeadline(
+          nextMoment(a.deadline, a.next),
+          nextMoment(b.deadline, b.next),
+        ),
     )
     .slice(0, RECS_TOP);
 

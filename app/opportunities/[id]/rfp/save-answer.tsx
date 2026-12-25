@@ -9,13 +9,19 @@ export interface SavedAnswer {
   updated_at: string;
 }
 
+export type AnswerChange =
+  | { ai_draft?: string; answer_status: string }
+  /** From the person checking the bid. */
+  | { signed_off: true }
+  | { sent_back_note: string };
+
 export type SaveResult<T> =
   { ok: true; question: T } | { ok: false; error: string; conflict?: T };
 
 export async function saveAnswer<T extends SavedAnswer>(
   opportunityId: string,
   question: T,
-  change: { ai_draft?: string; answer_status: string },
+  change: AnswerChange,
 ): Promise<SaveResult<T>> {
   const failed = {
     ok: false as const,
