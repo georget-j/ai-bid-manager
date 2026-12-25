@@ -9,6 +9,7 @@ import {
 import { signUpDetails } from "@/lib/sign-up-details";
 import { getSupplierPack } from "@/lib/supplier-pack/data";
 import { EMPTY_PACK } from "@/lib/supplier-pack/types";
+import { settleMustHaves } from "@/lib/must-haves-store";
 import { getBidTeam } from "@/lib/bid-team-store";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -44,30 +45,60 @@ export default async function RFPResponsePage({ params }: PageProps) {
   let uploads: string[] = [];
   let shownJobs: string[] = [];
   let forClient = false;
+  /** Anything to write answers from, beyond the details on My business. */
+  let hasProof = true;
+  /** When the firm last added something its answers are written from. */
+  let detailsAt: string | null = null;
   if (orgId) {
     const supabase = getServiceSupabase();
-    const [{ data: questions }, { data: files }, { data: bid }] =
-      await Promise.all([
-        supabase
-          .from("opportunity_questions")
-          .select("question_class")
-          .eq("opportunity_id", id)
-          .eq("org_id", orgId),
-        supabase
-          .from("org_tender_documents")
-          .select("title")
-          .eq("opportunity_id", id)
-          .eq("org_id", orgId)
-          .order("created_at"),
-        supabase
-          .from("bid_pipeline")
-          .select("client_id, shown_jobs")
-          .eq("opportunity_id", id)
-          .eq("org_id", orgId)
-          .maybeSingle(),
-      ]);
+    const [
+      { data: questions },
+      { data: files },
+      { data: bid },
+      { data: newest, count },
+      { data: saved },
+    ] = await Promise.all([
+      supabase
+        .from("opportunity_questions")
+        .select("question_class")
+        .eq("opportunity_id", id)
+        .eq("org_id", orgId),
+      supabase
+        .from("org_tender_documents")
+        .select("title")
+        .eq("opportunity_id", id)
+        .eq("org_id", orgId)
+        .order("created_at"),
+      supabase
+        .from("bid_pipeline")
+        .select("client_id, shown_jobs")
+        .eq("opportunity_id", id)
+        .eq("org_id", orgId)
+        .maybeSingle(),
+      supabase
+        .from("documents")
+        .select("created_at", { count: "exact" })
+        .eq("org_id", orgId)
+        .eq("collection", "main")
+        .order("created_at", { ascending: false })
+        .limit(1),
+      supabase
+        .from("supplier_packs")
+        .select("updated_at")
+        .eq("org_id", orgId)
+        .maybeSingle(),
+      // My business may have changed since the tender was read.
+      settleMustHaves(orgId, id).catch((err) =>
+        console.error("[must-haves]", err),
+      ),
+    ]);
     shownJobs = bid?.shown_jobs ?? [];
     forClient = Boolean(bid?.client_id);
+    hasProof = forClient || count !== 0 || pack.past_jobs.length > 0;
+    detailsAt =
+      [newest?.[0]?.created_at, saved?.updated_at, profile?.updated_at]
+        .filter((t): t is string => Boolean(t))
+        .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
     uploads = (files ?? []).map((f) => f.title ?? "Unnamed file");
 
     if (questions) {
@@ -122,6 +153,8 @@ export default async function RFPResponsePage({ params }: PageProps) {
         // A bid for a client can't show the firm's own jobs.
         pastJobs={forClient ? null : pack.past_jobs}
         initialShownJobs={shownJobs}
+        hasProof={hasProof}
+        detailsAt={detailsAt}
         initialCounts={initialCounts}
         canDownload={await canDownload(orgId)}
         initialTeam={orgId ? await getBidTeam(orgId, id) : null}

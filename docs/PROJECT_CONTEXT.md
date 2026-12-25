@@ -177,6 +177,13 @@ Pushing to `main` deploys to production.
   unless the bid is for a client. The AI never states a price, makes a promise or
   signs anything: the firm does. It marks what it doesn't know as `[ADD: …]`, and
   an answer with one of those can't be approved.
+- Each `[ADD: …]` gets its own box on the answer card (`lib/answer-gaps.ts`), so its words
+  have to make sense on their own.
+- A requirement that only asks the firm to have something is answered from the must-haves
+  (`lib/must-haves-store.ts`), and taken back if the firm says it doesn't have it. It never
+  touches words the firm wrote.
+- `opportunities.local_only` is where a firm has to be based to bid. Empty means the notice
+  was read and anyone can, and null that it hasn't been read (`lib/procurement/fill-in.ts`).
 - Every AI feature uses `CHAT_MODEL` in `lib/openai.ts`. When changing it, run a
   real tender through it and read the answers. OpenAI switches `gpt-4o-mini` off
   on 14 January 2027, so don't go back to it.

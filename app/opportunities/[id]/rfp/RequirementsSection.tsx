@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { AnswerText } from "@/components/AnswerText";
 import { byImportance, lengthNote, limitText } from "@/lib/answer-limits";
 import { draftAnswers } from "@/lib/draft-answers-client";
 import { hasGaps } from "@/lib/opportunity-answers";
 import { ConflictNotice, OverLimitNotice, saveAnswer } from "./save-answer";
+import { canWriteAgain, DraftAll } from "./DraftAll";
+import { GapForm, hasUnsavedGaps } from "./GapForm";
 import { useAnswerDraft } from "./use-answer-draft";
 import { SentBackNote, SignOff } from "./SignOff";
 import {
@@ -143,6 +146,16 @@ function RequirementCard({
     if (length.over && !anyLength) return setAskLength(true);
     setAskLength(false);
     if (await save({ answer_status: "approved" })) finish();
+  }
+
+  async function fillIn(text: string): Promise<boolean> {
+    const saved = await save({
+      ai_draft: text,
+      // "drafted" even with gaps left, so it isn't written again over theirs.
+      answer_status: "drafted",
+    });
+    if (saved) onApproval?.();
+    return saved;
   }
 
   async function unapprove() {
@@ -340,21 +353,29 @@ function RequirementCard({
       {/* Compliance statement */}
       {req.ai_draft && !editing && (
         <div style={{ marginTop: 6 }}>
-          <p
+          <div
             style={{
               fontSize: 15,
               lineHeight: 1.65,
               color: "var(--ink-2)",
               margin: "0 0 8px",
-              whiteSpace: "pre-wrap",
               background: "var(--surface-2)",
               padding: "10px 14px",
               borderRadius: "var(--r-sm)",
               border: "1px solid var(--border)",
             }}
           >
-            {req.ai_draft}
-          </p>
+            <AnswerText text={req.ai_draft} />
+          </div>
+          {hasGaps(req.ai_draft) && (
+            <GapForm
+              questionId={req.id}
+              text={req.ai_draft}
+              version={req.updated_at}
+              saving={saving}
+              onFill={fillIn}
+            />
+          )}
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <button
               className="btn ghost"
@@ -572,12 +593,18 @@ export function RequirementsSection({
   opportunityId,
   initialTotal,
   onApproval,
+  hasProof,
+  detailsAt,
   team,
   shareKey,
 }: {
   opportunityId: string;
   initialTotal: number;
   onApproval?: () => void;
+  /** False when there's little to write a draft from yet. */
+  hasProof: boolean;
+  /** When the firm last added something its answers are written from. */
+  detailsAt: string | null;
   team: BidTeam | null;
   /** Changes when questions are shared out, so the names are read again. */
   shareKey: number;
@@ -640,16 +667,17 @@ export function RequirementsSection({
     ]);
   }
 
-  async function draftAll() {
-    const unanswered = requirements
-      .filter((r) => r.answer_status === "unanswered")
-      .map((r) => r.id);
-    if (unanswered.length === 0) return;
+  async function draftAll(rows: OppQuestion[]) {
+    if (rows.length === 0) return;
 
     setAnsweringAll(true);
-    setAnswerProgress({ answered: 0, total: unanswered.length });
+    setAnswerProgress({ answered: 0, total: rows.length });
 
-    await draftAnswers(opportunityId, unanswered, setAnswerProgress);
+    await draftAnswers(
+      opportunityId,
+      rows.map((r) => r.id),
+      setAnswerProgress,
+    );
 
     await loadRequirements();
     onApproval?.();
@@ -664,7 +692,64 @@ export function RequirementsSection({
   ).length;
   const unanswered = requirements.filter(
     (r) => r.answer_status === "unanswered",
-  ).length;
+  );
+  const again = requirements.filter((q) => canWriteAgain(q, detailsAt));
+
+  // Done ones fold away. An open one stays where it is until it's shut.
+  const finished = requirements.filter(
+    (r) =>
+      r.answer_status === "approved" &&
+      !needsSignOff(r, checking) &&
+      !openIds.includes(r.id),
+  );
+  const toDo = requirements.filter((r) => !finished.includes(r));
+
+  function renderRow(req: OppQuestion) {
+    if (openIds.includes(req.id)) {
+      return (
+        <div key={req.id} style={{ borderTop: "1px solid var(--border)" }}>
+          <RequirementCard
+            req={req}
+            team={team}
+            opportunityId={opportunityId}
+            onUpdate={updateReq}
+            onAnswered={async () => {
+              await loadRequirements();
+              onApproval?.();
+            }}
+            onApproval={onApproval}
+            onDone={() => openNext(req.id)}
+            onClose={() => close(req.id)}
+          />
+        </div>
+      );
+    }
+    const status =
+      readUnsaved(req.id) || hasUnsavedGaps(req.id)
+        ? { label: "Not saved yet", color: "var(--danger)" }
+        : (teamStatus(req, team) ?? statusOf(req));
+    const writer = nameOf(team, req.assigned_to);
+    return (
+      <button
+        key={req.id}
+        className="row-link"
+        aria-expanded={false}
+        onClick={() => setOpenIds((ids) => [...ids, req.id])}
+      >
+        <span className="row-main">
+          <span className="clamp-2">{req.question_text}</span>
+          {writer && (
+            <span className="row-meta" style={{ display: "block" }}>
+              For {writer}
+            </span>
+          )}
+        </span>
+        <span className="row-side" style={{ color: status.color }}>
+          {status.label}
+        </span>
+      </button>
+    );
+  }
 
   return (
     <div id="requirements">
@@ -679,18 +764,13 @@ export function RequirementsSection({
           flexWrap: "wrap",
         }}
       >
-        {unanswered > 1 && (
-          <button
-            className="btn primary"
-            onClick={draftAll}
-            disabled={answeringAll}
-            style={{ flexShrink: 0 }}
-          >
-            {answeringAll
-              ? `Drafting… (${answerProgress?.answered ?? 0}/${answerProgress?.total ?? unanswered})`
-              : `Write first drafts for all ${unanswered}`}
-          </button>
-        )}
+        <DraftAll
+          unanswered={unanswered}
+          again={hasProof ? again : []}
+          primary={hasProof}
+          progress={answeringAll ? answerProgress : null}
+          onDraft={draftAll}
+        />
       </div>
 
       {/* Progress bar */}
@@ -717,56 +797,32 @@ export function RequirementsSection({
           No requirements found.
         </p>
       ) : (
-        <div className="card" style={{ overflow: "hidden" }}>
-          {requirements.map((req) => {
-            if (openIds.includes(req.id)) {
-              return (
-                <div
-                  key={req.id}
-                  style={{ borderTop: "1px solid var(--border)" }}
-                >
-                  <RequirementCard
-                    req={req}
-                    team={team}
-                    opportunityId={opportunityId}
-                    onUpdate={updateReq}
-                    onAnswered={async () => {
-                      await loadRequirements();
-                      onApproval?.();
-                    }}
-                    onApproval={onApproval}
-                    onDone={() => openNext(req.id)}
-                    onClose={() => close(req.id)}
-                  />
-                </div>
-              );
-            }
-            const status = readUnsaved(req.id)
-              ? { label: "Not saved yet", color: "var(--danger)" }
-              : (teamStatus(req, team) ?? statusOf(req));
-            const writer = nameOf(team, req.assigned_to);
-            return (
-              <button
-                key={req.id}
-                className="row-link"
-                aria-expanded={false}
-                onClick={() => setOpenIds((ids) => [...ids, req.id])}
+        <>
+          {toDo.length > 0 && (
+            <div className="card" style={{ overflow: "hidden" }}>
+              {toDo.map(renderRow)}
+            </div>
+          )}
+          {finished.length > 0 && (
+            <details style={{ marginTop: toDo.length > 0 ? 12 : 0 }}>
+              <summary
+                style={{
+                  cursor: "pointer",
+                  fontSize: 15,
+                  color: "var(--accent)",
+                }}
               >
-                <span className="row-main">
-                  <span className="clamp-2">{req.question_text}</span>
-                  {writer && (
-                    <span className="row-meta" style={{ display: "block" }}>
-                      For {writer}
-                    </span>
-                  )}
-                </span>
-                <span className="row-side" style={{ color: status.color }}>
-                  {status.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                Already answered ({finished.length})
+              </summary>
+              <div
+                className="card"
+                style={{ overflow: "hidden", marginTop: 8 }}
+              >
+                {finished.map(renderRow)}
+              </div>
+            </details>
+          )}
+        </>
       )}
     </div>
   );

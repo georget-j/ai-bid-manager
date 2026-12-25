@@ -1,4 +1,5 @@
 import { formatClosing, formatDaysLeft, jobDaysLeft } from "@/lib/dates";
+import { localOnlyText } from "@/lib/local-only";
 import { isInPlaces, placeLabel } from "@/lib/procurement/places";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -488,6 +489,28 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
             <dt>Where</dt>
             <dd>{placeLabel(opp) || "Not given"}</dd>
           </div>
+          {opp.local_only && (
+            <div>
+              <dt>Who can bid</dt>
+              <dd style={{ color: "var(--danger)" }}>
+                {localOnlyText(opp.local_only)}
+                {opp.local_only_words && (
+                  <details style={{ fontWeight: 400, color: "var(--ink-2)" }}>
+                    <summary
+                      style={{
+                        cursor: "pointer",
+                        fontSize: 15,
+                        color: "var(--accent)",
+                      }}
+                    >
+                      What the buyer says
+                    </summary>
+                    {opp.local_only_words}
+                  </details>
+                )}
+              </dd>
+            </div>
+          )}
           {route && (
             <div>
               <dt>Documents</dt>

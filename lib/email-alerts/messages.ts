@@ -130,6 +130,7 @@ export function newTendersMessage(o: {
       placeLabel(t) ?? "Place not given",
       money(t.value_amount),
       closes(t.deadline_at, o.now),
+      t.local_only ? `Only firms in ${t.local_only}` : null,
     ].filter((f) => f !== null),
     link: `${o.appUrl}/opportunities/${t.id}`,
   }));

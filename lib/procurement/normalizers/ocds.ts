@@ -6,6 +6,7 @@ import type {
   OpportunityStatus,
   ProcurementSourceName,
 } from "../types";
+import { readLocalOnly } from "@/lib/local-only";
 import { readAward } from "./award";
 import { isWholeCountry, regionOfPostcode, ukPlace } from "../places";
 
@@ -233,6 +234,8 @@ export function normalizeOcdsRelease(
       contractPeriod.endDate ?? award?.endsAt ?? planned?.contractEndAt ?? null,
     ...(planned && { expectedAt: planned.expectedAt }),
     ...(award && { winners: award.winners, howBought: award.howBought }),
+
+    localOnly: readLocalOnly(tender),
 
     frameworkFlag: Boolean(tender.techniques?.hasFrameworkAgreement),
     lots: normalizeLots(tender.lots ?? []),

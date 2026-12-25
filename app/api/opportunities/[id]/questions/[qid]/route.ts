@@ -77,7 +77,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     }
     if (hasGaps(text)) {
       return NextResponse.json(
-        { error: "Fill in the parts marked [ADD: …] before approving this." },
+        { error: "Fill in the gaps before you mark this as done." },
         { status: 400 },
       );
     }

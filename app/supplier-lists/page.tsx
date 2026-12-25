@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackToBid } from "@/components/BackToBid";
 import { canDownload } from "@/lib/billing";
 import { getRequestOrgId } from "@/lib/org";
 import { listPortals } from "@/lib/portals";
@@ -33,6 +34,7 @@ export default async function SupplierListsPage({
           them.
         </p>
       </div>
+      <BackToBid />
       <nav aria-label="Supplier lists" className="page-tabs">
         {[
           { href: "/supplier-lists", label: "Lists to join", on: !paperwork },

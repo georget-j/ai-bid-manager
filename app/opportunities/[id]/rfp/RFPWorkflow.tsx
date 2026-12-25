@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ComponentProps } from "react";
+import Link from "next/link";
 import type { NormalizedDocument } from "@/lib/procurement/types";
 import { BidDates } from "../BidDates";
 import type { PastJob } from "@/lib/supplier-pack/types";
@@ -131,6 +132,8 @@ export function RFPWorkflow({
   initialUploads,
   pastJobs,
   initialShownJobs,
+  hasProof,
+  detailsAt,
   initialCounts,
   buyerSite,
   canDownload,
@@ -143,6 +146,10 @@ export function RFPWorkflow({
   /** Null when the bid is for a client. */
   pastJobs: PastJob[] | null;
   initialShownJobs: string[];
+  /** False when the firm has added no documents and no past jobs. */
+  hasProof: boolean;
+  /** When it last added something its answers are written from. */
+  detailsAt: string | null;
   initialCounts: QuestionCounts;
   /** How to reach the buyer's documents. Null when the notice doesn't say. */
   buyerSite: ComponentProps<typeof BuyerSiteHelp> | null;
@@ -682,13 +689,49 @@ export function RFPWorkflow({
 
       {/* ── Before writing: what could knock the bid out ── */}
       {counts.total > 0 && (
-        <MustHaves key={`must-${extractionKey}`} opportunityId={opp.id} />
+        <MustHaves
+          key={`must-${extractionKey}`}
+          opportunityId={opp.id}
+          onAnswered={() => {
+            setShareKey((k) => k + 1);
+            setApprovalKey((k) => k + 1);
+          }}
+        />
       )}
       {(counts.total > 0 || extractionKey > 0) && (
         <BidDates key={`dates-${extractionKey}`} opportunityId={opp.id} />
       )}
 
-      {pastJobs && counts.total > 0 && (
+      {!hasProof && counts.requirements + counts.questions > 0 && (
+        <section className="card card-pad" aria-labelledby="add-proof">
+          <h2
+            id="add-proof"
+            style={{ fontSize: 18, fontWeight: 600, margin: "0 0 4px" }}
+          >
+            Add a few past jobs first
+          </h2>
+          <p
+            style={{ fontSize: 16, color: "var(--ink-2)", margin: "0 0 12px" }}
+          >
+            We write your answers from what you add. Two or three jobs and your
+            health and safety policy make the biggest difference. Without them,
+            most drafts come out with gaps.
+          </p>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <Link href={`/documents?bid=${opp.id}`} className="btn primary">
+              Add documents
+            </Link>
+            <Link
+              href={`/supplier-lists?tab=paperwork&bid=${opp.id}#jobs`}
+              className="btn"
+            >
+              Type in a past job
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {hasProof && pastJobs && counts.total > 0 && (
         <JobsToShow
           opportunityId={opp.id}
           jobs={pastJobs}
@@ -719,6 +762,8 @@ export function RFPWorkflow({
             key={extractionKey}
             opportunityId={opp.id}
             initialTotal={counts.requirements}
+            hasProof={hasProof}
+            detailsAt={detailsAt}
             team={team}
             shareKey={shareKey}
             onApproval={() => setApprovalKey((k) => k + 1)}
@@ -738,6 +783,8 @@ export function RFPWorkflow({
             key={extractionKey}
             opportunityId={opp.id}
             initialTotal={counts.questions}
+            hasProof={hasProof}
+            detailsAt={detailsAt}
             team={team}
             shareKey={shareKey}
             onApproval={() => setApprovalKey((k) => k + 1)}
