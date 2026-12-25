@@ -666,6 +666,61 @@ export function RequirementsSection({
     (r) => r.answer_status === "unanswered",
   ).length;
 
+  // Done ones fold away. An open one stays where it is until it's shut.
+  const finished = requirements.filter(
+    (r) =>
+      r.answer_status === "approved" &&
+      !needsSignOff(r, checking) &&
+      !openIds.includes(r.id),
+  );
+  const toDo = requirements.filter((r) => !finished.includes(r));
+
+  function renderRow(req: OppQuestion) {
+    if (openIds.includes(req.id)) {
+      return (
+        <div key={req.id} style={{ borderTop: "1px solid var(--border)" }}>
+          <RequirementCard
+            req={req}
+            team={team}
+            opportunityId={opportunityId}
+            onUpdate={updateReq}
+            onAnswered={async () => {
+              await loadRequirements();
+              onApproval?.();
+            }}
+            onApproval={onApproval}
+            onDone={() => openNext(req.id)}
+            onClose={() => close(req.id)}
+          />
+        </div>
+      );
+    }
+    const status = readUnsaved(req.id)
+      ? { label: "Not saved yet", color: "var(--danger)" }
+      : (teamStatus(req, team) ?? statusOf(req));
+    const writer = nameOf(team, req.assigned_to);
+    return (
+      <button
+        key={req.id}
+        className="row-link"
+        aria-expanded={false}
+        onClick={() => setOpenIds((ids) => [...ids, req.id])}
+      >
+        <span className="row-main">
+          <span className="clamp-2">{req.question_text}</span>
+          {writer && (
+            <span className="row-meta" style={{ display: "block" }}>
+              For {writer}
+            </span>
+          )}
+        </span>
+        <span className="row-side" style={{ color: status.color }}>
+          {status.label}
+        </span>
+      </button>
+    );
+  }
+
   return (
     <div id="requirements">
       {/* Section header */}
@@ -717,56 +772,32 @@ export function RequirementsSection({
           No requirements found.
         </p>
       ) : (
-        <div className="card" style={{ overflow: "hidden" }}>
-          {requirements.map((req) => {
-            if (openIds.includes(req.id)) {
-              return (
-                <div
-                  key={req.id}
-                  style={{ borderTop: "1px solid var(--border)" }}
-                >
-                  <RequirementCard
-                    req={req}
-                    team={team}
-                    opportunityId={opportunityId}
-                    onUpdate={updateReq}
-                    onAnswered={async () => {
-                      await loadRequirements();
-                      onApproval?.();
-                    }}
-                    onApproval={onApproval}
-                    onDone={() => openNext(req.id)}
-                    onClose={() => close(req.id)}
-                  />
-                </div>
-              );
-            }
-            const status = readUnsaved(req.id)
-              ? { label: "Not saved yet", color: "var(--danger)" }
-              : (teamStatus(req, team) ?? statusOf(req));
-            const writer = nameOf(team, req.assigned_to);
-            return (
-              <button
-                key={req.id}
-                className="row-link"
-                aria-expanded={false}
-                onClick={() => setOpenIds((ids) => [...ids, req.id])}
+        <>
+          {toDo.length > 0 && (
+            <div className="card" style={{ overflow: "hidden" }}>
+              {toDo.map(renderRow)}
+            </div>
+          )}
+          {finished.length > 0 && (
+            <details style={{ marginTop: toDo.length > 0 ? 12 : 0 }}>
+              <summary
+                style={{
+                  cursor: "pointer",
+                  fontSize: 15,
+                  color: "var(--accent)",
+                }}
               >
-                <span className="row-main">
-                  <span className="clamp-2">{req.question_text}</span>
-                  {writer && (
-                    <span className="row-meta" style={{ display: "block" }}>
-                      For {writer}
-                    </span>
-                  )}
-                </span>
-                <span className="row-side" style={{ color: status.color }}>
-                  {status.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                Already answered ({finished.length})
+              </summary>
+              <div
+                className="card"
+                style={{ overflow: "hidden", marginTop: 8 }}
+              >
+                {finished.map(renderRow)}
+              </div>
+            </details>
+          )}
+        </>
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
+import { confirmedFacts, settleMustHaves } from "@/lib/must-haves-store";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { retrieveChunks } from "@/lib/retrieval";
 import { generateRFPResponse } from "@/lib/generation";
@@ -119,6 +120,14 @@ export async function POST(request: NextRequest, { params }: Params) {
         await getSupplierPack(orgId),
         pipelineRow?.shown_jobs ?? [],
       );
+  const confirmed = clientId
+    ? ""
+    : confirmedFacts(
+        await settleMustHaves(orgId, id)
+          .then((r) => r.items)
+          .catch(() => null),
+      );
+  if (profile && confirmed) profile.content += `\n${confirmed}`;
   const pastAnswers = clientId
     ? () => []
     : await pastAnswerSources(

@@ -9,6 +9,7 @@ import {
 import { signUpDetails } from "@/lib/sign-up-details";
 import { getSupplierPack } from "@/lib/supplier-pack/data";
 import { EMPTY_PACK } from "@/lib/supplier-pack/types";
+import { settleMustHaves } from "@/lib/must-haves-store";
 import { getBidTeam } from "@/lib/bid-team-store";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -65,6 +66,10 @@ export default async function RFPResponsePage({ params }: PageProps) {
           .eq("opportunity_id", id)
           .eq("org_id", orgId)
           .maybeSingle(),
+        // My business may have changed since the tender was read.
+        settleMustHaves(orgId, id).catch((err) =>
+          console.error("[must-haves]", err),
+        ),
       ]);
     shownJobs = bid?.shown_jobs ?? [];
     forClient = Boolean(bid?.client_id);

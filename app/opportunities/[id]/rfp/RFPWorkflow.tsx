@@ -682,7 +682,14 @@ export function RFPWorkflow({
 
       {/* ── Before writing: what could knock the bid out ── */}
       {counts.total > 0 && (
-        <MustHaves key={`must-${extractionKey}`} opportunityId={opp.id} />
+        <MustHaves
+          key={`must-${extractionKey}`}
+          opportunityId={opp.id}
+          onAnswered={() => {
+            setShareKey((k) => k + 1);
+            setApprovalKey((k) => k + 1);
+          }}
+        />
       )}
       {(counts.total > 0 || extractionKey > 0) && (
         <BidDates key={`dates-${extractionKey}`} opportunityId={opp.id} />

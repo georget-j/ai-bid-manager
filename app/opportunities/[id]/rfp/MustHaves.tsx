@@ -28,7 +28,14 @@ const LOOK: Record<MustHaveStatus, { label: string; color: string }> = {
   meets: { label: "✓ You have this", color: "var(--success)" },
 };
 
-export function MustHaves({ opportunityId }: { opportunityId: string }) {
+export function MustHaves({
+  opportunityId,
+  onAnswered,
+}: {
+  opportunityId: string;
+  /** A yes can finish a requirement further down the page. */
+  onAnswered: () => void;
+}) {
   const [result, setResult] = useState<Result | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -59,8 +66,10 @@ export function MustHaves({ opportunityId }: { opportunityId: string }) {
         answer: value,
       }),
     }).catch(() => null);
-    if (res?.ok) setResult((await res.json()) as Result);
-    else setProblem("That didn't save. Try again.");
+    if (res?.ok) {
+      setResult((await res.json()) as Result);
+      onAnswered();
+    } else setProblem("That didn't save. Try again.");
     setBusy(null);
   }
 
