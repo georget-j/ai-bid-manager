@@ -342,11 +342,8 @@ function statementFor(m: MustHave): string | null {
       ? `Our annual turnover is at least ${pounds(m.amount)}.`
       : null;
   }
-  // "CHAS or SMAS": the buyer wants to know which one.
-  if (m.kind === "accreditation" && m.names.length > 0) {
-    return m.names.length === 1 ? `We hold ${m.names[0]}.` : null;
-  }
-  return `We confirm that we have this in place: ${m.label.trim().replace(/[.\s]+$/, "")}.`;
+  const label = m.label.trim().replace(/[.\s]+$/, "");
+  return label ? `We confirm that we meet this requirement: ${label}.` : null;
 }
 
 /** The reply to a requirement that only asks the firm to have something. */

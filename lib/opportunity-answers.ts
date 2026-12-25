@@ -100,8 +100,10 @@ export function answerFields(
   const keepDraft = draft !== "" && !(unsupported && claimedLow);
 
   const missing = response.missing_information
-    .map((m) => m.item.trim())
-    .filter(Boolean);
+    .map((m) => m.item.trim().replace(/^you (?:need to|must|should) /i, ""))
+    .filter(Boolean)
+    .map((item) => item[0].toUpperCase() + item.slice(1).replace(/\.$/, ""));
+  const gaps = keepDraft && hasGaps(draft);
   const said = response.confidence?.reason?.trim();
   const reason = [
     keepDraft && unsupported
@@ -109,17 +111,23 @@ export function answerFields(
       : said && !JARGON.test(said)
         ? said
         : PLAIN_REASON[level],
-    missing.length > 0 ? `You need to add: ${missing.join("; ")}` : null,
+    // Each gap has its own box on the card, so listing them too would be twice.
+    missing.length > 0 && !gaps
+      ? `You need to add: ${missing.join("; ")}`
+      : null,
   ]
     .filter(Boolean)
     .join("\n");
 
+  const settled =
+    keepDraft &&
+    !gaps &&
+    !cut &&
+    (level === "high" || (level === "medium" && missing.length === 0));
+
   return {
     ...(keepDraft ? { ai_draft: draft } : {}),
-    answer_status:
-      keepDraft && level !== "low" && !hasGaps(draft) && !cut
-        ? "drafted"
-        : "needs-review",
+    answer_status: settled ? "drafted" : "needs-review",
     confidence_level: level,
     confidence_score: SCORE[level],
     confidence_reason: reason || null,

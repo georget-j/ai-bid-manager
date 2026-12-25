@@ -72,15 +72,10 @@ describe("a must-have the firm has", () => {
     expect(asks("Provide a copy of your insurance certificate.")).toBeNull();
     expect(asks("Hold ISO 9001 or CHAS.", [])).toBeNull();
     expect(
-      asks("Bidders must hold CHAS or SMAS.", [
-        must({ kind: "accreditation", names: ["CHAS", "SMAS"] }),
+      asks("Bidders must hold CHAS or equivalent.", [
+        must({ kind: "accreditation", label: "CHAS or equivalent." }),
       ]),
-    ).toBeNull();
-    expect(
-      asks("Bidders must hold CHAS.", [
-        must({ kind: "accreditation", names: ["CHAS"] }),
-      ]),
-    ).toBe("We hold CHAS.");
+    ).toBe("We confirm that we meet this requirement: CHAS or equivalent.");
   });
 
   it("is passed on to the drafts", () => {

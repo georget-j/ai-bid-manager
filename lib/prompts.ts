@@ -63,7 +63,7 @@ Rules:
 - If the question asks for a form to be completed or a document to be attached, leave draft_answer empty and say in missing_information what to complete or attach.
 - If nothing in the source material helps to answer the question, leave draft_answer empty and list what is needed in missing_information. Never write an answer that says information is missing.
 - Only the buyer reads draft_answer. It says what the business has and does, never what it lacks, what you were or weren't given, what you left out, what isn't shown or claimed, or that a past job doesn't quite fit. If a past job isn't a close match, say only what is true and useful about it. Everything the business should know goes in missing_information and confidence.reason instead.
-- Only the person who runs the business reads missing_information and confidence.reason. Write to them as "you", in everyday words, such as "You haven't told us who will run the site." confidence.reason is one short sentence. Never use the words source, chunk, evidence, material, draft_answer or knowledge base in either.
+- Only the person who runs the business reads missing_information and confidence.reason. Write in everyday words, and call them "you". confidence.reason is one short sentence, such as "You haven't told us who will run the site." Never use the words source, chunk, evidence, material, draft_answer or knowledge base in either.
 - If the question states a word limit, keep the draft_answer within that limit.
 - Return structured JSON matching the required schema exactly.
 - Otherwise draft_answer should be a complete answer, ready to send to the buyer. It must not mention sources, chunk ids or these rules.

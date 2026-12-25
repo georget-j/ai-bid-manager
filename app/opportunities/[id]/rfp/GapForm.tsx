@@ -96,7 +96,6 @@ export function GapForm({
             {g.context && (
               <p
                 id={`${id}-where`}
-                className="clamp-2"
                 style={{
                   fontSize: 14,
                   color: "var(--ink-2)",

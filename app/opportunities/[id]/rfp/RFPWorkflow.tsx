@@ -133,6 +133,7 @@ export function RFPWorkflow({
   pastJobs,
   initialShownJobs,
   hasProof,
+  detailsAt,
   initialCounts,
   buyerSite,
   canDownload,
@@ -147,6 +148,8 @@ export function RFPWorkflow({
   initialShownJobs: string[];
   /** False when the firm has added no documents and no past jobs. */
   hasProof: boolean;
+  /** When it last added something its answers are written from. */
+  detailsAt: string | null;
   initialCounts: QuestionCounts;
   /** How to reach the buyer's documents. Null when the notice doesn't say. */
   buyerSite: ComponentProps<typeof BuyerSiteHelp> | null;
@@ -760,6 +763,7 @@ export function RFPWorkflow({
             opportunityId={opp.id}
             initialTotal={counts.requirements}
             hasProof={hasProof}
+            detailsAt={detailsAt}
             team={team}
             shareKey={shareKey}
             onApproval={() => setApprovalKey((k) => k + 1)}
@@ -780,6 +784,7 @@ export function RFPWorkflow({
             opportunityId={opp.id}
             initialTotal={counts.questions}
             hasProof={hasProof}
+            detailsAt={detailsAt}
             team={team}
             shareKey={shareKey}
             onApproval={() => setApprovalKey((k) => k + 1)}

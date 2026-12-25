@@ -9,12 +9,18 @@ import { hasUnsavedGaps } from "./GapForm";
 interface Row {
   id: string;
   answer_status: string;
+  updated_at: string;
   sent_back_note?: string | null;
 }
 
-/** An unfinished draft nobody has touched, so writing it again loses nothing. */
-export function canWriteAgain(q: Row): boolean {
+/**
+ * An unfinished draft that nobody has touched, from before the firm added more to
+ * write it from.
+ */
+export function canWriteAgain(q: Row, detailsAt: string | null): boolean {
   return (
+    detailsAt !== null &&
+    Date.parse(detailsAt) > Date.parse(q.updated_at) &&
     q.answer_status === "needs-review" &&
     !q.sent_back_note &&
     !readUnsaved(q.id) &&
@@ -57,7 +63,7 @@ export function DraftAll<T extends Row>({
       {unanswered.length === 0 && again.length > 1 && (
         <div>
           <p style={{ fontSize: 15, color: "var(--ink-2)", margin: "0 0 6px" }}>
-            Added past jobs or documents since these were written?
+            You&apos;ve added to your details since these were written.
           </p>
           <button className="btn" onClick={() => onDraft(again)}>
             Write the {again.length} unfinished ones again

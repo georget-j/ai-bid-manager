@@ -724,6 +724,7 @@ export function QuestionsSection({
   onApproval,
   roofing,
   hasProof,
+  detailsAt,
   team,
   shareKey,
 }: {
@@ -733,6 +734,8 @@ export function QuestionsSection({
   roofing: boolean;
   /** False when there's little to write a draft from yet. */
   hasProof: boolean;
+  /** When the firm last added something its answers are written from. */
+  detailsAt: string | null;
   team: BidTeam | null;
   /** Changes when questions are shared out, so the names are read again. */
   shareKey: number;
@@ -875,7 +878,7 @@ export function QuestionsSection({
     (q) => q.answer_status === "approved" && q.signed_off_at,
   ).length;
   const unanswered = listed.filter((q) => q.answer_status === "unanswered");
-  const again = listed.filter(canWriteAgain);
+  const again = listed.filter((q) => canWriteAgain(q, detailsAt));
   const highConfDrafted = listed.filter(isStrongDraft).length;
 
   const open = questions.find((q) => q.id === openId);

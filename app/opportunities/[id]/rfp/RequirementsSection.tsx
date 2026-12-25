@@ -594,6 +594,7 @@ export function RequirementsSection({
   initialTotal,
   onApproval,
   hasProof,
+  detailsAt,
   team,
   shareKey,
 }: {
@@ -602,6 +603,8 @@ export function RequirementsSection({
   onApproval?: () => void;
   /** False when there's little to write a draft from yet. */
   hasProof: boolean;
+  /** When the firm last added something its answers are written from. */
+  detailsAt: string | null;
   team: BidTeam | null;
   /** Changes when questions are shared out, so the names are read again. */
   shareKey: number;
@@ -690,7 +693,7 @@ export function RequirementsSection({
   const unanswered = requirements.filter(
     (r) => r.answer_status === "unanswered",
   );
-  const again = requirements.filter(canWriteAgain);
+  const again = requirements.filter((q) => canWriteAgain(q, detailsAt));
 
   // Done ones fold away. An open one stays where it is until it's shut.
   const finished = requirements.filter(
