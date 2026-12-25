@@ -32,7 +32,7 @@ import {
   type NextDate,
 } from "@/lib/bid-dates";
 import { getBidDates } from "@/lib/bid-dates-store";
-import { byDeadline, daysUntil } from "@/lib/dates";
+import { byDeadline, daysUntil, jobDaysLeft } from "@/lib/dates";
 import {
   buildSetupFlow,
   missingBasics,
@@ -144,15 +144,15 @@ async function tenderRecommendations(
       (s) =>
         s.result.relevant &&
         s.result.leftOut === null &&
-        s.result.fitScore > 0 &&
+        s.result.recommendedAction !== "do-not-bid" &&
         !inPipeline.has(s.opp.id) &&
-        (s.opp.deadline_at == null || daysUntil(s.opp.deadline_at) >= 0),
+        (s.opp.deadline_at == null || jobDaysLeft(s.opp.deadline_at) >= 0),
     )
     .sort((a, b) => {
       if (b.result.fitScore !== a.result.fitScore)
         return b.result.fitScore - a.result.fitScore;
-      const ad = a.opp.deadline_at ? daysUntil(a.opp.deadline_at) : Infinity;
-      const bd = b.opp.deadline_at ? daysUntil(b.opp.deadline_at) : Infinity;
+      const ad = a.opp.deadline_at ? jobDaysLeft(a.opp.deadline_at) : Infinity;
+      const bd = b.opp.deadline_at ? jobDaysLeft(b.opp.deadline_at) : Infinity;
       return ad - bd;
     })
     .slice(0, RECS_TOP)
@@ -221,7 +221,7 @@ async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
         ? row.opportunity[0]
         : row.opportunity;
       if (!o) return [];
-      const daysLeft = o.deadline_at ? daysUntil(o.deadline_at) : null;
+      const daysLeft = o.deadline_at ? jobDaysLeft(o.deadline_at) : null;
       if (daysLeft !== null && daysLeft < 0) return [];
       return [
         {
@@ -299,7 +299,7 @@ async function openRoofingTenders(
               title: t.title,
               from: t.buyer_name,
               deadlineAt: t.deadline_at,
-              daysLeft: daysUntil(t.deadline_at),
+              daysLeft: jobDaysLeft(t.deadline_at),
               href: `/opportunities/${t.id}`,
             },
           ]

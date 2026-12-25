@@ -2,7 +2,7 @@
 // start of a word, so "roof" finds "roofing" and "re-roofing" but not
 // "waterproof", and "gates" doesn't match "mitigates".
 
-function escapeRegExp(s: string): string {
+export function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
@@ -31,6 +31,28 @@ export function titleSearchTerms(terms: string[]): string[] {
 export function patternFilter(column: string, pattern: string): string {
   const sql = pattern.replaceAll("\\b", "\\y");
   return `${column}.imatch."${sql.replace(/[\\"]/g, "\\$&")}"`;
+}
+
+/** PostgREST filters for a TenderFilter's trade, for a query's `or`. */
+export function tradeFilters(filter: {
+  cpvPrefixes: string[];
+  titleTerms: string[];
+  described?: { cpvPrefixes: string[]; roofWork: string };
+}): string[] {
+  const under = (p: string) => `cpv_search.ilike."% ${p}%"`;
+  const { described } = filter;
+  return [
+    ...filter.cpvPrefixes.map(under),
+    ...filter.titleTerms.flatMap((t) => [
+      titleTermFilter(t),
+      titleTermFilter(t, "lot_titles"),
+    ]),
+    ...(described
+      ? [
+          `and(or(${described.cpvPrefixes.map(under).join(",")}),${patternFilter("description", described.roofWork)})`,
+        ]
+      : []),
+  ];
 }
 
 /**

@@ -5,10 +5,19 @@ import type {
   OpportunityMatchRow,
   OrganisationProfileRow,
 } from "./types";
-import { cpvSearchPrefixes } from "./cpv";
+import { cpvPrefix, cpvSearchPrefixes } from "./cpv";
 import { placeSearch } from "./places";
-import { patternFilter, titleSearchTerms, titleTermFilter } from "./terms";
-import type { TenderFilter } from "@/lib/focus";
+import {
+  escapeRegExp,
+  patternFilter,
+  titleSearchTerms,
+  tradeFilters,
+} from "./terms";
+import {
+  doesFocusTrade,
+  FOCUS_TENDER_FILTER,
+  type TenderFilter,
+} from "@/lib/focus";
 import { tenderFilterFor } from "@/lib/firm-jobs";
 import { getRequestOrgId } from "@/lib/org";
 
@@ -88,18 +97,21 @@ export async function listOpportunities(
     if (stage) query = query.eq("procurement_stage", stage);
     if (region) query = query.or(placeFilter(region));
     if (buyer) query = query.ilike("buyer_name", `%${buyer}%`);
-    if (search) query = query.ilike("title", `%${search}%`);
+    if (search) {
+      // Buyers write "reroofing", "re-roofing" and "re roofing".
+      query = /\bre[- ]?roof/i.test(search)
+        ? query.filter(
+            "title",
+            "imatch",
+            escapeRegExp(search).replace(/\bre[- ]?roof/gi, "re[- ]?roof"),
+          )
+        : query.ilike("title", `%${search}%`);
+    }
     if (source) query = query.eq("source_name", source);
     // CPV division prefix: cpv_search is space-padded so "% 72%" = a code starting with 72.
     if (sector) query = query.ilike("cpv_search", `% ${sector}%`);
     if (opts.anyOf) {
-      const filters = [
-        ...opts.anyOf.cpvPrefixes.map((p) => `cpv_search.ilike."% ${p}%"`),
-        ...opts.anyOf.titleTerms.flatMap((t) => [
-          titleTermFilter(t),
-          titleTermFilter(t, "lot_titles"),
-        ]),
-      ];
+      const filters = tradeFilters(opts.anyOf);
       const h = opts.anyOf.heritage;
       if (h) {
         const isHeritage = [
@@ -174,7 +186,11 @@ export async function listOpportunities(
   }
 
   const result = await query
-    .order("deadline_at", { ascending: true, nullsFirst: false })
+    // Closed ones, latest first.
+    .order("deadline_at", {
+      ascending: deadline !== "closed",
+      nullsFirst: false,
+    })
     .range(offset, offset + limit - 1);
 
   return { opportunities: rowsOrThrow(result), total: result.count ?? 0 };
@@ -182,10 +198,11 @@ export async function listOpportunities(
 
 /** A typed place as a PostgREST filter. Quotes and backslashes are escaped. */
 function placeFilter(typed: string): string {
-  const { terms, sourceName } = placeSearch(typed);
+  const { terms, wider, sourceName } = placeSearch(typed);
   const filters = terms.map(
     (t) => `region.ilike."%${t.replace(/[\\"]/g, "\\$&")}%"`,
   );
+  if (wider) filters.push(patternFilter("region", wider));
   if (sourceName) filters.push(`source_name.eq.${sourceName}`);
   return filters.join(",");
 }
@@ -224,28 +241,29 @@ export async function listCandidatesForProfile(
   limit: number,
 ): Promise<OpportunityRow[]> {
   const live = { status: "active", deadline: "open", limit };
-  const cpvPrefixes = cpvSearchPrefixes(profile.cpv_codes);
+  // Roofing under a wider code is found by its description instead.
+  const roofer = doesFocusTrade(profile);
+  const cpvPrefixes = roofer
+    ? profile.cpv_codes.map(cpvPrefix).filter(Boolean)
+    : cpvSearchPrefixes(profile.cpv_codes);
   const titleTerms = titleSearchTerms([
     ...profile.services,
     ...profile.keywords,
   ]);
-  const [matching, soonest] = await Promise.all([
-    cpvPrefixes.length + titleTerms.length > 0
-      ? listOpportunities({
-          ...live,
-          anyOf: {
-            cpvPrefixes,
-            titleTerms,
-            heritage: tenderFilterFor(profile).heritage,
-          },
-        })
-      : { opportunities: [] },
-    listOpportunities(live),
-  ]);
-  const byId = new Map(
-    [...matching.opportunities, ...soonest.opportunities].map((o) => [o.id, o]),
-  );
-  return [...byId.values()];
+  // Nothing to go by, so any open job will do.
+  if (cpvPrefixes.length + titleTerms.length === 0) {
+    return (await listOpportunities(live)).opportunities;
+  }
+  const { opportunities } = await listOpportunities({
+    ...live,
+    anyOf: {
+      cpvPrefixes,
+      titleTerms,
+      described: roofer ? FOCUS_TENDER_FILTER.described : undefined,
+      heritage: tenderFilterFor(profile).heritage,
+    },
+  });
+  return opportunities;
 }
 
 /** Null for a job another firm added itself, as if it didn't exist. */

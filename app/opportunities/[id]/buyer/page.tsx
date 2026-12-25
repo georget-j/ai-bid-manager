@@ -2,6 +2,7 @@
 
 import { useState, useEffect, use } from "react";
 import { OpportunityTabs } from "../OpportunityTabs";
+import { withoutMarkdown } from "@/lib/plain-text";
 import { BuyerWebResearch } from "./BuyerWebResearch";
 
 interface BuyerInfo {
@@ -22,6 +23,8 @@ interface TenderSummary {
 
 interface BuyerHistoryResponse {
   buyer: BuyerInfo | null;
+  /** The list below is only their roofing work. */
+  roofing?: boolean;
   stats: { total: number } | null;
   opportunities: TenderSummary[];
 }
@@ -133,7 +136,9 @@ export default function BuyerPage({
           {history.stats && history.stats.total > 0 && (
             <div className="card card-pad" style={{ marginBottom: 16 }}>
               <h2 style={{ fontSize: 18, fontWeight: 600, margin: "0 0 8px" }}>
-                What they&apos;ve asked for before
+                {history.roofing
+                  ? "Roofing work they've asked for before"
+                  : "What they've asked for before"}
               </h2>
               {history.opportunities.length > 0 && (
                 <>
@@ -248,7 +253,7 @@ export default function BuyerPage({
                   padding: "14px 18px",
                 }}
               >
-                {briefing}
+                {withoutMarkdown(briefing)}
                 {generatingBriefing && (
                   <span
                     style={{

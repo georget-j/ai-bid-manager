@@ -1,7 +1,8 @@
-import { daysUntil, formatDaysLeft } from "@/lib/dates";
+import { formatClosing, formatDaysLeft, jobDaysLeft } from "@/lib/dates";
 import { isInPlaces, placeLabel } from "@/lib/procurement/places";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { noticeUrl } from "@/lib/buyers-near";
 import { buyerRoute } from "@/lib/buyer-sites";
 import { canDownload } from "@/lib/billing";
 import { getJobPaperwork, getLast } from "@/lib/job-paperwork";
@@ -330,8 +331,13 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
     iso ? ukDay(new Date(iso)) : "";
   const route = buyerRoute(opp);
   const status = STATUS_STYLES[opp.status] ?? STATUS_STYLES.unknown;
-  const ownTime = own ? toOwnJobForm(opp).deadlineTime : "";
-  const days = opp.deadline_at ? daysUntil(opp.deadline_at) : null;
+  const days = opp.deadline_at ? jobDaysLeft(opp.deadline_at) : null;
+  // A firm's own job says whether it has a time. A notice's is always a real one.
+  const closing =
+    opp.deadline_at &&
+    (own && !toOwnJobForm(opp).deadlineTime
+      ? formatDate(opp.deadline_at)
+      : formatClosing(opp.deadline_at));
   const [lead, rest] = splitLead(opp.description ?? "");
   const allLots = (opp.lots ?? []) as NormalizedLot[];
   // One lot is the whole job, which the page has already described.
@@ -465,7 +471,8 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
             >
               {days === null
                 ? "Not given"
-                : `${formatDate(opp.deadline_at)}${ownTime && `, ${ownTime}`} (${formatDaysLeft(days).toLowerCase()})`}
+                : // Years away, the number of days says nothing.
+                  `${closing}${days > 365 ? "" : ` (${formatDaysLeft(days).toLowerCase()})`}`}
             </dd>
           </div>
           <div>
@@ -527,7 +534,9 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
             <OpportunityActions
               opportunityId={opp.id}
               started={started}
-              sourceUrl={opp.source_url}
+              saved={stage !== null}
+              closed={days !== null && days < 0}
+              sourceUrl={noticeUrl(opp)}
             />
           )
         )}

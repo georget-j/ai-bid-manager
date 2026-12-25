@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { BID_STAGES, bidStage } from "@/lib/bid-stages";
-import { byDeadline, daysUntil, formatDaysLeft } from "@/lib/dates";
+import { byDeadline, formatDaysLeft, jobDaysLeft } from "@/lib/dates";
 import {
   formatNext,
   formatNextJobDate,
@@ -192,7 +192,7 @@ export default function MyBidsPage() {
     const pricing = posted || (Boolean(bid.opportunity?.own_job) && !started);
     const begun = started || (pricing && stage.key === "in-progress");
     const deadline = bid.opportunity?.deadline_at;
-    const days = deadline ? daysUntil(deadline) : null;
+    const days = deadline ? jobDaysLeft(deadline) : null;
     const client = clients.find((c) => c.id === bid.client_id);
     const details = [
       client?.name,
