@@ -30,7 +30,7 @@ const LIST_COLUMNS =
   "id, canonical_ocid, source_name, source_notice_id, source_url, submission_url, " +
   "title, description, buyer_name, buyer_identifier, buyer_region, notice_type, " +
   "procurement_stage, status, cpv_codes, region, value_amount, value_currency, " +
-  "published_at, deadline_at, lot_titles, contract_start_at, contract_end_at, framework_flag, " +
+  "published_at, deadline_at, lot_titles, contract_start_at, contract_end_at, framework_flag, local_only, " +
   "created_at, updated_at";
 
 export interface ListOpportunitiesOptions {

@@ -91,6 +91,7 @@ export async function GET() {
     recommended_action: result.recommendedAction,
     reasons: result.reasons,
     risks: result.risks,
+    local_only: opp.local_only || null,
     saved,
   }));
 

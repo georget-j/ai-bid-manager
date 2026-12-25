@@ -1,6 +1,7 @@
 // The list of tenders with its filters. /opportunities shows roofing tenders
 // with a few simple filters; /all-tenders shows every trade with all of them.
 
+import { LocalOnlyBadge } from "@/components/LocalOnlyBadge";
 import { TRADES, tradeSearchPrefix } from "@/lib/trades";
 import Link from "next/link";
 import { FIND_WORK_TABS, PageTabs } from "@/components/PageTabs";
@@ -599,6 +600,7 @@ export async function TenderBrowser({
                           Framework
                         </span>
                       )}
+                      <LocalOnlyBadge place={opp.local_only} />
                       {note && (
                         <span
                           style={{

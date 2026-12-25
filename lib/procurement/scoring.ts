@@ -13,6 +13,7 @@ import {
 } from "@/lib/firm-jobs";
 import { jobDaysLeft } from "@/lib/dates";
 import { describesRoofWork, doesFocusTrade } from "@/lib/focus";
+import { isBasedNear, localOnlyText } from "@/lib/local-only";
 import { cpvPrefix, matchCpvCodes } from "./cpv";
 import { isInPlaces, placeLabel } from "./places";
 import { mentionsTerm } from "./terms";
@@ -85,6 +86,23 @@ export function scoreOpportunity(
     }
   } else {
     score += 10;
+  }
+
+  // Only local firms can bid. A postcode can't prove it either way near a boundary,
+  // so the firm always checks, and it only counts as a good fit when it's close.
+  if (opp.local_only) {
+    const near = isBasedNear(
+      opp.local_only,
+      profile.registered_address?.postcode,
+    );
+    risks.push(
+      `${localOnlyText(opp.local_only)} ${
+        near === "far"
+          ? "Your address looks to be outside it."
+          : "Check yours counts."
+      }`,
+    );
+    if (near !== "near") cap = near === "far" ? 45 : 79;
   }
 
   // Size
@@ -204,10 +222,10 @@ export function scoreOpportunity(
     risks.push("The notice doesn't give a deadline.");
   } else if (days < 0) {
     risks.push("The deadline has passed.");
-    cap = 30;
+    cap = Math.min(cap, 30);
   } else if (days < 7) {
     risks.push(`Closes very soon: ${days} day${days === 1 ? "" : "s"} left.`);
-    cap = 50;
+    cap = Math.min(cap, 50);
   } else if (days <= 21) {
     score += 8;
     reasons.push(`${days} days left`);
