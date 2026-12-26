@@ -168,6 +168,7 @@ const db = vi.hoisted(() => ({
     local_only?: null;
   }>,
   updates: [] as Array<Record<string, unknown>>,
+  failedSearches: 0,
 }));
 vi.mock("@/lib/supabase-service", () => ({
   getServiceSupabase: () => ({
@@ -176,7 +177,10 @@ vi.mock("@/lib/supabase-service", () => ({
       for (const m of ["select", "eq", "in", "is", "or", "order"]) {
         query[m] = () => query;
       }
-      query.limit = async () => ({ data: db.rows, error: null });
+      query.limit = async () =>
+        db.failedSearches-- > 0
+          ? { data: null, error: { message: "statement timeout" } }
+          : { data: db.rows, error: null };
       query.update = (values: Record<string, unknown>) => ({
         eq: async () => {
           db.updates.push(values);
@@ -191,6 +195,7 @@ vi.mock("@/lib/supabase-service", () => ({
 describe("filling in older notices", () => {
   beforeEach(() => {
     db.updates = [];
+    db.failedSearches = 0;
     vi.useRealTimers();
   });
   const answer = (status: number, body: unknown) =>
@@ -238,5 +243,21 @@ describe("filling in older notices", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(answer(500, {})));
     expect(await fillInDetails(10_000)).toBe(0);
     expect(db.updates).toEqual([]);
+  });
+
+  it("still reads what the other searches find when one fails", async () => {
+    const { fillInDetails } = await import("@/lib/procurement/fill-in");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    db.failedSearches = 1;
+    db.rows = [{ id: "a", source_notice_id: "1-2026", local_only: null }];
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          answer(200, { releases: [{ id: "1-2026", tag: ["tender"] }] }),
+        ),
+    );
+    expect(await fillInDetails(10_000)).toBe(1);
   });
 });
