@@ -79,7 +79,8 @@ async function nextToRead() {
   for (const search of searches) {
     if (rows.size >= PER_RUN) break;
     const { data, error } = await search();
-    if (error) throw new Error(`fill in: ${error.message}`);
+    // One slow search mustn't stop the jobs the others find.
+    if (error) console.error(`[fill-in] search failed: ${error.message}`);
     for (const row of data ?? []) rows.set(row.id, row);
   }
   return [...rows.values()].slice(0, PER_RUN);
