@@ -3,6 +3,7 @@
 // Server component; data assembled in app/home-data.ts.
 
 import Link from "next/link";
+import { LocalOnlyBadge } from "@/components/LocalOnlyBadge";
 import type { ClosingItem } from "./home-data";
 import { formatDaysLeft } from "@/lib/dates";
 
@@ -30,6 +31,7 @@ export function HomeClosing({ items }: { items: ClosingItem[] | null }) {
               <span className="row-main">
                 <span className="row-title">{item.title}</span>
                 {item.from && <div className="row-meta">{item.from}</div>}
+                <LocalOnlyBadge place={item.localOnly} />
               </span>
               <span className="row-side">
                 <span className={item.daysLeft <= 7 ? "urgent" : undefined}>

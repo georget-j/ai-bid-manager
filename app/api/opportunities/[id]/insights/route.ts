@@ -6,6 +6,7 @@ import { getServiceSupabase } from "@/lib/supabase-service";
 import { getOpportunity, getOrgProfile } from "@/lib/procurement/data";
 import { getOpportunityTenderTexts } from "@/lib/tender-docs";
 import { openai, CHAT_MODEL } from "@/lib/openai";
+import { localOnlyText } from "@/lib/local-only";
 import type { NormalizedLot } from "@/lib/procurement/types";
 
 interface Params {
@@ -69,6 +70,9 @@ export async function POST(_request: NextRequest, { params }: Params) {
     opp.buyer_name ? `Buyer: ${opp.buyer_name}` : "",
     `Value: ${valueStr}`,
     opp.deadline_at ? `Deadline: ${opp.deadline_at}` : "",
+    opp.local_only
+      ? `Who can bid: ${localOnlyText(opp.local_only)} Say this first in "feasibility". ${opp.local_only_words ?? ""}`
+      : "",
     opp.description ? `\nDescription:\n${opp.description}` : "",
     lotText ? `\nLots:\n${lotText}` : "",
     docText ? `\nTender documents:\n${docText}` : "",

@@ -61,6 +61,8 @@ export interface RecommendedItem {
   action: RecommendedAction;
   /** One plain-English reason it matched. */
   reason: string | null;
+  /** Where a firm has to be based to bid, when it matters. */
+  localOnly: string | null;
   href: string;
 }
 
@@ -87,6 +89,8 @@ export interface ClosingItem {
   deadlineAt: string;
   daysLeft: number;
   href: string;
+  /** Where a firm has to be based to bid, when it matters. */
+  localOnly?: string | null;
 }
 
 export interface SourceStatus {
@@ -166,6 +170,7 @@ async function tenderRecommendations(
       deadlineAt: opp.deadline_at,
       action: result.recommendedAction,
       reason: result.reasons[0] ?? null,
+      localOnly: opp.local_only || null,
       href: `/opportunities/${opp.id}`,
     }));
 }
@@ -308,6 +313,7 @@ async function openRoofingTenders(
               from: t.buyer_name,
               deadlineAt: t.deadline_at,
               daysLeft: jobDaysLeft(t.deadline_at),
+              localOnly: t.local_only || null,
               href: `/opportunities/${t.id}`,
             },
           ]

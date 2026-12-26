@@ -8,6 +8,8 @@ import { extractTender, MAX_DOCUMENT_CHARS } from "@/lib/rfp-extract";
 import { toTenderDate } from "@/lib/bid-dates";
 import { saveTenderDates } from "@/lib/bid-dates-store";
 import { limitPassages } from "@/lib/answer-limits";
+import { mergeRequirements } from "@/lib/merge-requirements";
+import { settleMustHaves } from "@/lib/must-haves-store";
 import {
   dropRepeatedInstructions,
   questionKey,
@@ -29,6 +31,8 @@ interface Params {
 const MAX_DOCS = 12;
 const EXTRACT_CONCURRENCY = 4;
 const MAX_RULES_CHARS = 12_000;
+/** Everything but saving has to be done by now, to finish inside maxDuration. */
+const READ_BY_MS = 52_000;
 
 const DESCRIPTION_LABEL = "Opportunity description";
 
@@ -64,6 +68,7 @@ export async function POST(_request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const startedAt = Date.now();
   const { id: opportunityId } = await params;
   const opp = await getOpportunity(opportunityId);
   if (!opp) {
@@ -166,7 +171,10 @@ export async function POST(_request: NextRequest, { params }: Params) {
       found.push(toQuestionFields(q, src, found.length));
     }
   }
-  const extracted = dropRepeatedInstructions(found);
+  const extracted = await mergeRequirements(
+    dropRepeatedInstructions(found),
+    READ_BY_MS - (Date.now() - startedAt),
+  );
 
   // Dates are worth keeping even when the notice asks no questions yet.
   const dates = perSource.flatMap(({ src, dates: read }) =>
@@ -219,6 +227,10 @@ export async function POST(_request: NextRequest, { params }: Params) {
       { unreadSources: new Set(unread.map((r) => r.src.label)) },
     );
     await markBidStarted(opportunityId, orgId);
+    // The page does this too, so a failure here only delays it.
+    await settleMustHaves(orgId, opportunityId).catch((err) =>
+      console.error("[must-haves]", err),
+    );
     return NextResponse.json({
       counts,
       sources: sources.map((s) => s.label),

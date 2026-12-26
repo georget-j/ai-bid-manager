@@ -502,6 +502,9 @@ function toOpportunityRow(opp: NormalizedOpportunity): Record<string, unknown> {
     winners: opp.winners ?? null,
     how_bought: opp.howBought ?? null,
     expected_at: opp.expectedAt ?? null,
+    // An empty place means the notice was read and anyone can bid.
+    local_only: opp.localOnly === undefined ? null : (opp.localOnly?.place ?? ""),
+    local_only_words: opp.localOnly?.words ?? null,
     framework_flag: opp.frameworkFlag ?? false,
     lots: opp.lots ?? null,
     documents: opp.documents ?? null,

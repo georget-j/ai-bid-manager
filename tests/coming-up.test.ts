@@ -162,7 +162,11 @@ describe("early notices", () => {
 });
 
 const db = vi.hoisted(() => ({
-  rows: [] as Array<{ id: string; source_notice_id: string }>,
+  rows: [] as Array<{
+    id: string;
+    source_notice_id: string;
+    local_only?: null;
+  }>,
   updates: [] as Array<Record<string, unknown>>,
 }));
 vi.mock("@/lib/supabase-service", () => ({
@@ -197,6 +201,7 @@ describe("filling in older notices", () => {
     db.rows = [
       { id: "a", source_notice_id: "1-2026" },
       { id: "b", source_notice_id: "2-2026" },
+      { id: "c", source_notice_id: "3-2026", local_only: null },
     ];
     vi.stubGlobal(
       "fetch",
@@ -213,13 +218,18 @@ describe("filling in older notices", () => {
             ],
           }),
         )
-        .mockResolvedValueOnce(answer(404, {})),
+        .mockResolvedValueOnce(answer(404, {}))
+        .mockResolvedValueOnce(
+          answer(200, { releases: [{ id: "3-2026", tag: ["tender"] }] }),
+        ),
     );
-    expect(await fillInDetails(10_000)).toBe(2);
+    expect(await fillInDetails(10_000)).toBe(3);
     expect(db.updates[0]).toMatchObject({ winners: ["A Roofer"] });
     // No price on the notice, so the stored one is left alone.
     expect(db.updates[0]).not.toHaveProperty("value_amount");
     expect(Object.keys(db.updates[1])).toEqual(["details_read_at"]);
+    // Looked, and anyone can bid, so it isn't asked for again.
+    expect(db.updates[2]).toMatchObject({ local_only: "" });
   });
 
   it("stops when the site isn't answering, and tries again next time", async () => {

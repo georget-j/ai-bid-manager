@@ -247,8 +247,9 @@ export default function ProfilePage() {
         >
           <h1>You&apos;re set up</h1>
           <p className="subtitle">
-            We can now show you the jobs that suit {form.name}. You can change
-            your details in My business at any time.
+            We can now show you the jobs that suit {form.name}. Before you
+            answer one, add a few past jobs and your policies: we write your
+            answers from them.
           </p>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -256,7 +257,7 @@ export default function ProfilePage() {
             See jobs that suit you
           </Link>
           <Link href="/documents" className="btn">
-            Add your documents
+            Add past jobs and policies
           </Link>
         </div>
       </div>

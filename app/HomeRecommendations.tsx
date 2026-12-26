@@ -3,6 +3,7 @@
 // Server component; the data is assembled in app/home-data.ts.
 
 import Link from "next/link";
+import { LocalOnlyBadge } from "@/components/LocalOnlyBadge";
 import type { RecommendedItem } from "./home-data";
 import { formatDaysLeft, jobDaysLeft } from "@/lib/dates";
 import { fitLabel } from "@/lib/fit-labels";
@@ -73,6 +74,7 @@ export function HomeRecommendations({
                   <div className="row-meta">
                     {[item.from, item.reason].filter(Boolean).join(" · ")}
                   </div>
+                  <LocalOnlyBadge place={item.localOnly} />
                 </span>
                 <span className="row-side">
                   {fit && <b style={{ color: fit.color }}>{fit.label}</b>}

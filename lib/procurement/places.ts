@@ -600,6 +600,11 @@ export function placeSearch(typed: string): {
   return { terms: short, wider: widerThan(around), sourceName };
 }
 
+/** The regions of the places a text names. Empty when we don't know any. */
+export function regionsNamedIn(text: string): string[] {
+  return unique(place(text).flatMap((p) => p.region?.name ?? []));
+}
+
 /** The region a UK postcode is in. A few areas cross a border; we take the larger side. */
 export function regionOfPostcode(postcode: unknown): string | null {
   if (typeof postcode !== "string") return null;

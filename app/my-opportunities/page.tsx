@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalOnlyBadge } from "@/components/LocalOnlyBadge";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { FIND_WORK_TABS, PageTabs } from "@/components/PageTabs";
@@ -25,6 +26,7 @@ interface Recommendation {
   recommended_action: string;
   reasons: string[];
   risks: string[];
+  local_only: string | null;
   saved: boolean;
 }
 
@@ -288,6 +290,7 @@ export default function BestForYouPage() {
                         {fit.label}
                       </span>
                     )}
+                    <LocalOnlyBadge place={rec.local_only} />
                   </div>
 
                   <div

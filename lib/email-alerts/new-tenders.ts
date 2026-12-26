@@ -23,6 +23,7 @@ export type AlertTender = Pick<
   | "value_amount"
   | "contract_start_at"
   | "contract_end_at"
+  | "local_only"
   | "framework_flag"
   | "deadline_at"
   | "published_at"
