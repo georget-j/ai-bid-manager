@@ -35,7 +35,6 @@ import {
   sharedLimitReached,
 } from "@/lib/ai-usage";
 import { buildSystemPrompt, buildUserPrompt } from "@/lib/prompts";
-import { PROFILE_CHUNK_ID } from "@/lib/profile-facts";
 
 const MODEL = "gpt-6-luna";
 const GUEST =
@@ -327,33 +326,11 @@ describe("caching", () => {
     expect(called("take_ai_allowance")).toHaveLength(1);
   });
 
-  it("starts every draft on a tender with the same words", () => {
-    const chunk = (id: string, content: string) => ({
-      id,
-      document_id: id,
-      document_title: id,
-      content,
-      similarity: 1,
-      metadata: null,
-    });
-    const firm = chunk(PROFILE_CHUNK_ID, "Smith Roofing, 12 people");
-    const draft = (question: string, found: string) =>
-      buildUserPrompt(
-        question,
-        [firm, chunk(found, found)],
-        undefined,
-        undefined,
-        "Site open from 26 July",
-      ).split(CACHE_TO_HERE);
-    const [a, b] = [draft("Safety?", "scaffold"), draft("Plan?", "weeks")];
-    expect(a).toHaveLength(2);
-    expect(a[0]).toBe(b[0]);
-    expect(a[0]).toMatch(/Smith Roofing[\s\S]*26 July/);
-    expect(a[1]).toMatch(/Safety\?[\s\S]*CHUNK 2[\s\S]*scaffold/);
+  it("keeps the drafting rules, and leaves the question first", () => {
     expect(buildSystemPrompt().endsWith(CACHE_TO_HERE)).toBe(true);
-    expect(buildUserPrompt("Q", [chunk("a", "b")])).not.toContain(
-      CACHE_TO_HERE,
-    );
+    const prompt = buildUserPrompt("Safety?", [], undefined, undefined, "Job");
+    expect(prompt.startsWith("Question: Safety?")).toBe(true);
+    expect(prompt).not.toContain(CACHE_TO_HERE);
   });
 });
 
