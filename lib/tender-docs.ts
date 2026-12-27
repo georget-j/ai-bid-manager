@@ -6,7 +6,7 @@
 // never downloaded or re-extracted twice — across orgs — because opportunities (and
 // therefore their attached documents) are a global catalog (migration 023).
 
-import { AI_STOPPED, isAiStopped } from "@/lib/ai-stopped";
+import { refusalText } from "@/lib/ai-stopped";
 import { createHash, randomUUID } from "crypto";
 import { extractText } from "@/lib/extractors";
 import { isFirstSheetOnly } from "@/lib/extractors/xlsx";
@@ -92,7 +92,8 @@ function guessFileName(source: string, contentType: string | null): string {
 /** Why a file couldn't be read, and what the firm can do about it. */
 export function unreadable(fileName: string, err?: unknown): string {
   // Photos are read by the AI.
-  if (isAiStopped(err)) return AI_STOPPED;
+  const refused = refusalText(err);
+  if (refused) return refused;
   if (
     /password/i.test(err instanceof Error ? err.message : String(err ?? ""))
   ) {

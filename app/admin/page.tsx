@@ -1,5 +1,6 @@
 import { RoutingConfigTable } from "@/components/RoutingConfigTable";
 import { IntegrationPanel } from "@/components/IntegrationPanel";
+import { AiCosts } from "@/components/AiCosts";
 import { ClientsAdmin } from "@/components/ClientsAdmin";
 import { getAuthUser } from "@/lib/supabase-server";
 
@@ -23,6 +24,11 @@ export default async function AdminPage() {
           </p>
         </div>
       </div>
+
+      <section style={{ marginBottom: 48 }}>
+        <div className="section-title">What the AI costs</div>
+        <AiCosts />
+      </section>
 
       <section style={{ marginBottom: 48 }}>
         <div className="section-title">Client accounts</div>

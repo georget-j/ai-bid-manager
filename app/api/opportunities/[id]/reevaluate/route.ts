@@ -1,5 +1,6 @@
 export const maxDuration = 60;
 
+import { CACHE_TO_HERE } from "@/lib/ai-cache";
 import { aiErrorResponse } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
@@ -146,7 +147,7 @@ export async function POST(_request: NextRequest, { params }: Params) {
   const prompt = `You are a senior UK public-sector bid evaluator. Score how well each drafted answer responds to its tender requirement/question, judged against the ORIGINAL TENDER below.
 
 ORIGINAL TENDER:
-${tenderContext}${firm ? `\n\nTHE FIRM'S OWN RECORDS:\n${firm.content}` : ""}
+${tenderContext}${firm ? `\n\nTHE FIRM'S OWN RECORDS:\n${firm.content}` : ""}${CACHE_TO_HERE}
 
 ANSWERED ITEMS:
 ${answersBlock}
