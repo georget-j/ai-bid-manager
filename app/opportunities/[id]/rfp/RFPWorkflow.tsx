@@ -60,6 +60,20 @@ function formatDate(iso: string | null | undefined) {
   });
 }
 
+/** Merges repeats. The full list is saved already, so failing here loses nothing. */
+async function tidyUp(opportunityId: string): Promise<QuestionCounts | null> {
+  try {
+    const res = await fetch(
+      `/api/opportunities/${opportunityId}/questions/tidy`,
+      { method: "POST" },
+    );
+    const data = (await res.json()) as { counts?: QuestionCounts };
+    return (res.ok && data.counts) || null;
+  } catch {
+    return null;
+  }
+}
+
 // ── Section heading ───────────────────────────────────────────────────────────
 
 function SectionHeading({
@@ -229,6 +243,7 @@ export function RFPWorkflow({
         counts?: QuestionCounts;
         sources?: string[];
         warnings?: string[];
+        untidy?: boolean;
         error?: string;
       };
       if (!res.ok || !data.counts) {
@@ -239,9 +254,12 @@ export function RFPWorkflow({
         if (res.status === 400) setExtractionKey((k) => k + 1);
         return;
       }
-      setCounts(data.counts);
+      const counts = data.untidy
+        ? ((await tidyUp(opp.id)) ?? data.counts)
+        : data.counts;
+      setCounts(counts);
       setDetailsResult({
-        ...data.counts,
+        ...counts,
         sources: data.sources ?? [],
         warnings: data.warnings ?? [],
       });

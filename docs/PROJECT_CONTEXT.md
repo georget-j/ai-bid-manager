@@ -189,6 +189,10 @@ Pushing to `main` deploys to production.
   on 14 January 2027, so don't go back to it.
 - Questions are pulled out again whenever a tender file is added. Save them only
   through `saveQuestions`, which never deletes a question that has an answer.
+- `tidyQuestions` (`lib/merge-requirements.ts`) then merges what several files ask
+  for, moves instructions out of the way, and puts rules for the job itself on one
+  line. A long tender leaves no time for it in `extract-all`, so the page calls
+  `questions/tidy` next. Files can share a name, so compare them by id.
 - A tender's own files are shared between firms. A file a firm uploads is private
   to it (`org_tender_documents`), so read both with `getOpportunityTenderTexts`.
 - The roofing preset (`lib/response-preset.ts`) is a set of headings with what a

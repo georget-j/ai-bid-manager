@@ -38,6 +38,7 @@ export interface QuestionFields {
 export interface ExistingQuestion {
   id: string;
   question_text: string;
+  question_class?: string;
   source_document: string | null;
   sort_order: number | null;
   ai_draft: string | null;
@@ -143,6 +144,18 @@ function hasWork(q: ExistingQuestion): boolean {
   return Boolean(q.ai_draft?.trim()) || q.answer_status === "approved";
 }
 
+/** Instructions have no answer box, so an answer already written would be hidden. */
+function keepShowing(
+  row: ExistingQuestion,
+  fields: QuestionFields,
+): QuestionFields {
+  return row.question_class &&
+    fields.question_class === "guidance" &&
+    hasWork(row)
+    ? { ...fields, question_class: row.question_class }
+    : fields;
+}
+
 /**
  * Work out what to write. `unreadSources` are tender files that couldn't be
  * read this time: their questions stay, because nothing says they've gone.
@@ -161,8 +174,9 @@ export function planQuestions(
 
   for (const fields of extracted) {
     const same = byKey.get(questionKey(fields.question_text));
-    if (same && left.delete(same)) plan.update.push({ id: same.id, fields });
-    else unmatched.push(fields);
+    if (same && left.delete(same)) {
+      plan.update.push({ id: same.id, fields: keepShowing(same, fields) });
+    } else unmatched.push(fields);
   }
 
   for (const fields of unmatched) {
@@ -179,8 +193,8 @@ export function planQuestions(
       // The buyer's words changed, so an approved answer needs another look.
       fields:
         reworded.answer_status === "approved"
-          ? { ...fields, answer_status: "drafted" }
-          : fields,
+          ? { ...keepShowing(reworded, fields), answer_status: "drafted" }
+          : keepShowing(reworded, fields),
     });
   }
 
@@ -233,7 +247,7 @@ export async function saveQuestions(
   const { data: existing, error: readError } = await supabase
     .from("opportunity_questions")
     .select(
-      "id, question_text, source_document, sort_order, ai_draft, answer_status",
+      "id, question_text, question_class, source_document, sort_order, ai_draft, answer_status",
     )
     .eq("opportunity_id", opportunityId)
     .eq("org_id", orgId);
