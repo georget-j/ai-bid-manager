@@ -5,17 +5,14 @@
 // The home page is about roofing tenders. Grant recommendations are on /my-grants;
 // the only grants here are deadlines on applications the business has started.
 
+import { after } from "next/server";
+import { bestForYou } from "@/lib/best-for-you";
 import { POSTED_JOB_SOURCE } from "@/lib/posted-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { getRequestOrgId } from "@/lib/org";
 import { isOperatorAccount } from "@/lib/admin-auth";
-import {
-  getOrgProfile,
-  listCandidatesForProfile,
-  listOpportunities,
-} from "@/lib/procurement/data";
+import { getOrgProfile, listOpportunities } from "@/lib/procurement/data";
 import { isInPlaces } from "@/lib/procurement/places";
-import { scoreOpportunity } from "@/lib/procurement/scoring";
 import type {
   OrganisationProfileRow,
   RecommendedAction,
@@ -40,7 +37,6 @@ import {
   type SetupFlow,
 } from "@/lib/setup-flow";
 
-const RECS_SAMPLE = 150;
 const RECS_TOP = 3;
 const GRANT_DEADLINE_WINDOW_DAYS = 14;
 /** How soon a date on a won job is worth a place on the home page. */
@@ -130,49 +126,22 @@ function safe<T>(p: Promise<T>, ms = SECTION_TIMEOUT_MS): Promise<T | null> {
 
 // ── Recommendations ───────────────────────────────────────────────────────────
 
-/** Same composition as /api/opportunities/recommendations: live tenders scored
- *  against the profile, saved-to-pipeline ones excluded, ranked fit then urgency. */
 async function tenderRecommendations(
   orgId: string,
   profile: OrganisationProfileRow,
 ): Promise<RecommendedItem[]> {
-  const supabase = getServiceSupabase();
-  const [pipelineRes, candidates] = await Promise.all([
-    supabase.from("bid_pipeline").select("opportunity_id").eq("org_id", orgId),
-    listCandidatesForProfile(profile, RECS_SAMPLE),
-  ]);
-  const inPipeline = new Set(
-    (pipelineRes.data ?? []).map((r) => r.opportunity_id),
-  );
-
-  return candidates
-    .map((opp) => ({ opp, result: scoreOpportunity(opp, profile) }))
-    .filter(
-      (s) =>
-        s.result.relevant &&
-        s.result.leftOut === null &&
-        s.result.recommendedAction !== "do-not-bid" &&
-        !inPipeline.has(s.opp.id) &&
-        (s.opp.deadline_at == null || jobDaysLeft(s.opp.deadline_at) >= 0),
-    )
-    .sort((a, b) => {
-      if (b.result.fitScore !== a.result.fitScore)
-        return b.result.fitScore - a.result.fitScore;
-      const ad = a.opp.deadline_at ? jobDaysLeft(a.opp.deadline_at) : Infinity;
-      const bd = b.opp.deadline_at ? jobDaysLeft(b.opp.deadline_at) : Infinity;
-      return ad - bd;
-    })
-    .slice(0, RECS_TOP)
-    .map(({ opp, result }) => ({
-      id: opp.id,
-      title: opp.title,
-      from: opp.buyer_name,
-      deadlineAt: opp.deadline_at,
-      action: result.recommendedAction,
-      reason: result.reasons[0] ?? null,
-      localOnly: opp.local_only || null,
-      href: `/opportunities/${opp.id}`,
-    }));
+  // Home doesn't wait for the AI. What it reads after this visit is kept for the next.
+  const { jobs } = await bestForYou(orgId, profile, after);
+  return jobs.slice(0, RECS_TOP).map(({ opp, result }) => ({
+    id: opp.id,
+    title: opp.title,
+    from: opp.buyer_name,
+    deadlineAt: opp.deadline_at,
+    action: result.recommendedAction,
+    reason: result.reasons[0] ?? null,
+    localOnly: opp.local_only || null,
+    href: `/opportunities/${opp.id}`,
+  }));
 }
 
 // ── Carry on ──────────────────────────────────────────────────────────────────

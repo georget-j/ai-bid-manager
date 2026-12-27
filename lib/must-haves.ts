@@ -324,6 +324,17 @@ export function checkMustHaves(
     .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
 }
 
+/** What one notice asks for, checked the same way. */
+export function checkNotice(
+  mustHaves: MustHave[],
+  firm: Firm,
+  when: { today: string; deadline: string | null },
+): CheckedMustHave[] {
+  return (
+    checkMustHaves([{ id: "notice", must_haves: mustHaves }], firm, when) ?? []
+  );
+}
+
 /** A requirement in these words wants more than "we have it". */
 const WANTS_MORE =
   /\b(?:provide|describe|give|list|state|submit|attach|supply|enclose|include|details?|evidence|proof|cop(?:y|ies)|examples?|references?|demonstrate|show|how|explain|complete|name|which)\b/i;

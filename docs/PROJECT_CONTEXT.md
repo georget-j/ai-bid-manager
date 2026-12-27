@@ -73,39 +73,40 @@ Pushing to `main` deploys to production.
 
 ### Where things are
 
-| Area                                       | Path                                                                                      |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| Tender sources, sync, matching             | `lib/procurement/` (`connectors/` has one per portal)                                     |
-| Source schedule, archive, health           | `lib/catalog/`, see `docs/SOURCE_CATALOG.md`                                              |
-| CPV code comparison                        | `lib/procurement/cpv.ts`                                                                  |
-| Places: codes, regions, counties           | `lib/procurement/places.ts`                                                               |
-| Trades: codes, services, keywords          | `lib/trades.ts`                                                                           |
-| The roofing focus                          | `lib/focus.ts`                                                                            |
-| Which jobs suit one firm                   | `lib/firm-jobs.ts`                                                                        |
-| Menu, and what is under "Everything else"  | `components/nav-items.tsx`                                                                |
-| The £20 plan: price, who has paid, Stripe  | `lib/price.ts`, `lib/billing.ts`, `app/billing/`                                          |
-| Grant sources and applications             | `lib/grants/`                                                                             |
-| Business profile                           | `app/profile/`, scored by `lib/setup-flow.ts`                                             |
-| Tender response (questions, answers, DOCX) | `app/opportunities/[id]/rfp/`, `lib/export-response-docx.ts`                              |
-| Jobs a firm adds itself                    | `lib/own-jobs.ts`, `app/pipeline/add/`, `app/api/own-jobs/`                               |
-| Quote and safety plan for one job          | `lib/quote.ts`, `lib/safety-plan.ts`, `lib/job-paperwork.ts`                              |
-| A buyer's own form, uploaded               | `app/responses/`, `app/api/rfp/`, `lib/responses/drafts.ts`                               |
-| Supplier lists: checklist, policies, pack  | `app/supplier-lists/`, `lib/supplier-pack/`                                               |
-| Past jobs, their photos and project sheets | `app/supplier-lists/Jobs.tsx`, `lib/job-photos.ts`, `lib/supplier-pack/project-sheets.ts` |
-| Finished answers offered on other bids     | `lib/past-answers.ts`                                                                     |
-| Buyers' sites: which one, how to sign up   | `lib/buyer-sites.ts`, `components/BuyerSiteHelp.tsx`                                      |
-| Files the firm adds: ZIPs and big files    | `lib/upload-tender-file.ts`, `lib/tender-docs.ts`                                         |
-| Look of every Word file, and branding      | `lib/docx-kit.ts`, `lib/brand.ts`                                                         |
-| Must-haves: does the firm fall short       | `lib/must-haves.ts`                                                                       |
-| Site visits, question deadlines, calendar  | `lib/bid-dates.ts`, `lib/calendar.ts`                                                     |
-| Sharing a bid: who writes, who signs off   | `lib/bid-team.ts`, `lib/bid-team-store.ts`, `app/opportunities/[id]/rfp/TeamShare.tsx`    |
-| After the bid: won, lost and why           | `lib/bid-results.ts`, `app/opportunities/[id]/BidOutcome.tsx`                             |
-| Buildings given repair money               | `lib/repair-grants/`, shown on `/local-buyers`. See `docs/SOURCE_CATALOG.md`              |
-| Jobs customers post, and roofers' prices   | `lib/posted-jobs.ts`, `lib/posted-jobs-store.ts`, `app/(public)/post-a-job/`, `my-job/`   |
-| Drafting answers from evidence             | `lib/retrieval.ts`, `lib/generation.ts`                                                   |
-| AI model names                             | `lib/openai.ts`                                                                           |
-| Signing in, guests, accounts               | `lib/session.ts`, `lib/sign-in.ts`, `lib/guest.ts`, `app/login/`, `app/account/`          |
-| Database                                   | `supabase/migrations/`, applied on merge                                                  |
+| Area                                        | Path                                                                                      |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Tender sources, sync, matching              | `lib/procurement/` (`connectors/` has one per portal)                                     |
+| Source schedule, archive, health            | `lib/catalog/`, see `docs/SOURCE_CATALOG.md`                                              |
+| CPV code comparison                         | `lib/procurement/cpv.ts`                                                                  |
+| Places: codes, regions, counties            | `lib/procurement/places.ts`                                                               |
+| Trades: codes, services, keywords           | `lib/trades.ts`                                                                           |
+| The roofing focus                           | `lib/focus.ts`                                                                            |
+| Which jobs suit one firm                    | `lib/firm-jobs.ts`                                                                        |
+| How well a job suits a firm, read by the AI | `lib/job-fit.ts`, `lib/job-fit-ai.ts`, `lib/job-fit-store.ts`, `lib/best-for-you.ts`      |
+| Menu, and what is under "Everything else"   | `components/nav-items.tsx`                                                                |
+| The £20 plan: price, who has paid, Stripe   | `lib/price.ts`, `lib/billing.ts`, `app/billing/`                                          |
+| Grant sources and applications              | `lib/grants/`                                                                             |
+| Business profile                            | `app/profile/`, scored by `lib/setup-flow.ts`                                             |
+| Tender response (questions, answers, DOCX)  | `app/opportunities/[id]/rfp/`, `lib/export-response-docx.ts`                              |
+| Jobs a firm adds itself                     | `lib/own-jobs.ts`, `app/pipeline/add/`, `app/api/own-jobs/`                               |
+| Quote and safety plan for one job           | `lib/quote.ts`, `lib/safety-plan.ts`, `lib/job-paperwork.ts`                              |
+| A buyer's own form, uploaded                | `app/responses/`, `app/api/rfp/`, `lib/responses/drafts.ts`                               |
+| Supplier lists: checklist, policies, pack   | `app/supplier-lists/`, `lib/supplier-pack/`                                               |
+| Past jobs, their photos and project sheets  | `app/supplier-lists/Jobs.tsx`, `lib/job-photos.ts`, `lib/supplier-pack/project-sheets.ts` |
+| Finished answers offered on other bids      | `lib/past-answers.ts`                                                                     |
+| Buyers' sites: which one, how to sign up    | `lib/buyer-sites.ts`, `components/BuyerSiteHelp.tsx`                                      |
+| Files the firm adds: ZIPs and big files     | `lib/upload-tender-file.ts`, `lib/tender-docs.ts`                                         |
+| Look of every Word file, and branding       | `lib/docx-kit.ts`, `lib/brand.ts`                                                         |
+| Must-haves: does the firm fall short        | `lib/must-haves.ts`                                                                       |
+| Site visits, question deadlines, calendar   | `lib/bid-dates.ts`, `lib/calendar.ts`                                                     |
+| Sharing a bid: who writes, who signs off    | `lib/bid-team.ts`, `lib/bid-team-store.ts`, `app/opportunities/[id]/rfp/TeamShare.tsx`    |
+| After the bid: won, lost and why            | `lib/bid-results.ts`, `app/opportunities/[id]/BidOutcome.tsx`                             |
+| Buildings given repair money                | `lib/repair-grants/`, shown on `/local-buyers`. See `docs/SOURCE_CATALOG.md`              |
+| Jobs customers post, and roofers' prices    | `lib/posted-jobs.ts`, `lib/posted-jobs-store.ts`, `app/(public)/post-a-job/`, `my-job/`   |
+| Drafting answers from evidence              | `lib/retrieval.ts`, `lib/generation.ts`                                                   |
+| AI model names                              | `lib/openai.ts`                                                                           |
+| Signing in, guests, accounts                | `lib/session.ts`, `lib/sign-in.ts`, `lib/guest.ts`, `app/login/`, `app/account/`          |
+| Database                                    | `supabase/migrations/`, applied on merge                                                  |
 
 ### Rules that aren't obvious from the code
 
@@ -121,6 +122,13 @@ Pushing to `main` deploys to production.
   for you, Home and the morning email. "All open jobs" marks the ones that don't
   suit; the others leave them out. A job is only ruled out when its notice makes it
   plain. The kinds of roof a firm picks are stored with its services.
+- The rules pick the jobs that could suit a firm, then the AI reads those for the work,
+  the distance and the size (`lib/job-fit.ts`). `scoreOpportunity` turns its answers into
+  points, so the AI never gives a score and can't bring back a job the rules left out.
+  What a notice says a firm must have is compared by `lib/must-haves.ts`, not the AI.
+- The AI's answers are kept in `job_fits` and only asked for again when the job or the
+  firm's details change. Home never waits for them. With no answer, the rules rank alone.
+  After changing the instructions, change `VERSION` in `lib/job-fit.ts`.
 - Church and listed building work is only added for firms that pick it.
 - Write for a roofer. No "RFP", "knowledge base", "compliance matrix" or "pipeline"
   on their pages. Bid stages are worded in `lib/bid-stages.ts` and how well a job
