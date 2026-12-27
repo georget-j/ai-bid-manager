@@ -3,6 +3,11 @@
 
 import { PROFILE_CHUNK_ID, profileChunk } from "@/lib/profile-facts";
 import type { OrganisationProfileRow } from "@/lib/procurement/types";
+import {
+  firmSafetyBody,
+  nameSafetyBody,
+  type SafetyBody,
+} from "@/lib/safety-body";
 import type { RetrievedChunk } from "@/lib/schema";
 import { POLICIES, practicesOf } from "./policies";
 import type { PastJob, SupplierPack } from "./types";
@@ -43,6 +48,7 @@ export function pickJobs(jobs: PastJob[], ids: string[]): PastJob[] {
 
 export function packFacts(
   pack: SupplierPack,
+  safetyBody: SafetyBody,
   shownJobs: string[] = [],
 ): string[] {
   const shown = pickJobs(pack.past_jobs, shownJobs);
@@ -54,13 +60,13 @@ export function packFacts(
     ),
     ...(pack.reportable_accidents != null
       ? [
-          `Accidents reported to the HSE in the last three years: ${pack.reportable_accidents}.`,
+          `Accidents reported to ${safetyBody} in the last three years: ${pack.reportable_accidents}.`,
         ]
       : []),
     ...POLICIES.flatMap((policy) =>
       practicesOf(policy)
         .filter((p) => pack.practices.includes(p.id))
-        .map((p) => `How we work: ${p.text}`),
+        .map((p) => `How we work: ${nameSafetyBody(p.text, safetyBody)}`),
     ),
   ];
 }
@@ -73,7 +79,7 @@ export function firmChunk(
   shownJobs: string[] = [],
 ): RetrievedChunk | null {
   const chunk = profileChunk(profile);
-  const facts = packFacts(pack, shownJobs);
+  const facts = packFacts(pack, firmSafetyBody(profile), shownJobs);
   if (!chunk || facts.length === 0) return chunk;
   return {
     ...chunk,

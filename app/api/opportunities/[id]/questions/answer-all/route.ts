@@ -1,3 +1,4 @@
+import { isAiStopped } from "@/lib/ai-stopped";
 import { NextRequest } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { confirmedFacts, settleMustHaves } from "@/lib/must-haves-store";
@@ -34,6 +35,9 @@ const STOP_STARTING_AFTER_MS = 35_000;
 
 const DRAFT_FAILED =
   "We couldn't write this one just now. Press Try again, or write it yourself.";
+
+const DRAFT_STOPPED =
+  "Our AI help wasn't working, so this one hasn't been written. Press Try again later, or write it yourself.";
 
 const encoder = new TextEncoder();
 
@@ -231,7 +235,9 @@ export async function POST(request: NextRequest, { params }: Params) {
                   answer_status: "needs-review",
                   confidence_level: "low",
                   confidence_score: 0,
-                  confidence_reason: DRAFT_FAILED,
+                  confidence_reason: isAiStopped(err)
+                    ? DRAFT_STOPPED
+                    : DRAFT_FAILED,
                   updated_at: new Date().toISOString(),
                 })
                 .eq("id", q.id)

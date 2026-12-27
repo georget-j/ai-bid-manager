@@ -3,6 +3,7 @@ import { PRODUCT_NAME } from "@/lib/product";
 import type { Metadata } from "next";
 import "./globals.css";
 import { AppSidebar } from "@/components/AppSidebar";
+import { AiStoppedNotice } from "@/components/AiStoppedNotice";
 import { AppTopbar } from "@/components/AppTopbar";
 import { PhoneTabBar } from "@/components/PhoneTabBar";
 import { HelpNavigator } from "@/components/HelpNavigator";
@@ -61,6 +62,7 @@ export default async function RootLayout({
             <div className="main">
               <AppTopbar isGuest={isGuest} />
               <div className="content">
+                {isOperator && <AiStoppedNotice />}
                 <ErrorBoundary>{children}</ErrorBoundary>
               </div>
             </div>

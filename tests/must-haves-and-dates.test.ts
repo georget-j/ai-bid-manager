@@ -147,6 +147,12 @@ describe("must-haves", () => {
     expect(status(["Constructionline Gold", "CHAS"])).toBe("meets");
     expect(status(["SSIP"])).toBe("meets");
     expect(status(["ISO 45001"])).toBe("check");
+    const [belfast] = checkMustHaves(
+      [row("q", need({ kind: "accreditation", names: ["SSIP"] }))],
+      { ...firm, accreditations: ["Safe-T-Cert"] },
+      { today: TODAY, deadline: null },
+    )!;
+    expect(belfast.status).toBe("meets");
     expect(status(["ISO 14001"])).toBe("check");
     expect(status(["Constructionline Gold"])).toBe("check");
   });

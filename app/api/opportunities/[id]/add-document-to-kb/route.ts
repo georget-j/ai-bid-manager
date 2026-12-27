@@ -1,3 +1,4 @@
+import { aiErrorResponse } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getOpportunity } from "@/lib/procurement/data";
@@ -98,20 +99,29 @@ export async function POST(request: NextRequest, { params }: Params) {
 
   const docTitle = title ?? `${opp.title} – ${fileName}`;
 
-  const result = await ingestDocument({
-    text: extraction.text,
-    title: docTitle,
-    fileName,
-    mimeType,
-    sourceType: "procurement",
-    collection: "procurement",
-    opportunityId: id,
-    pageCount: extraction.pageCount,
-    wordCount: extraction.wordCount,
-    extractionWarnings: extraction.warnings,
-    fileSizeBytes: buffer.byteLength,
-    orgId,
-  });
+  let result;
+  try {
+    result = await ingestDocument({
+      text: extraction.text,
+      title: docTitle,
+      fileName,
+      mimeType,
+      sourceType: "procurement",
+      collection: "procurement",
+      opportunityId: id,
+      pageCount: extraction.pageCount,
+      wordCount: extraction.wordCount,
+      extractionWarnings: extraction.warnings,
+      fileSizeBytes: buffer.byteLength,
+      orgId,
+    });
+  } catch (err) {
+    console.error("[add-document-to-kb]", err);
+    return aiErrorResponse(
+      err,
+      "We couldn't add this file just now. Please try again.",
+    );
+  }
 
   return NextResponse.json(result);
 }

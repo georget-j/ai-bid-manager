@@ -153,11 +153,13 @@ export default function EvidenceGapsPage({
   const [addingFor, setAddingFor] = useState<string | null>(null);
   const [aiResults, setAiResults] = useState<AIGapResult[] | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [aiCached, setAiCached] = useState(false);
 
   async function runAiAnalysis() {
     if (!selectedClientId) return;
     setAiLoading(true);
+    setAiError(null);
     try {
       const res = await fetch(
         `/api/opportunities/${opportunityId}/ai-gap-match`,
@@ -168,6 +170,10 @@ export default function EvidenceGapsPage({
         },
       );
       const d = await res.json();
+      if (!res.ok) {
+        setAiError(d.error ?? "We couldn't check this just now.");
+        return;
+      }
       setAiResults(d.results ?? null);
       setAiCached(d.cached ?? false);
     } finally {
@@ -392,6 +398,12 @@ export default function EvidenceGapsPage({
             </div>
           )}
         </div>
+
+        {aiError && (
+          <p style={{ fontSize: 15, color: "var(--danger)", padding: "0 4px" }}>
+            {aiError}
+          </p>
+        )}
 
         {loading && (
           <p style={{ fontSize: 15, color: "var(--muted)", padding: "0 4px" }}>

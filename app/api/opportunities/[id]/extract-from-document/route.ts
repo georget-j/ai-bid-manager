@@ -1,5 +1,6 @@
 export const maxDuration = 60;
 
+import { aiErrorResponse } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { extractRFPQuestions } from "@/lib/rfp-extract";
@@ -63,7 +64,16 @@ export async function POST(request: NextRequest, { params }: Params) {
     throw err;
   }
 
-  const rfpQuestions = await extractRFPQuestions(text);
+  let rfpQuestions;
+  try {
+    rfpQuestions = await extractRFPQuestions(text);
+  } catch (err) {
+    console.error("[extract-from-document]", err);
+    return aiErrorResponse(
+      err,
+      "We couldn't read this file just now. Please try again in a few minutes.",
+    );
+  }
   if (rfpQuestions.length === 0) {
     return NextResponse.json(
       { error: "No questions found in document" },

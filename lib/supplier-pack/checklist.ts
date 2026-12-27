@@ -7,6 +7,7 @@ import {
   type OrganisationProfileRow,
 } from "@/lib/procurement/types";
 import { daysUntil } from "@/lib/dates";
+import { SSIP_SCHEME } from "@/lib/safety-schemes";
 import { missingPractices, POLICIES, practicesOf } from "./policies";
 import type { SupplierPack } from "./types";
 
@@ -57,8 +58,10 @@ export const DOCUMENTS: { id: string; label: string; note: string }[] = [
 ];
 
 /** Safety schemes that recognise each other's checks, plus how firms write them. */
-const SAFETY_SCHEMES =
-  /\b(ssip|chas|safe\s?contractor|constructionline|smas|acclaim|eurosafe|iso\s?45001)\b/i;
+const SAFETY_SCHEMES = new RegExp(
+  `${SSIP_SCHEME.source}|\\b(constructionline|eurosafe|iso\\s?45001)\\b`,
+  "i",
+);
 
 export const JOBS_WANTED = 3;
 

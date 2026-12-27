@@ -1,9 +1,12 @@
 export const maxDuration = 60;
 
+import { aiErrorResponse } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
-import { getOpportunity } from "@/lib/procurement/data";
+import { getOpportunity, getOrgProfile } from "@/lib/procurement/data";
+import { getSupplierPack } from "@/lib/supplier-pack/data";
+import { firmChunk } from "@/lib/supplier-pack/facts";
 import { getOpportunityTenderTexts } from "@/lib/tender-docs";
 import { limitText } from "@/lib/answer-limits";
 import { openai, CHAT_MODEL } from "@/lib/openai";
@@ -21,10 +24,14 @@ interface ReevalItem {
   source_document: string | null;
   is_mandatory: boolean;
   answer_status: string;
-  score: number;
+  /** Null if the AI left it out. Never a made-up 0. */
+  score: number | null;
   strengths: string[];
   suggestions: string[];
 }
+
+// Longer than any answer a buyer asks for, so the whole of it is read.
+const MAX_ANSWER_CHARS = 15_000;
 
 const ANSWERED = ["drafted", "needs-review", "approved"];
 
@@ -90,6 +97,22 @@ export async function POST(_request: NextRequest, { params }: Params) {
     );
   }
 
+  // What the firm has told us, so a claim that goes beyond it is caught. A bid for a
+  // client is about a different business.
+  const { data: bid } = await supabase
+    .from("bid_pipeline")
+    .select("client_id, shown_jobs")
+    .eq("opportunity_id", opportunityId)
+    .eq("org_id", orgId)
+    .maybeSingle();
+  const firm = bid?.client_id
+    ? null
+    : firmChunk(
+        await getOrgProfile(orgId),
+        await getSupplierPack(orgId),
+        bid?.shown_jobs ?? [],
+      );
+
   // Build the original tender context (description + lots + linked docs' text).
   const lots = (opp.lots ?? []) as NormalizedLot[];
   const lotText = lots
@@ -116,14 +139,14 @@ export async function POST(_request: NextRequest, { params }: Params) {
       const wl = limit ? ` (limit ${limit})` : "";
       const tag =
         q.question_class === "requirement" ? "REQUIREMENT" : "QUESTION";
-      return `${i + 1}. [${q.id}] ${tag}${q.is_mandatory ? " (MANDATORY)" : ""}${wl}: ${q.question_text}\nDRAFT ANSWER: ${(q.ai_draft ?? "").slice(0, 800)}`;
+      return `${i + 1}. [${q.id}] ${tag}${q.is_mandatory ? " (MANDATORY)" : ""}${wl}: ${q.question_text}\nDRAFT ANSWER: ${(q.ai_draft ?? "").slice(0, MAX_ANSWER_CHARS)}`;
     })
     .join("\n\n");
 
   const prompt = `You are a senior UK public-sector bid evaluator. Score how well each drafted answer responds to its tender requirement/question, judged against the ORIGINAL TENDER below.
 
 ORIGINAL TENDER:
-${tenderContext}
+${tenderContext}${firm ? `\n\nTHE FIRM'S OWN RECORDS:\n${firm.content}` : ""}
 
 ANSWERED ITEMS:
 ${answersBlock}
@@ -133,7 +156,13 @@ For EACH item return an object with:
 - score: 0-100 — how well the draft answers the requirement (specific, evidence-backed, compliant, within any word limit, fully addresses what is asked)
 - strengths: array of short phrases on what is strong (may be empty)
 - suggestions: array of short, concrete improvements to raise the score (may be empty if already excellent)
-
+${
+  firm
+    ? `
+Check each draft against THE FIRM'S OWN RECORDS. If it claims something they contradict, such as more insurance cover, a bigger team or a certificate that has run out, score it no higher than 30 and make the first suggestion say what the draft claims, what the records say, and to correct whichever is wrong. If the records just don't mention something, don't mark it down or raise it.
+`
+    : ""
+}
 Also return overall_score: 0-100 — the holistic quality/competitiveness of the whole response, weighting mandatory items more heavily.
 
 Return ONLY JSON: { "overall_score": <int>, "items": [ { "question_id", "score", "strengths": [], "suggestions": [] } ] }`;
@@ -160,12 +189,16 @@ Return ONLY JSON: { "overall_score": <int>, "items": [ { "question_id", "score",
       overall_score?: number;
       items?: typeof scored;
     };
-    overall = Math.max(0, Math.min(100, Math.round(parsed.overall_score ?? 0)));
-    scored = parsed.items ?? [];
-  } catch {
-    return NextResponse.json(
-      { error: "We couldn't score your answers. Please try again." },
-      { status: 500 },
+    if (typeof parsed.overall_score !== "number" || !parsed.items?.length) {
+      throw new Error("No scores in the reply");
+    }
+    overall = Math.max(0, Math.min(100, Math.round(parsed.overall_score)));
+    scored = parsed.items;
+  } catch (err) {
+    console.error("[reevaluate]", err);
+    return aiErrorResponse(
+      err,
+      "We couldn't score your answers. Please try again.",
     );
   }
 
@@ -183,7 +216,7 @@ Return ONLY JSON: { "overall_score": <int>, "items": [ { "question_id", "score",
       score:
         s && typeof s.score === "number"
           ? Math.max(0, Math.min(100, Math.round(s.score)))
-          : 0,
+          : null,
       strengths: Array.isArray(s?.strengths) ? s!.strengths.slice(0, 5) : [],
       suggestions: Array.isArray(s?.suggestions)
         ? s!.suggestions.slice(0, 5)
