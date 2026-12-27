@@ -39,7 +39,9 @@ appear by themselves.
 
 What to know about the lists, checked on 2026-12-23 and 2026-12-24:
 
-- There are 52: 46 taking applications and 6 closed. Five were added in a second
+- On 2026-12-27 we added the London Construction Programme's Minor Works list. It has
+  a roofing category, but we couldn't find its entry rules.
+- Before that there were 52: 46 taking applications and 6 closed. Five were added in a second
   search the same day: Nottinghamshire councils, Orbit, Coventry University, Plymouth
   Council's energy efficiency list and Fife Housing Group.
 - Entry rules are filled in for 13 open lists: Procurement for Housing's roofing
