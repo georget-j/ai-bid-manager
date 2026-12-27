@@ -133,7 +133,9 @@ describe("past jobs", () => {
 
   it("tells the draft about the picked jobs only, without the contact", () => {
     const jobs = (shown?: string[]) =>
-      packFacts(PACK, shown).filter((f) => f.startsWith("Past job"));
+      packFacts(PACK, "the Health and Safety Executive", shown).filter((f) =>
+        f.startsWith("Past job"),
+      );
     expect(jobs()).toHaveLength(2);
     expect(jobs(["gone"])).toHaveLength(2);
     const [church, ...others] = jobs(["church"]);

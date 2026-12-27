@@ -7,6 +7,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import type { OrganisationProfileRow } from "@/lib/procurement/types";
+import { firmSafetyBody } from "@/lib/safety-body";
 import { buildChecklist, DOCUMENTS } from "@/lib/supplier-pack/checklist";
 import type { PastJob, SupplierPack } from "@/lib/supplier-pack/types";
 import { Branding } from "./Branding";
@@ -99,6 +100,7 @@ export function PackEditor({
   const items = useMemo(() => buildChecklist(profile, pack), [profile, pack]);
   const ready = items.filter((i) => i.status === "ready").length;
   const hasName = Boolean(profile?.name?.trim());
+  const safetyBody = firmSafetyBody(profile);
 
   return (
     <>
@@ -188,10 +190,11 @@ export function PackEditor({
         onRemove={(remove_past_job) => saveJob({ remove_past_job })}
       />
 
-      <SafetyRecord pack={pack} onSave={save} />
+      <SafetyRecord pack={pack} safetyBody={safetyBody} onSave={save} />
 
       <Policies
         pack={pack}
+        safetyBody={safetyBody}
         onSave={save}
         hasName={hasName}
         saving={saving > 0}

@@ -99,6 +99,7 @@ lists the firm has applied to. Insurance, turnover and past jobs are not counted
 
 - £5 million employers' liability: [GOV.UK](https://www.gov.uk/employers-liability-insurance).
 - Safety scheme prices: [a comparison dated October 2026](https://thesitebook.co.uk/guides/ssip-accreditation-small-builders). Check them again before relying on them.
+- Safe-T-Cert, common in Northern Ireland, counts as a safety certificate: [it's a member of SSIP](https://ssip.org.uk/registered-members/safe-t-cert-ni-construction-employers-federation/). The schemes are in `lib/safety-schemes.ts`.
 
 ## The policies
 
@@ -107,6 +108,10 @@ arrangements. Its roof work points come from
 [HSE's roof work page](https://www.hse.gov.uk/construction/safetytopics/roofwork.htm).
 The other six are the policies that the Common Assessment Standard asks for. The
 wording is ours, and no safety adviser or solicitor has checked it.
+
+Northern Ireland has [its own Health and Safety Executive](https://www.hseni.gov.uk/articles/accident-reporting).
+`lib/safety-body.ts` names the right one, from where the firm works or, if it hasn't
+said, its address.
 
 ## Limits
 

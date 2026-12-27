@@ -2,14 +2,17 @@
 
 import { useState } from "react";
 import { SelectField, TextField } from "@/app/profile/fields";
+import type { SafetyBody } from "@/lib/safety-body";
 import type { SupplierPack } from "@/lib/supplier-pack/types";
 import { Section } from "./ui";
 
 export function SafetyRecord({
   pack,
+  safetyBody,
   onSave,
 }: {
   pack: SupplierPack;
+  safetyBody: SafetyBody;
   onSave: (fields: Partial<SupplierPack>) => Promise<boolean>;
 }) {
   const [accidents, setAccidents] = useState(
@@ -33,7 +36,7 @@ export function SafetyRecord({
         }}
       >
         <TextField
-          label="Accidents you had to report to the Health and Safety Executive in the last three years"
+          label={`Accidents you had to report to ${safetyBody} in the last three years`}
           type="number"
           value={accidents}
           onChange={setAccidents}
