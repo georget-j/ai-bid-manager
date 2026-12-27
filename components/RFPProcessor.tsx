@@ -28,6 +28,8 @@ type PartialBatchInfo = {
   total: number;
   remaining: number;
   reason: "timeout" | "error";
+  /** Why, when trying again now won't help. */
+  message?: string;
 };
 
 function isGuidance(q: ExtractedQuestion): boolean {
@@ -466,6 +468,7 @@ export function RFPProcessor({
                 total: toAnswer.length,
                 remaining: unansweredIds.length,
                 reason: event.reason === "error" ? "error" : "timeout",
+                message: event.message,
               });
             }
             setStep(
@@ -946,8 +949,8 @@ export function RFPProcessor({
                   lineHeight: 1.5,
                 }}
               >
-                Your finished answers are saved below. Pick up the rest whenever
-                you&apos;re ready.
+                {partialInfo.message ??
+                  "Your finished answers are saved below. Pick up the rest whenever you're ready."}
               </p>
               <div style={{ display: "flex", gap: 8 }}>
                 <button

@@ -1,11 +1,8 @@
-import OpenAI from "openai";
-import { CHAT_MODEL } from "@/lib/openai";
+import { openai, CHAT_MODEL } from "@/lib/openai";
 
 // Grounded web research via OpenAI's Responses API `web_search` tool. Every summary
 // comes back with the source URLs the model actually cited, so callers can keep
 // answers evidence-grounded and reviewable (never ungrounded model recall).
-
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 // This model supports the web_search tool via the Responses API. Override-able so the
 // model can be bumped without a code change.

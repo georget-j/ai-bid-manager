@@ -1,3 +1,4 @@
+import { isAiStopped } from "@/lib/ai-stopped";
 import * as z from "zod";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { openai, CHAT_MODEL } from "@/lib/openai";
@@ -112,7 +113,10 @@ export async function ensureApplicationGuide(
     details = await enrichGrant(grant).catch(() => null);
   }
   // Even without rich details we can still produce a basic guide from the summary.
-  const guide = await generateApplicationGuide(grant).catch(() => null);
+  const guide = await generateApplicationGuide(grant).catch((err) => {
+    if (isAiStopped(err)) throw err;
+    return null;
+  });
   if (!guide) return null;
 
   // Cheap top-up in the same write: classify what kind of submission the funder

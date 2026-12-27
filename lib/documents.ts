@@ -42,6 +42,15 @@ export async function ingestDocument(
 
   const supabase = getServiceSupabase();
 
+  // Before anything is saved: a document the AI couldn't read would be listed, but no
+  // answer could use it, and adding it again would be refused as a copy.
+  const chunks = chunkText(text, title);
+  if (chunks.length === 0) throw new Error("Document produced no chunks");
+
+  const embeddings = await generateEmbeddingsBatch(
+    chunks.map((c) => c.content),
+  );
+
   const { data: doc, error: docError } = await supabase
     .from("documents")
     .insert({
@@ -67,13 +76,6 @@ export async function ingestDocument(
   if (docError || !doc) {
     throw new Error(`Failed to save document: ${docError?.message}`);
   }
-
-  const chunks = chunkText(text, title);
-  if (chunks.length === 0) throw new Error("Document produced no chunks");
-
-  const embeddings = await generateEmbeddingsBatch(
-    chunks.map((c) => c.content),
-  );
 
   const rows = chunks.map((chunk, i) => ({
     document_id: doc.id,
