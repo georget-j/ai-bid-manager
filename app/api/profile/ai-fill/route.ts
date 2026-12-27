@@ -1,3 +1,4 @@
+import { aiErrorResponse } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -46,7 +47,10 @@ export async function POST(request: NextRequest) {
     const draft = await draftProfileProposals({ orgId, profile, website });
     return NextResponse.json(draft);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[profile/ai-fill]", error);
+    return aiErrorResponse(
+      error,
+      "We couldn't fill this in just now. Please try again.",
+    );
   }
 }

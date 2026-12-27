@@ -1,5 +1,6 @@
 export const maxDuration = 300;
 
+import { aiErrorResponse } from "@/lib/ai-stopped";
 import { placeLabel } from "@/lib/procurement/places";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
@@ -134,10 +135,19 @@ export async function POST(req: NextRequest, { params }: Params) {
     })),
   );
 
-  const [buyerRes, peopleResSettled] = await Promise.all([
-    buyerPromise.catch(() => ({ text: "", citations: [] as Citation[] })),
+  const [[buyerSettled], peopleResSettled] = await Promise.all([
+    Promise.allSettled([buyerPromise]),
     Promise.allSettled(peoplePromises),
   ]);
+  if (buyerSettled.status === "rejected") {
+    console.error("[buyer-research-online]", buyerSettled.reason);
+    return aiErrorResponse(
+      buyerSettled.reason,
+      "We couldn't look them up. Please try again.",
+      502,
+    );
+  }
+  const buyerRes = buyerSettled.value;
 
   const people: PersonResearch[] = peopleResSettled
     .filter(

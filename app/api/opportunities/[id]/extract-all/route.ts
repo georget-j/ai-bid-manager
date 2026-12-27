@@ -1,5 +1,6 @@
 export const maxDuration = 60;
 
+import { aiErrorResponse, isAiStopped } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getOpportunity, markBidStarted } from "@/lib/procurement/data";
@@ -132,21 +133,19 @@ export async function POST(_request: NextRequest, { params }: Params) {
         rules,
         deadline: opp.deadline_at,
       });
-      return { src, questions, dates };
+      return { src, questions, dates, err: null };
     } catch (err) {
       console.error(`Question extraction failed for "${src.label}":`, err);
-      return { src, questions: null, dates: [] };
+      return { src, questions: null, dates: [], err };
     }
   });
 
   const unread = perSource.filter((r) => r.questions === null);
   if (unread.length === perSource.length) {
-    return NextResponse.json(
-      {
-        error:
-          "We couldn't read the tender just now. Nothing you've written has changed. Please try again in a few minutes.",
-      },
-      { status: 502 },
+    return aiErrorResponse(
+      (unread.find((r) => isAiStopped(r.err)) ?? unread[0]).err,
+      "We couldn't read the tender just now. Nothing you've written has changed. Please try again in a few minutes.",
+      502,
     );
   }
   for (const { src } of unread) {

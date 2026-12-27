@@ -187,6 +187,14 @@ Pushing to `main` deploys to production.
 - Every AI feature uses `CHAT_MODEL` in `lib/openai.ts`. When changing it, run a
   real tender through it and read the answers. OpenAI switches `gpt-4o-mini` off
   on 14 January 2027, so don't go back to it.
+- Use the one OpenAI client in `lib/openai.ts`. It notices when OpenAI refuses us for
+  credit, a spending limit or the key, which only a person can fix
+  (`lib/ai-stopped.ts`). In a `catch`, answer with `aiErrorResponse` or `aiErrorText`,
+  never the error's own words. Admins see a notice on every page while it lasts, and get
+  one email if email is connected. The source reader asks the AI one tiny question each
+  run, so a stoppage shows and clears without waiting for a roofer.
+- Scores for a firm's answers come only from the AI. One it leaves out says "Not scored".
+  It reads whole answers, and marks down a claim that My business contradicts.
 - Questions are pulled out again whenever a tender file is added. Save them only
   through `saveQuestions`, which never deletes a question that has an answer.
 - `tidyQuestions` (`lib/merge-requirements.ts`) then merges what several files ask

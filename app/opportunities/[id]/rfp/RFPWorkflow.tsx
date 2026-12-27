@@ -710,6 +710,7 @@ export function RFPWorkflow({
         <MustHaves
           key={`must-${extractionKey}`}
           opportunityId={opp.id}
+          requirements={counts.requirements}
           onAnswered={() => {
             setShareKey((k) => k + 1);
             setApprovalKey((k) => k + 1);

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Resend } from "resend";
+import { emailAdmins } from "@/lib/admin-email";
 import { escapeHtml } from "@/lib/html";
 
 /** Failures in a row before anyone is told. Most blips clear before this. */
@@ -19,15 +19,6 @@ export async function warnAboutFailingSources(
       .eq("consecutive_failures", WARN_AT);
     if (!data?.length) return;
 
-    const to = (process.env.ADMIN_EMAILS ?? "")
-      .split(",")
-      .map((e) => e.trim())
-      .filter(Boolean);
-    if (!process.env.RESEND_API_KEY || to.length === 0) {
-      console.error("[sources] failing:", JSON.stringify(data));
-      return;
-    }
-
     const items = data
       .map(
         (s) =>
@@ -36,13 +27,11 @@ export async function warnAboutFailingSources(
           }. ${escapeHtml(s.last_error ?? "")}</li>`,
       )
       .join("");
-    const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
-      from: process.env.RESEND_FROM_EMAIL ?? "noreply@example.com",
-      to,
-      subject: `Tender source failing: ${data.map((s) => s.display_name).join(", ")}`,
-      html: `<p>These sources failed ${WARN_AT} times in a row. They will keep being retried, up to 12 hours apart, and will catch up from where they stopped.</p><ul>${items}</ul>`,
-    });
-    if (error) console.error(`[sources] warning email: ${error.message}`);
+    const sent = await emailAdmins(
+      `Tender source failing: ${data.map((s) => s.display_name).join(", ")}`,
+      `<p>These sources failed ${WARN_AT} times in a row. They will keep being retried, up to 12 hours apart, and will catch up from where they stopped.</p><ul>${items}</ul>`,
+    );
+    if (!sent) console.error("[sources] failing:", JSON.stringify(data));
   } catch (err) {
     console.error("[sources] warning email:", err);
   }

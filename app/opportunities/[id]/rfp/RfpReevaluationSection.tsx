@@ -10,7 +10,8 @@ interface ReevalItem {
   source_document: string | null;
   is_mandatory: boolean;
   answer_status: string;
-  score: number;
+  /** Null if it wasn't scored. */
+  score: number | null;
   strengths: string[];
   suggestions: string[];
 }
@@ -21,7 +22,8 @@ interface Evaluation {
   created_at: string;
 }
 
-function scoreColor(s: number) {
+function scoreColor(s: number | null) {
+  if (s === null) return "var(--muted)";
   return s >= 75 ? "var(--success)" : s >= 50 ? "var(--warn)" : "var(--danger)";
 }
 
@@ -102,8 +104,10 @@ export function RfpReevaluationSection({
 
   const overall = evaluation?.overall_score ?? 0;
   const items = evaluation
-    ? [...evaluation.items].sort((a, b) => a.score - b.score)
+    ? [...evaluation.items].sort((a, b) => (a.score ?? 101) - (b.score ?? 101))
     : [];
+
+  const scoredCount = items.filter((i) => i.score !== null).length;
 
   return (
     <div className="fold-body">
@@ -220,8 +224,8 @@ export function RfpReevaluationSection({
                 {verdict(overall)}
               </div>
               <div style={{ fontSize: 14, color: "var(--muted)" }}>
-                {evaluation.items.length} answer
-                {evaluation.items.length !== 1 ? "s" : ""} scored ·{" "}
+                {scoredCount} answer
+                {scoredCount !== 1 ? "s" : ""} scored ·{" "}
                 {new Date(evaluation.created_at).toLocaleString("en-GB", {
                   day: "numeric",
                   month: "short",
@@ -277,7 +281,7 @@ export function RfpReevaluationSection({
                       flexShrink: 0,
                     }}
                   >
-                    {item.score}
+                    {item.score ?? "Not scored"}
                   </span>
                 </div>
                 <div
@@ -294,7 +298,7 @@ export function RfpReevaluationSection({
                 >
                   <div
                     style={{
-                      width: `${item.score}%`,
+                      width: `${item.score ?? 0}%`,
                       height: "100%",
                       background: scoreColor(item.score),
                       borderRadius: 99,
