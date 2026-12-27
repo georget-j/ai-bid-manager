@@ -17,7 +17,7 @@ import {
 import { endingOnRegisters } from "@/lib/contract-registers";
 import { FOCUS_TENDER_FILTER } from "@/lib/focus";
 import { tradeFilters } from "@/lib/procurement/terms";
-import { SharedReads } from "@/lib/share-read";
+import { readForAll, SharedReads } from "@/lib/share-read";
 import { getServiceSupabase } from "@/lib/supabase-service";
 
 const DAY_MS = 86_400_000;
@@ -43,11 +43,18 @@ interface LocalWork {
 }
 
 /** Four years of notices to go through, and they change little in a day. */
-const shared = new SharedReads(15 * 60_000);
+const KEEP_SECONDS = 15 * 60;
+const shared = new SharedReads(KEEP_SECONDS * 1000);
 
 /** Who buys roofing, what is coming up, and builders who may need a roofer. */
 export function listLocalWork(): Promise<LocalWork> {
-  return shared.get("work", () => findLocalWork(new Date()));
+  // Never more than a day old, however long since the last visitor.
+  const day = new Date().toISOString().slice(0, 10);
+  return shared.get("work", () =>
+    readForAll(`local-work ${day}`, KEEP_SECONDS, () =>
+      findLocalWork(new Date()),
+    ),
+  );
 }
 
 async function findLocalWork(now: Date): Promise<LocalWork> {

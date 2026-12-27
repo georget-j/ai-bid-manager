@@ -2,6 +2,8 @@
 // for roofing work takes the database a second or two, so a busy few minutes would
 // otherwise queue the same search behind itself until pages stop loading.
 
+import { unstable_cache } from "next/cache";
+
 interface Kept {
   value: Promise<unknown>;
   until: number;
@@ -9,7 +11,7 @@ interface Kept {
 
 const MOST_KEPT = 200;
 
-/** Kept on this server only, so another server may be a few minutes apart. */
+/** Kept on this server only. readForAll shares an answer between servers. */
 export class SharedReads {
   private kept = new Map<string, Kept>();
 
@@ -44,4 +46,22 @@ export class SharedReads {
   clear(): void {
     this.kept.clear();
   }
+}
+
+/**
+ * Keeps an answer where all of the site's servers find it, for `seconds`. After
+ * that the next visitor still gets the old answer at once, while a new one is read
+ * for whoever comes later. Put a date in the key to stop an answer going too stale.
+ * The answer must survive JSON and stay under 2 MB, or it is read every time.
+ */
+export function readForAll<T>(
+  key: string,
+  seconds: number,
+  read: () => Promise<T>,
+): Promise<T> {
+  // Next.js only offers its cache inside a request, so not in tests.
+  if (!process.env.NEXT_RUNTIME) return read();
+  // A new version of the site may expect a different shape.
+  const version = process.env.VERCEL_GIT_COMMIT_SHA ?? "local";
+  return unstable_cache(read, [version, key], { revalidate: seconds })();
 }
