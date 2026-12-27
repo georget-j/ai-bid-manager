@@ -10,6 +10,7 @@ import { getServiceSupabase } from "@/lib/supabase-service";
 import {
   closesAt,
   isOver,
+  isSealed,
   MAX_FILES,
   MAX_PDF_BYTES,
   POSTED_JOB_SOURCE,
@@ -109,6 +110,9 @@ export async function chooseFirm(
   job: PostedJobRow,
   offerId: string,
 ): Promise<void> {
+  if (isSealed(job.job.kind) && !isOver(job.prices_by)) {
+    throw new NotAllowed("You can choose once the date for prices has passed.");
+  }
   const all = await getOffers(job.id);
   const picked = all.find((o) => o.id === offerId);
   if (!picked) throw new NotAllowed("That firm has withdrawn.");
@@ -149,10 +153,21 @@ async function finish(
 
 const WEEK_MS = 7 * 86_400_000;
 
+/** A week after the date given, or after today if that has gone. */
+const weekAfter = (date: string) =>
+  new Date(Math.max(Date.now(), Date.parse(date)) + WEEK_MS).toISOString();
+
 export async function addAWeek(job: PostedJobRow): Promise<void> {
   if (job.status !== "live") throw new NotAllowed("This job is closed.");
-  const from = Math.max(Date.now(), Date.parse(job.prices_by));
-  const prices_by = new Date(from + WEEK_MS).toISOString();
+  if (isSealed(job.job.kind) && isOver(job.prices_by)) {
+    const seen = (await getOffers(job.id)).some((o) => o.offer.type === "price");
+    if (seen) {
+      throw new NotAllowed(
+        "You can see the prices now, so roofers can't be given longer.",
+      );
+    }
+  }
+  const prices_by = weekAfter(job.prices_by);
   const { error } = await jobs().update({ prices_by }).eq("id", job.id);
   check("Could not move the date", error);
   await updatePublicRow(job.id, { deadline_at: prices_by });
@@ -316,13 +331,22 @@ export async function countOthersFrom(row: PostedJobRow): Promise<number> {
 export async function approveJob(row: PostedJobRow): Promise<void> {
   if (row.status !== "checking")
     throw new NotAllowed("This job isn't waiting to be checked.");
+  // Our check was slower than their date, so roofers still get time to reply.
+  const prices_by = isOver(row.prices_by)
+    ? weekAfter(row.prices_by)
+    : row.prices_by;
   // The listing first: if it fails, the job is still waiting to be checked.
   const { error } = await getServiceSupabase()
     .from("opportunities")
-    .upsert(toPublicRow(row.id, row.job, row.prices_by));
+    .upsert(toPublicRow(row.id, row.job, prices_by));
   check("Could not list the job", error);
   const { data, error: moveError } = await jobs()
-    .update({ status: "live", checked_at: stamp(), updated_at: stamp() })
+    .update({
+      status: "live",
+      prices_by,
+      checked_at: stamp(),
+      updated_at: stamp(),
+    })
     .eq("id", row.id)
     .eq("status", "checking")
     .select("id");

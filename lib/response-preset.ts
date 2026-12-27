@@ -6,6 +6,7 @@
 // questions of its own. And when the buyer does ask one of these things, in any
 // words, the same points guide the draft and show on the question card.
 
+import { describesRoofWork } from "@/lib/focus";
 import type { QuestionFields } from "@/lib/opportunity-questions";
 import { cpvPrefix } from "@/lib/procurement/cpv";
 import { TRADES } from "@/lib/trades";
@@ -326,9 +327,11 @@ const ROOFING_CPV = cpvPrefix(
 /** Buyers often file roofing under a general code, so the title counts too. */
 export function isRoofingTender(tender: {
   title: string;
+  description?: string | null;
   cpv_codes?: string[] | null;
 }): boolean {
   return (
+    describesRoofWork(tender) ||
     /\b(?:re-?)?roof(?:s|ing|ed)?\b/i.test(tender.title) ||
     (tender.cpv_codes ?? []).some((code) => code.startsWith(ROOFING_CPV))
   );
@@ -428,8 +431,8 @@ Rules:
     )}. Someone reads them all in one sitting, so keep to what belongs under this one. Bring in a fact from another heading only where this answer fails without it, and then in a few words.
 - Say who does it, when, and what proves it.
 - These points are not facts about the business. Name a scheme, qualification, guarantee or past job only if the source material shows it.
-- Where the answer would be weak without a fact or a promise that isn't in the source material, still write the sentence and put a short gap in it, such as "Our site supervisor is [ADD: name]." Don't leave the whole answer empty because facts are missing, unless the question is only about past projects and there are none.
-- Use a gap only for a fact the buyer would notice was missing, and three at most. Each one is a few words inside a full sentence, never a sentence or table cell of its own. Leave every smaller unknown out of the answer.
+- Where the answer would be weak without a fact or a promise that isn't in the source material, still write the sentence and put a short gap in it, such as "Our site supervisor is [ADD: name of the site supervisor]." Don't leave the whole answer empty because facts are missing, unless the question is only about past projects and there are none.
+- Use a gap only for a fact the buyer would notice was missing, and three at most. Each one asks for one short fact, in words that make sense on their own, because the business sees only those words above an empty box. It sits inside a full sentence that can be left out without spoiling the answer, never a sentence or table cell of its own. Leave every smaller unknown out of the answer.
 - Never use a gap to ask the business to confirm something the material already says, or something you have just written.
 - Everything outside the gaps must read as the finished answer. Never tell the buyer that something is missing, not specified, or will be confirmed later, and never mention the source material.
 - ${length}`;

@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-import { getIsOperator } from "@/lib/admin-auth";
+import { requireOperatorPage } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -8,9 +7,6 @@ export default async function SourcesLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const isOperator = await getIsOperator();
-  if (!isOperator) {
-    redirect("/");
-  }
-  return <>{children}</>;
+  await requireOperatorPage("/sources");
+  return children;
 }

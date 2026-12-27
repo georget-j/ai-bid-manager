@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { fillInRoofingDetails } from "@/lib/procurement/fill-in";
+import { fillInDetails } from "@/lib/procurement/fill-in";
 import { rereadOldNotices, syncSource } from "@/lib/procurement/sync";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { pruneRawReceipts } from "@/lib/catalog-retention";
@@ -99,11 +99,11 @@ export async function GET(request: NextRequest) {
 
   const timeLeft = () => OVERALL_BUDGET_MS - (Date.now() - startedAt);
 
-  // ── Details missing from older roofing notices ───────────────────────────
+  // ── Details missing from older notices ────────────────────────────────────────────────────────────
   const filledIn =
     timeLeft() < 60_000
       ? 0
-      : await fillInRoofingDetails(45_000).catch((err) => {
+      : await fillInDetails(45_000).catch((err) => {
           console.error("[cron/sync-sources]", err);
           return 0;
         });

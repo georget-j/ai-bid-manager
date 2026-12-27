@@ -162,8 +162,13 @@ describe("early notices", () => {
 });
 
 const db = vi.hoisted(() => ({
-  rows: [] as Array<{ id: string; source_notice_id: string }>,
+  rows: [] as Array<{
+    id: string;
+    source_notice_id: string;
+    local_only?: null;
+  }>,
   updates: [] as Array<Record<string, unknown>>,
+  failedSearches: 0,
 }));
 vi.mock("@/lib/supabase-service", () => ({
   getServiceSupabase: () => ({
@@ -172,7 +177,10 @@ vi.mock("@/lib/supabase-service", () => ({
       for (const m of ["select", "eq", "in", "is", "or", "order"]) {
         query[m] = () => query;
       }
-      query.limit = async () => ({ data: db.rows, error: null });
+      query.limit = async () =>
+        db.failedSearches-- > 0
+          ? { data: null, error: { message: "statement timeout" } }
+          : { data: db.rows, error: null };
       query.update = (values: Record<string, unknown>) => ({
         eq: async () => {
           db.updates.push(values);
@@ -187,16 +195,18 @@ vi.mock("@/lib/supabase-service", () => ({
 describe("filling in older notices", () => {
   beforeEach(() => {
     db.updates = [];
+    db.failedSearches = 0;
     vi.useRealTimers();
   });
   const answer = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), { status });
 
   it("adds what was missed, and skips a notice that no longer exists", async () => {
-    const { fillInRoofingDetails } = await import("@/lib/procurement/fill-in");
+    const { fillInDetails } = await import("@/lib/procurement/fill-in");
     db.rows = [
       { id: "a", source_notice_id: "1-2026" },
       { id: "b", source_notice_id: "2-2026" },
+      { id: "c", source_notice_id: "3-2026", local_only: null },
     ];
     vi.stubGlobal(
       "fetch",
@@ -213,20 +223,41 @@ describe("filling in older notices", () => {
             ],
           }),
         )
-        .mockResolvedValueOnce(answer(404, {})),
+        .mockResolvedValueOnce(answer(404, {}))
+        .mockResolvedValueOnce(
+          answer(200, { releases: [{ id: "3-2026", tag: ["tender"] }] }),
+        ),
     );
-    expect(await fillInRoofingDetails(10_000)).toBe(2);
+    expect(await fillInDetails(10_000)).toBe(3);
     expect(db.updates[0]).toMatchObject({ winners: ["A Roofer"] });
     // No price on the notice, so the stored one is left alone.
     expect(db.updates[0]).not.toHaveProperty("value_amount");
     expect(Object.keys(db.updates[1])).toEqual(["details_read_at"]);
+    // Looked, and anyone can bid, so it isn't asked for again.
+    expect(db.updates[2]).toMatchObject({ local_only: "" });
   });
 
   it("stops when the site isn't answering, and tries again next time", async () => {
-    const { fillInRoofingDetails } = await import("@/lib/procurement/fill-in");
+    const { fillInDetails } = await import("@/lib/procurement/fill-in");
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(answer(500, {})));
-    expect(await fillInRoofingDetails(10_000)).toBe(0);
+    expect(await fillInDetails(10_000)).toBe(0);
     expect(db.updates).toEqual([]);
+  });
+
+  it("still reads what the other searches find when one fails", async () => {
+    const { fillInDetails } = await import("@/lib/procurement/fill-in");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    db.failedSearches = 1;
+    db.rows = [{ id: "a", source_notice_id: "1-2026", local_only: null }];
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          answer(200, { releases: [{ id: "1-2026", tag: ["tender"] }] }),
+        ),
+    );
+    expect(await fillInDetails(10_000)).toBe(1);
   });
 });

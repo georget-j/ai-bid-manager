@@ -410,3 +410,24 @@ export function planDates(
     : [];
   return { insert, update, deleteIds };
 }
+
+/** The days a won job runs over, when they can't be in that order. Or null. */
+export function jobOrderProblem(
+  dates: Array<{ kind: string; on_date?: string | null }>,
+): string | null {
+  const days = (kind: string) =>
+    dates
+      .flatMap((d) => (d.kind === kind && d.on_date ? [d.on_date] : []))
+      .sort();
+  const start = days("start")[0];
+  const finish = days("finish").at(-1);
+  const defects = days("defects_end").at(-1);
+  if (start && finish && finish < start) {
+    return "The finish is before the start. Check both dates.";
+  }
+  const over = finish ?? start;
+  if (over && defects && defects < over) {
+    return `The defects period ends before the job ${finish ? "finishes" : "starts"}. Check both dates.`;
+  }
+  return null;
+}

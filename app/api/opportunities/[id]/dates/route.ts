@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { DATE_COLUMNS, getBidDates } from "@/lib/bid-dates-store";
+import { DATE_COLUMNS, getBidDates, jobOrderWith } from "@/lib/bid-dates-store";
 import { KIND_LABELS } from "@/lib/bid-dates";
 import { dateProblem, DateSchema, DatesSchema } from "@/lib/bid-date-form";
 import { getRequestOrgId } from "@/lib/org";
@@ -43,6 +43,8 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (!parsed.success || problem) {
     return NextResponse.json({ error: problem }, { status: 400 });
   }
+  const order = await jobOrderWith(orgId, id, [parsed.data]);
+  if (order) return NextResponse.json({ error: order }, { status: 400 });
   const { label, ...fields } = parsed.data;
   const { data, error } = await getServiceSupabase()
     .from("bid_dates")
@@ -81,6 +83,8 @@ export async function PUT(request: NextRequest, { params }: Params) {
   if (!parsed.success || problem) {
     return NextResponse.json({ error: problem }, { status: 400 });
   }
+  const order = await jobOrderWith(orgId, id, parsed.data.dates);
+  if (order) return NextResponse.json({ error: order }, { status: 400 });
   const { data, error } = await getServiceSupabase()
     .from("bid_dates")
     .insert(

@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
+import { requireOperator } from "@/lib/admin-auth";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { seedSources } from "@/lib/procurement/sync";
 
 export async function GET() {
+  const refused = await requireOperator();
+  if (refused) return refused;
+
   const supabase = getServiceSupabase();
 
   // Auto-seed source rows on first access

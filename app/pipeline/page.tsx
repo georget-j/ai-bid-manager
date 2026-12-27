@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { BID_STAGES, bidStage } from "@/lib/bid-stages";
-import { byDeadline, daysUntil, formatDaysLeft } from "@/lib/dates";
+import { byDeadline, formatDaysLeft, jobDaysLeft } from "@/lib/dates";
 import {
   formatNext,
   formatNextJobDate,
@@ -43,6 +43,8 @@ interface Bid {
   next_date: NextDate | null;
   /** Must-haves the firm falls short on. */
   short_count: number;
+  /** "You have 3 answers to write", for firms with several people. */
+  my_tasks: string | null;
 }
 
 /** Answers started from a buyer's form instead of a tender on the site. */
@@ -141,7 +143,7 @@ export default function MyBidsPage() {
       !confirm(
         own
           ? "Delete this job and any answers you've written for it?"
-          : "Take this tender off My bids? Your answers are kept.",
+          : "Take this tender off My bids? Your answers and notes are kept, and come back if you add it again.",
       )
     )
       return;
@@ -192,7 +194,7 @@ export default function MyBidsPage() {
     const pricing = posted || (Boolean(bid.opportunity?.own_job) && !started);
     const begun = started || (pricing && stage.key === "in-progress");
     const deadline = bid.opportunity?.deadline_at;
-    const days = deadline ? daysUntil(deadline) : null;
+    const days = deadline ? jobDaysLeft(deadline) : null;
     const client = clients.find((c) => c.id === bid.client_id);
     const details = [
       client?.name,
@@ -293,6 +295,11 @@ export default function MyBidsPage() {
             >
               Find out why
             </Link>
+          )}
+          {!stage.done && stage.key !== "submitted" && bid.my_tasks && (
+            <div style={{ ...meta, color: "var(--ink)", fontWeight: 600 }}>
+              {bid.my_tasks}
+            </div>
           )}
           {!stage.done && stage.key !== "submitted" && bid.next_date && (
             <div

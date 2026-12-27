@@ -591,7 +591,7 @@ describe("draftProfileProposals", () => {
       textHash: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
     expect(draft.proposals).toEqual([]);
-    expect(draft.notes.join(" ")).toContain("AI drafting step failed");
+    expect(draft.notes.join(" ")).toContain("couldn't read everything");
     // No company/charity number — registers must not be queried.
     expect(mocks.lookupCompany).not.toHaveBeenCalled();
     expect(mocks.lookupCharity).not.toHaveBeenCalled();
@@ -604,7 +604,7 @@ describe("draftProfileProposals", () => {
 
     expect(mocks.parse).not.toHaveBeenCalled();
     expect(draft.proposals).toEqual([]);
-    expect(draft.notes.join(" ")).toContain("Add documents");
+    expect(draft.notes.join(" ")).toContain("Add a document");
   });
 });
 

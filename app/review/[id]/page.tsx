@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getServiceSupabase } from "@/lib/supabase";
+import { getRequestOrgId } from "@/lib/org";
 import { ReviewCard } from "@/components/ReviewCard";
 import Link from "next/link";
 import type { RFPResponse } from "@/lib/schema";
@@ -26,6 +27,8 @@ export default async function ReviewDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const orgId = await getRequestOrgId();
+  if (!orgId) notFound();
   const supabase = getServiceSupabase();
 
   const { data, error } = await supabase
@@ -33,10 +36,11 @@ export default async function ReviewDetailPage({
     .select(
       `
       id, topic, risk_level, confidence_score, assigned_to, status, due_at, updated_at,
-      queries(query_text, rfp_context, query_results(answer))
+      queries!inner(query_text, rfp_context, query_results(answer))
     `,
     )
     .eq("id", id)
+    .eq("queries.org_id", orgId)
     .single();
 
   if (error || !data) notFound();

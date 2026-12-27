@@ -1,5 +1,5 @@
 import { getServiceSupabase } from "@/lib/supabase-service";
-import type { AlertRule } from "@/lib/procurement/alerts";
+import { inGroups, type AlertRule } from "@/lib/procurement/alerts";
 import type { GrantRow } from "./types";
 
 // Grants reuse the existing alert_rules (one alerting system across tenders + grants).
@@ -17,6 +17,11 @@ export function matchesGrantRule(grant: GrantRow, rule: AlertRule): boolean {
     rule.min_value != null ||
     rule.max_value != null;
   if (!hasGrantCriteria) return false;
+
+  // Only grants someone can still apply for.
+  if (grant.status === "closed" || grant.status === "awarded") return false;
+  if (grant.deadline_at && Date.parse(grant.deadline_at) < Date.now())
+    return false;
 
   const text =
     `${grant.title} ${grant.description ?? ""} ${(grant.themes ?? []).join(" ")} ${(grant.sectors ?? []).join(" ")} ${grant.eligibility_text ?? ""}`.toLowerCase();
@@ -71,16 +76,6 @@ export async function matchAlertsForGrants(
 
   // Alert matching is best-effort from the caller's side (the sync catches and
   // records errors) — but failures must surface, not read as "no matches".
-  const { data: grants, error: grantsError } = await supabase
-    .from("grants")
-    .select("*")
-    .in("id", grantIds);
-  if (grantsError)
-    throw new Error(
-      `Failed to load grants for alert matching: ${grantsError.message}`,
-    );
-  if (!grants?.length) return { matched: 0 };
-
   const { data: rules, error: rulesError } = await supabase
     .from("alert_rules")
     .select("*")
@@ -91,38 +86,37 @@ export async function matchAlertsForGrants(
     );
   if (!rules?.length) return { matched: 0 };
 
-  const matchRows: Array<{
-    alert_rule_id: string;
-    grant_id: string;
-    org_id: string;
-    matched_at: string;
-  }> = [];
+  let matched = 0;
+  for (const ids of inGroups(grantIds)) {
+    const { data: grants, error: grantsError } = await supabase
+      .from("grants")
+      .select("*")
+      .in("id", ids);
+    if (grantsError)
+      throw new Error(
+        `Failed to load grants for alert matching: ${grantsError.message}`,
+      );
 
-  for (const rule of rules as AlertRule[]) {
-    for (const grant of grants as GrantRow[]) {
-      if (matchesGrantRule(grant, rule)) {
-        matchRows.push({
+    const rows = (rules as AlertRule[]).flatMap((rule) =>
+      ((grants ?? []) as GrantRow[])
+        .filter((grant) => matchesGrantRule(grant, rule))
+        .map((grant) => ({
           alert_rule_id: rule.id,
           grant_id: grant.id,
           org_id: rule.org_id,
           matched_at: new Date().toISOString(),
-        });
-      }
-    }
-  }
+        })),
+    );
+    if (rows.length === 0) continue;
 
-  if (matchRows.length === 0) return { matched: 0 };
-
-  const { error: upsertError } = await supabase
-    .from("grant_alert_matches")
-    .upsert(matchRows, {
+    const { error } = await supabase.from("grant_alert_matches").upsert(rows, {
       onConflict: "alert_rule_id,grant_id",
       ignoreDuplicates: true,
     });
-  if (upsertError)
-    throw new Error(
-      `Failed to upsert grant alert matches: ${upsertError.message}`,
-    );
+    if (error)
+      throw new Error(`Failed to upsert grant alert matches: ${error.message}`);
+    matched += rows.length;
+  }
 
-  return { matched: matchRows.length };
+  return { matched };
 }

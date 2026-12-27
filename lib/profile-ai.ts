@@ -445,8 +445,7 @@ function displayInsurance(v: z.infer<typeof InsuranceValueSchema>): string {
 }
 
 export type CoercedValue =
-  | { ok: true; value: unknown; display: string }
-  | { ok: false; reason: string };
+  { ok: true; value: unknown; display: string } | { ok: false; reason: string };
 
 /**
  * Parse the model's string value into the typed shape POST /api/profile
@@ -640,7 +639,7 @@ async function gatherDocumentChunks(orgId: string): Promise<{
     }
   }
   if (failures === EVIDENCE_QUERIES.length) {
-    notes.push("We couldn't search your evidence library this time.");
+    notes.push("We couldn't read your documents this time.");
   }
   return { chunks: [...byId.values()], notes };
 }
@@ -1007,12 +1006,12 @@ export async function draftProfileProposals(input: {
       }
     } catch {
       notes.push(
-        "The AI drafting step failed — any register results below still stand. Try again in a minute.",
+        "We couldn't read everything this time. Try again in a minute.",
       );
     }
   } else if (llmTargets.length > 0) {
     notes.push(
-      "Add documents to your evidence library or a website address to give the AI something to draft from.",
+      "Add a document, or your website under More details, then try again.",
     );
   }
 

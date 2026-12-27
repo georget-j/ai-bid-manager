@@ -1,3 +1,4 @@
+import { isGuest } from "@/lib/guest";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 import { requirePlan } from "@/lib/billing";
@@ -25,7 +26,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
     getAuthUser(),
   ]);
   // A customer needs to know who they're dealing with.
-  if (!orgId || !user || user.user_metadata?.is_guest === true) {
+  if (!orgId || !user || isGuest(user)) {
     return NextResponse.json(
       { error: "Create an account first, so the customer knows who you are." },
       { status: 401 },

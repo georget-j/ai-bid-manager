@@ -1,3 +1,4 @@
+import type { LocalOnly } from "@/lib/local-only";
 import type { OwnJobDetails } from "@/lib/own-jobs";
 
 export type ProcurementSourceName =
@@ -15,17 +16,20 @@ export type ProcurementStage =
 export type OpportunityStatus =
   "planned" | "active" | "closed" | "awarded" | "cancelled" | "unknown";
 
-export type BidPipelineStatus =
-  | "new-match"
-  | "reviewing"
-  | "bid"
-  | "no-bid"
-  | "in-progress"
-  | "awaiting-review"
-  | "submitted"
-  | "won"
-  | "lost"
-  | "archived";
+export const BID_STATUSES = [
+  "new-match",
+  "reviewing",
+  "bid",
+  "no-bid",
+  "in-progress",
+  "awaiting-review",
+  "submitted",
+  "won",
+  "lost",
+  "archived",
+] as const;
+
+export type BidPipelineStatus = (typeof BID_STATUSES)[number];
 
 export type RecommendedAction = "bid" | "maybe" | "do-not-bid" | "needs-review";
 
@@ -95,6 +99,9 @@ export interface NormalizedOpportunity {
   winners?: string[];
   howBought?: HowBought | null;
 
+  /** Null when anyone can bid. Missing when the source doesn't say. */
+  localOnly?: LocalOnly | null;
+
   frameworkFlag?: boolean;
   lots?: NormalizedLot[];
   documents?: NormalizedDocument[];
@@ -131,6 +138,10 @@ export interface OpportunityRow {
   winners?: string[] | null;
   how_bought?: HowBought | null;
   expected_at?: string | null;
+  /** Where a firm has to be based to bid. Empty when anyone can, null when not read. */
+  local_only?: string | null;
+  /** The buyer's own words for it. */
+  local_only_words?: string | null;
   /** The lots' names, kept by the database so lists can search them. */
   lot_titles?: string | null;
   documents: NormalizedDocument[] | null;

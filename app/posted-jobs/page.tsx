@@ -1,6 +1,10 @@
-import { redirect } from "next/navigation";
-import { getIsOperator } from "@/lib/admin-auth";
-import { CUSTOMER_KINDS, jobFacts, thingsToCheck } from "@/lib/posted-jobs";
+import { requireOperatorPage } from "@/lib/admin-auth";
+import {
+  CUSTOMER_KINDS,
+  isOver,
+  jobFacts,
+  thingsToCheck,
+} from "@/lib/posted-jobs";
 import { countOthersFrom, jobsToCheck } from "@/lib/posted-jobs-store";
 import { PRODUCT_NAME } from "@/lib/product";
 import { Decide } from "./Decide";
@@ -11,7 +15,7 @@ export const metadata = { title: `Jobs to check | ${PRODUCT_NAME}` };
 
 /** Operators read each job a customer posts before roofers see it. */
 export default async function PostedJobsPage() {
-  if (!(await getIsOperator())) redirect("/");
+  await requireOperatorPage("/posted-jobs");
   const rows = await Promise.all(
     (await jobsToCheck()).map(async (row) => ({
       row,
@@ -49,6 +53,12 @@ export default async function PostedJobsPage() {
                   <li key={w}>{w}</li>
                 ))}
               </ul>
+            )}
+            {isOver(row.prices_by) && (
+              <p style={{ color: "var(--warn)", marginBottom: 0 }}>
+                The date they wanted prices by has passed. If you show it to
+                roofers now, they get a week to reply.
+              </p>
             )}
             <dl className="facts" style={{ marginTop: 14 }}>
               <div>

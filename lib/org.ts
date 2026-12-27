@@ -1,6 +1,8 @@
+import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { getServiceSupabase } from "./supabase-service";
 import { getAuthUser } from "./supabase-server";
+import { isGuest } from "./guest";
 
 const isDemoMode =
   process.env.DEMO_MODE === "true" && process.env.NODE_ENV !== "production";
@@ -43,9 +45,11 @@ export async function requireOrgRole(
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (user.user_metadata?.is_guest === true && min !== "member") {
+  if (isGuest(user) && min !== "member") {
     return NextResponse.json(
-      { error: "Guest workspaces cannot manage organisation access" },
+      {
+        error: "Create an account first. Then you can add people to your firm.",
+      },
       { status: 403 },
     );
   }
@@ -55,23 +59,72 @@ export async function requireOrgRole(
   }
   if (ROLE_RANK[role] < ROLE_RANK[min]) {
     return NextResponse.json(
-      { error: "Forbidden — insufficient organisation role" },
+      { error: "Only an owner or an admin can do this. Ask one of them." },
       { status: 403 },
     );
   }
   return null;
 }
 
-/** Whether someone has been invited to a team and hasn't joined it yet. */
-export async function hasPendingInvite(email: string): Promise<boolean> {
+/**
+ * Whether someone with this role may give or take away another role. Only an
+ * owner decides who the owners are, or an admin could take the firm from them.
+ */
+export const canManageRole = (mine: OrgRole | null, theirs: OrgRole) =>
+  mine === "owner" || (mine === "admin" && theirs !== "owner");
+
+export const OWNERS_ONLY = "Only an owner can add, change or remove an owner.";
+
+export interface Invite {
+  id: string;
+  org_id: string;
+  role: OrgRole;
+}
+
+/**
+ * The invitation behind a link, if it is still open and was meant for this email.
+ * The link is the proof: anyone can type a colleague's address when signing up.
+ */
+export async function findInvite(
+  token: string,
+  email: string,
+): Promise<Invite | null> {
   const { data } = await getServiceSupabase()
     .from("org_invitations")
-    .select("id")
+    .select("id, org_id, role, email")
+    .eq("token", token)
     .eq("status", "pending")
-    .ilike("email", email)
     .gt("expires_at", new Date().toISOString())
-    .limit(1);
+    .maybeSingle();
+  return data?.email.toLowerCase() === email ? data : null;
+}
+
+/** Takes the invitation, so one link can't let two people in. */
+export async function claimInvite(invite: Invite): Promise<boolean> {
+  const { data, error } = await getServiceSupabase()
+    .from("org_invitations")
+    .update({ status: "accepted", accepted_at: new Date().toISOString() })
+    .eq("id", invite.id)
+    .eq("status", "pending")
+    .select("id");
+  if (error) throw new Error(`Invitation not claimed: ${error.message}`);
   return Boolean(data?.length);
+}
+
+/** Puts a new account in the firm that invited it. */
+export async function joinByInvite(
+  invite: Invite,
+  userId: string,
+  email: string,
+): Promise<void> {
+  if (!(await claimInvite(invite))) throw new Error("Invitation already used");
+  const { error } = await getServiceSupabase().from("org_memberships").insert({
+    org_id: invite.org_id,
+    user_id: userId,
+    email,
+    role: invite.role,
+  });
+  if (error) throw new Error(`Failed to join org: ${error.message}`);
 }
 
 /** Looks up the first org the user belongs to. */
@@ -121,73 +174,35 @@ export async function getOrCreateOrgForUser(
     return existing;
   }
 
-  // Real email users can accept a pending team invitation. Anonymous users skip
-  // this path because there is no verified email to match against an invite.
-  if (normalizedEmail) {
-    const { data: invite } = await supabase
-      .from("org_invitations")
-      .select("id, org_id, role")
-      .eq("status", "pending")
-      .ilike("email", normalizedEmail)
-      .gt("expires_at", new Date().toISOString())
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (invite) {
-      await supabase
-        .from("org_memberships")
-        .upsert(
-          {
-            org_id: invite.org_id,
-            user_id: userId,
-            email: normalizedEmail,
-            role: invite.role,
-          },
-          { onConflict: "org_id,user_id" },
-        );
-      await supabase
-        .from("org_invitations")
-        .update({ status: "accepted", accepted_at: new Date().toISOString() })
-        .eq("id", invite.id);
-      return invite.org_id;
-    }
-  }
-
-  const membershipEmail =
-    normalizedEmail ?? `guest-${userId}@anonymous.local`;
+  const membershipEmail = normalizedEmail ?? `guest-${userId}@anonymous.local`;
   const orgName = normalizedEmail ?? "Guest workspace";
 
-  // Email users get a readable email-based slug. Anonymous workspaces use the
-  // auth user UUID, which is already unique and avoids a schema migration.
-  const slug = normalizedEmail
-    ? normalizedEmail
-        .replace(/[^a-z0-9]/g, "-")
-        .replace(/-+/g, "-")
-        .replace(/^-|-$/g, "")
-    : `guest-${userId}`;
-
-  const { data: newOrg, error } = await supabase
-    .from("orgs")
-    .insert({ name: orgName, slug })
-    .select("id")
-    .single();
+  // Named after the account, not the email: two emails can look the same once
+  // the punctuation is gone. It also stops two sign-ins at once making two firms.
+  const insertOrg = (slug: string) =>
+    supabase.from("orgs").insert({ name: orgName, slug }).select("id").single();
+  let { data: newOrg, error } = await insertOrg(`firm-${userId}`);
+  if (error?.code === "23505") {
+    const madeMeanwhile = await getOrgIdForUser(userId);
+    if (madeMeanwhile) return madeMeanwhile;
+    // They have left the firm they started, so they need another.
+    ({ data: newOrg, error } = await insertOrg(`firm-${randomUUID()}`));
+  }
 
   if (error || !newOrg) {
     throw new Error(`Failed to create org: ${error?.message}`);
   }
 
-  await supabase
-    .from("org_memberships")
-    .upsert(
-      {
-        org_id: newOrg.id,
-        user_id: userId,
-        email: membershipEmail,
-        role: "owner",
-      },
-      { onConflict: "org_id,user_id" },
-    );
+  const { error: joinError } = await supabase.from("org_memberships").upsert(
+    {
+      org_id: newOrg.id,
+      user_id: userId,
+      email: membershipEmail,
+      role: "owner",
+    },
+    { onConflict: "org_id,user_id" },
+  );
+  if (joinError) throw new Error(`Failed to join org: ${joinError.message}`);
 
   return newOrg.id;
 }

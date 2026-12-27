@@ -1,3 +1,7 @@
+import { isRoofingAward, noticeUrl } from "@/lib/buyers-near";
+import { roofingFilter } from "@/lib/local-buyers";
+import { coreTitle } from "@/lib/procurement/duplicates";
+import { isRoofingTender } from "@/lib/response-preset";
 import { placeLabel } from "@/lib/procurement/places";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
@@ -21,7 +25,9 @@ export async function GET(_req: NextRequest, { params }: Params) {
   // Get this opportunity's buyer_name
   const { data: opp } = await supabase
     .from("opportunities")
-    .select("buyer_name, buyer_identifier, buyer_region, source_url, cpv_codes")
+    .select(
+      "title, description, buyer_name, buyer_identifier, buyer_region, source_url, cpv_codes",
+    )
     .eq("id", opportunityId)
     .or(visibleTo(orgId))
     .maybeSingle();
@@ -30,19 +36,30 @@ export async function GET(_req: NextRequest, { params }: Params) {
     return NextResponse.json({ opportunities: [], stats: null });
   }
 
-  // All opportunities from the same buyer (excluding current)
-  const { data: related } = await supabase
+  // What else the same buyer has asked for. A roofer only wants the roofing work.
+  const roofing = isRoofingTender(opp);
+  let query = supabase
     .from("opportunities")
     .select(
-      "id, title, status, procurement_stage, value_amount, value_currency, deadline_at, published_at, source_url, cpv_codes",
+      "id, title, lot_titles, status, procurement_stage, value_amount, value_currency, deadline_at, published_at, source_name, source_notice_id, source_url, cpv_codes",
     )
     .eq("buyer_name", opp.buyer_name)
     .neq("id", opportunityId)
     .is("added_by_org_id", null)
+    .is("replaced_by", null);
+  if (roofing) query = query.or(roofingFilter());
+  const { data: related } = await query
     .order("published_at", { ascending: false })
     .limit(50);
 
-  const all = related ?? [];
+  // The same job can be on two sites, or published twice.
+  const seen = new Set([coreTitle(opp.title)]);
+  const all = (related ?? []).filter((o) => {
+    const title = coreTitle(o.title);
+    if (seen.has(title) || (roofing && !isRoofingAward(o))) return false;
+    seen.add(title);
+    return true;
+  });
 
   const stats = {
     total: all.length,
@@ -82,8 +99,11 @@ export async function GET(_req: NextRequest, { params }: Params) {
       source_url: opp.source_url,
       cpv_codes: opp.cpv_codes,
     },
+    roofing,
     stats,
     // Last 6 recent tenders for the table
-    opportunities: all.slice(0, 6),
+    opportunities: all
+      .slice(0, 6)
+      .map((o) => ({ ...o, source_url: noticeUrl(o) })),
   });
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { DateChangeSchema } from "@/lib/bid-date-form";
-import { DATE_COLUMNS } from "@/lib/bid-dates-store";
+import { DATE_COLUMNS, jobOrderWith } from "@/lib/bid-dates-store";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
 
@@ -24,6 +24,10 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Pick a date." }, { status: 400 });
   }
   const { done, ...fields } = parsed.data;
+  if (fields.on_date) {
+    const order = await jobOrderWith(orgId, id, [{ ...fields, id: dateId }]);
+    if (order) return NextResponse.json({ error: order }, { status: 400 });
+  }
   const now = new Date().toISOString();
   // Ticking it off isn't a change to the date, so the tender can still update it.
   const changed = Object.keys(fields).length > 0;

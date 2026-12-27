@@ -9,14 +9,19 @@ export interface SavedAnswer {
   updated_at: string;
 }
 
+export type AnswerChange =
+  | { ai_draft?: string; answer_status: string }
+  /** From the person checking the bid. */
+  | { signed_off: true }
+  | { sent_back_note: string };
+
 export type SaveResult<T> =
-  | { ok: true; question: T }
-  | { ok: false; error: string; conflict?: T };
+  { ok: true; question: T } | { ok: false; error: string; conflict?: T };
 
 export async function saveAnswer<T extends SavedAnswer>(
   opportunityId: string,
   question: T,
-  change: { ai_draft?: string; answer_status: string },
+  change: AnswerChange,
 ): Promise<SaveResult<T>> {
   const failed = {
     ok: false as const,
@@ -48,6 +53,47 @@ export async function saveAnswer<T extends SavedAnswer>(
   } catch {
     return failed;
   }
+}
+
+/** Asks before an answer over the buyer's limit is marked as done. */
+export function OverLimitNotice({
+  limit,
+  saving,
+  onShorten,
+  onSend,
+}: {
+  /** "500 words" */
+  limit: string | null;
+  saving: boolean;
+  onShorten: () => void;
+  onSend: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      style={{
+        padding: "12px 14px",
+        background: "var(--warn-tint)",
+        border: "1px solid #fcd34d",
+        borderRadius: "var(--r-sm)",
+        fontSize: 15,
+        margin: "10px 0",
+      }}
+    >
+      <p style={{ margin: "0 0 10px" }}>
+        <strong>This is over the buyer&apos;s limit of {limit}.</strong> They
+        may not read past it, or may not count the answer at all.
+      </p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button className="btn primary" onClick={onShorten}>
+          Shorten it
+        </button>
+        <button className="btn" onClick={onSend} disabled={saving}>
+          {saving ? "Saving…" : "Mark as done anyway"}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 /** Shows the colleague's version and lets the person choose. */

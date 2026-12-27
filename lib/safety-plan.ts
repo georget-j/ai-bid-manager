@@ -572,6 +572,10 @@ export function planGaps(plan: SafetyPlan): string[] {
     !plan.work.length && "Pick the kind of work.",
     !plan.in_charge.trim() && "Say who is in charge on site.",
     !plan.start_date && "Add the start date.",
+    plan.start_date &&
+      plan.finish_date &&
+      plan.finish_date < plan.start_date &&
+      "The finish date is before the start date.",
     !plan.toilets.trim() && "Say where people can use a toilet and wash.",
     !plan.hospital.trim() && "Add the nearest A&E.",
     ...(plan.work.length

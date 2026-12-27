@@ -393,7 +393,7 @@ describe("what the email says", () => {
     const { text } = message([
       tender("1", { deadline_at: "2027-01-12T12:00:00Z" }),
     ]);
-    expect(text).toContain("Closes in 3 days, Tue 12 January");
+    expect(text).toContain("Closes in 2 days, Tue 12 January");
   });
 
   it("shows a buyer's title as text, never as a page", () => {

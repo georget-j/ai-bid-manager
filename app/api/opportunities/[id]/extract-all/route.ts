@@ -8,7 +8,10 @@ import { extractTender, MAX_DOCUMENT_CHARS } from "@/lib/rfp-extract";
 import { toTenderDate } from "@/lib/bid-dates";
 import { saveTenderDates } from "@/lib/bid-dates-store";
 import { limitPassages } from "@/lib/answer-limits";
+import { mergeRequirements } from "@/lib/merge-requirements";
+import { settleMustHaves } from "@/lib/must-haves-store";
 import {
+  dropRepeatedInstructions,
   questionKey,
   saveQuestions,
   toQuestionFields,
@@ -28,6 +31,8 @@ interface Params {
 const MAX_DOCS = 12;
 const EXTRACT_CONCURRENCY = 4;
 const MAX_RULES_CHARS = 12_000;
+/** Everything but saving has to be done by now, to finish inside maxDuration. */
+const READ_BY_MS = 52_000;
 
 const DESCRIPTION_LABEL = "Opportunity description";
 
@@ -63,6 +68,7 @@ export async function POST(_request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const startedAt = Date.now();
   const { id: opportunityId } = await params;
   const opp = await getOpportunity(opportunityId);
   if (!opp) {
@@ -156,15 +162,19 @@ export async function POST(_request: NextRequest, { params }: Params) {
 
   // 4. Merge + dedup by normalized question text (first source wins provenance).
   const seen = new Set<string>();
-  const extracted: QuestionFields[] = [];
+  const found: QuestionFields[] = [];
   for (const { src, questions } of perSource) {
     for (const q of questions ?? []) {
       const key = questionKey(q.text);
       if (!key || seen.has(key)) continue;
       seen.add(key);
-      extracted.push(toQuestionFields(q, src, extracted.length));
+      found.push(toQuestionFields(q, src, found.length));
     }
   }
+  const extracted = await mergeRequirements(
+    dropRepeatedInstructions(found),
+    READ_BY_MS - (Date.now() - startedAt),
+  );
 
   // Dates are worth keeping even when the notice asks no questions yet.
   const dates = perSource.flatMap(({ src, dates: read }) =>
@@ -217,6 +227,10 @@ export async function POST(_request: NextRequest, { params }: Params) {
       { unreadSources: new Set(unread.map((r) => r.src.label)) },
     );
     await markBidStarted(opportunityId, orgId);
+    // The page does this too, so a failure here only delays it.
+    await settleMustHaves(orgId, opportunityId).catch((err) =>
+      console.error("[must-haves]", err),
+    );
     return NextResponse.json({
       counts,
       sources: sources.map((s) => s.label),

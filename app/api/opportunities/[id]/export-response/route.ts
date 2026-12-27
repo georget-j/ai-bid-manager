@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getBidTeam } from "@/lib/bid-team-store";
 import { getRequestOrgId } from "@/lib/org";
 import { visibleTo } from "@/lib/own-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -14,6 +15,7 @@ import { photosFor } from "@/lib/job-photos";
 import { getDocTheme, getSupplierPack } from "@/lib/supplier-pack/data";
 import { pickJobs } from "@/lib/supplier-pack/facts";
 import { requirePlan } from "@/lib/billing";
+import { checkBeforeSending } from "@/lib/send-check";
 
 interface Params {
   params: Promise<{ id: string }>;
@@ -66,7 +68,7 @@ export async function GET(request: NextRequest, { params }: Params) {
       supabase
         .from("opportunity_questions")
         .select(
-          "id, question_text, section_ref, source_document, question_class, sort_order, word_limit, page_limit, char_limit, weighting, ai_draft, answer_status, is_mandatory",
+          "id, question_text, section_ref, source_document, question_class, sort_order, word_limit, page_limit, char_limit, weighting, ai_draft, answer_status, is_mandatory, signed_off_at, sent_back_note",
         )
         .eq("opportunity_id", opportunityId)
         .eq("org_id", orgId)
@@ -100,20 +102,40 @@ export async function GET(request: NextRequest, { params }: Params) {
     );
   }
 
-  // Approved-only export is gated on every mandatory item being approved.
+  // The one to send needs every must-have done, and something in it.
   if (approvedOnly) {
-    const mandatoryUnapproved = questions.filter(
-      (q) =>
-        q.is_mandatory &&
-        q.question_class !== "guidance" &&
-        q.answer_status !== "approved",
-    );
+    const team = await getBidTeam(orgId, opportunityId);
+    const {
+      mustFinish: mandatoryUnapproved,
+      unsigned,
+      empty,
+    } = checkBeforeSending(questions, team?.checker ?? null);
     if (mandatoryUnapproved.length > 0) {
       return NextResponse.json(
         {
           error: "mandatory-unapproved",
           message: `${mandatoryUnapproved.length} mandatory item(s) are not yet approved.`,
           items: mandatoryUnapproved.map((q) => q.question_text),
+        },
+        { status: 409 },
+      );
+    }
+    if (unsigned.length > 0) {
+      return NextResponse.json(
+        {
+          error: "not-signed-off",
+          message: `${unsigned.length} answer(s) still need signing off.`,
+          items: unsigned.map((q) => q.question_text),
+        },
+        { status: 409 },
+      );
+    }
+    if (empty) {
+      return NextResponse.json(
+        {
+          error: "nothing-done",
+          message:
+            "No answers are marked as done yet, so there's nothing to send.",
         },
         { status: 409 },
       );

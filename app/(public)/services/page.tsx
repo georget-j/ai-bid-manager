@@ -1,15 +1,15 @@
 import Link from "next/link";
+import { PRODUCT_NAME } from "@/lib/product";
 
 export const metadata = {
-  title: "Services — UK Bid Intelligence",
-  description:
-    "What UK Bid Intelligence does: opportunity discovery, bid scoring, compliance matrices, and AI-drafted RFP responses.",
+  title: `Services | ${PRODUCT_NAME}`,
+  description: `What ${PRODUCT_NAME} does: opportunity discovery, bid scoring, compliance matrices, and AI-drafted RFP responses.`,
 };
 
 const SERVICES = [
   {
     title: "Opportunity discovery",
-    body: "Automated ingestion from Find a Tender, Contracts Finder, Public Contracts Scotland, and Sell2Wales. New notices are stored raw before normalisation. Duplicate processing is prevented by content hash.",
+    body: "Automated ingestion from Find a Tender, Contracts Finder and Public Contracts Scotland. New notices are stored raw before normalisation. Duplicate processing is prevented by content hash.",
     detail: [
       "OCDS-format normalisation",
       "Full audit trail of raw payloads",
@@ -119,9 +119,8 @@ export default function ServicesPage() {
             maxWidth: 540,
           }}
         >
-          UK Bid Intelligence combines procurement data, AI generation, and
-          human review into a single platform. Here is what each capability
-          does.
+          {PRODUCT_NAME} combines procurement data, AI generation, and human
+          review into a single platform. Here is what each capability does.
         </p>
       </div>
 

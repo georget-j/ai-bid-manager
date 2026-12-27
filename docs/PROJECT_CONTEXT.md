@@ -98,11 +98,13 @@ Pushing to `main` deploys to production.
 | Look of every Word file, and branding      | `lib/docx-kit.ts`, `lib/brand.ts`                                                         |
 | Must-haves: does the firm fall short       | `lib/must-haves.ts`                                                                       |
 | Site visits, question deadlines, calendar  | `lib/bid-dates.ts`, `lib/calendar.ts`                                                     |
+| Sharing a bid: who writes, who signs off   | `lib/bid-team.ts`, `lib/bid-team-store.ts`, `app/opportunities/[id]/rfp/TeamShare.tsx`    |
 | After the bid: won, lost and why           | `lib/bid-results.ts`, `app/opportunities/[id]/BidOutcome.tsx`                             |
 | Buildings given repair money               | `lib/repair-grants/`, shown on `/local-buyers`. See `docs/SOURCE_CATALOG.md`              |
 | Jobs customers post, and roofers' prices   | `lib/posted-jobs.ts`, `lib/posted-jobs-store.ts`, `app/(public)/post-a-job/`, `my-job/`   |
 | Drafting answers from evidence             | `lib/retrieval.ts`, `lib/generation.ts`                                                   |
 | AI model names                             | `lib/openai.ts`                                                                           |
+| Signing in, guests, accounts               | `lib/session.ts`, `lib/sign-in.ts`, `lib/guest.ts`, `app/login/`, `app/account/`          |
 | Database                                   | `supabase/migrations/`, applied on merge                                                  |
 
 ### Rules that aren't obvious from the code
@@ -131,7 +133,8 @@ Pushing to `main` deploys to production.
   first four menu items, then More.
 - The product's name is in `lib/product.ts`.
 - Getting a buyer's questions puts the tender on My bids (`markBidStarted`). It
-  never moves a bid backwards.
+  never moves a bid backwards. Taking one off moves its row to `removed_bids`, and
+  adding the tender again brings it back as it was.
 - A job a firm adds itself is a row in `opportunities` with `added_by_org_id` set,
   and is private to that firm. Read one tender with `getOpportunity`, which checks.
   Any other query on that table must filter `added_by_org_id is null`, or use
@@ -139,7 +142,7 @@ Pushing to `main` deploys to production.
 - A customer can post a job at `/post-a-job` with no account. The secret in their
   `/my-job/` link is the way back, and only its hash is stored. An operator reads each
   job at `/posted-jobs` before roofers see it. Operators are the accounts listed in the
-  `admin_users` table, added by hand. `ADMIN_EMAILS` only says who gets source warnings.
+  `admin_users` table, added by hand, and they need a phone code. `ADMIN_EMAILS` only says who gets source warnings.
 - A posted job that is approved gets a row in `opportunities` with the same id, which
   every firm can read. Never put the customer's name, address, full postcode or contact
   details in it. They stay in `posted_jobs`, and one firm sees them once the customer
@@ -148,6 +151,8 @@ Pushing to `main` deploys to production.
   account with a firm's name, and calls `requirePlan`.
 - Prices for schools and public bodies stay hidden from them until the deadline.
   Schools [must not open bids early](https://www.gov.uk/guidance/buying-procedures-and-procurement-law-for-schools/buying-high-value-things-under-the-eu-procurement-threshold).
+  Once they have seen a price, they can't give roofers another week.
+- A job approved after its date for prices gets a week from that day.
 - Nothing about a roofer is checked, so never call one vetted or approved.
 - Nothing emails the customer or the roofer about a posted job yet. Both look at the site.
 - A quote and a safety plan are typed or ticked by the firm, with no AI and nothing
@@ -159,6 +164,11 @@ Pushing to `main` deploys to production.
   Stripe each time, so there is no webhook. A new download route must call
   `requirePlan`.
 - Signing up turns a guest's account into the new one, so their work comes along.
+- Read `docs/SIGN_IN.md` before touching sign-in, guests, admins or `middleware.ts`.
+  Get the signed-in person from `getAuthUser`, which says nobody until they have given
+  every proof they owe, and tell guests with `isGuest`, never from `user_metadata`.
+- The database answers only to the service role. A new table needs row security on and
+  no grants to `anon` or `authenticated`. The browser never queries it.
 - API routes use the service role, which bypasses row-level security. Every query
   on business data must filter by `getRequestOrgId()`.
 - Merging to `main` also runs new migrations on the live database. Read
@@ -167,6 +177,13 @@ Pushing to `main` deploys to production.
   unless the bid is for a client. The AI never states a price, makes a promise or
   signs anything: the firm does. It marks what it doesn't know as `[ADD: …]`, and
   an answer with one of those can't be approved.
+- Each `[ADD: …]` gets its own box on the answer card (`lib/answer-gaps.ts`), so its words
+  have to make sense on their own.
+- A requirement that only asks the firm to have something is answered from the must-haves
+  (`lib/must-haves-store.ts`), and taken back if the firm says it doesn't have it. It never
+  touches words the firm wrote.
+- `opportunities.local_only` is where a firm has to be based to bid. Empty means the notice
+  was read and anyone can, and null that it hasn't been read (`lib/procurement/fill-in.ts`).
 - Every AI feature uses `CHAT_MODEL` in `lib/openai.ts`. When changing it, run a
   real tender through it and read the answers. OpenAI switches `gpt-4o-mini` off
   on 14 January 2027, so don't go back to it.
@@ -198,10 +215,26 @@ Pushing to `main` deploys to production.
   bid it writes for a client.
 - "Download to send" is the Word file for the buyer. Notes, counts, sources and
   labels go in the working copy only. A form the firm uploaded follows the same
-  rule, and can't be sent while an answer still has an `[ADD: …]`.
+  rule, and can't be sent while an answer still has an `[ADD: …]`. What it would leave
+  out is worked out in `lib/send-check.ts` and shown above the button: scored questions
+  aren't must-haves, so the must-have count alone doesn't say a bid is finished.
+- Sharing a bid only shows for firms of two or more: `getBidTeam` is null for one
+  person. Giving someone a question tells the others who has it and stops nobody else
+  answering it. Nothing is emailed: Home and My bids say what each person has to do.
+- Signing off is optional for each bid (`bid_pipeline.checked_by`). When it's on, the
+  document to send waits for every finished answer to be signed off. A database trigger
+  takes the sign-off away when the words change. If the person checking leaves the
+  firm, the bid goes back to needing nobody. Forms uploaded on `/responses` have none
+  of this.
+- Accounts have no name, so colleagues are called what their email address suggests.
+- What someone types into an answer is kept in their browser until they save, cancel or
+  sign out (`lib/unsaved-answers.ts`).
+- An answer over the buyer's limit can be marked as done only by a person who has been
+  told. Page limits are an estimate, so it isn't refused.
 - A buyer's limit is words, characters or pages (`lib/answer-limits.ts`), and the
   weighting is kept as the buyer wrote it. Limits and scores often sit in another
-  file, so those passages are passed along when the questions are pulled out.
+  file, so those passages are passed along when the questions are pulled out. The model
+  sometimes makes items from them, which `isFromRules` drops.
 - Drafts read the buyer's own documents (`lib/tender-context.ts`) for facts about
   the job. They are never evidence about the firm and are never cited.
 - Saving an answer sends the `updated_at` it was opened with. If a colleague saved

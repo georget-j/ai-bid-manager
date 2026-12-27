@@ -105,6 +105,40 @@ export function isRewording(a: string, b: string): boolean {
   return la === lb && all.size > 0 && shared / all.size >= 0.8;
 }
 
+/**
+ * Buyers put the same instruction in the notice and in each document. Listing it
+ * once is enough, in its fullest wording. Questions are left alone: two that look
+ * alike can be about different roofs.
+ */
+export function dropRepeatedInstructions<
+  T extends Pick<QuestionFields, "question_text" | "question_class">,
+>(items: T[]): T[] {
+  const plain = (q: T) =>
+    ` ${(q.question_text.toLowerCase().match(/[a-z0-9]+/g) ?? []).join(" ")} `;
+  let kept: T[] = [];
+  for (const item of items) {
+    const same =
+      item.question_class === "guidance"
+        ? kept.filter(
+            (k) =>
+              k.question_class === "guidance" &&
+              (plain(k).includes(plain(item)) ||
+                plain(item).includes(plain(k)) ||
+                isRewording(k.question_text, item.question_text)),
+          )
+        : [];
+    if (same.some((k) => plain(k).length >= plain(item).length)) continue;
+    // One that says it all takes the place of those that say part of it.
+    kept =
+      same.length > 0
+        ? kept.flatMap((k) =>
+            k === same[0] ? [item] : same.includes(k) ? [] : [k],
+          )
+        : [...kept, item];
+  }
+  return kept;
+}
+
 function hasWork(q: ExistingQuestion): boolean {
   return Boolean(q.ai_draft?.trim()) || q.answer_status === "approved";
 }

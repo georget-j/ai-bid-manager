@@ -1,16 +1,16 @@
 import Link from "next/link";
+import { PRODUCT_NAME } from "@/lib/product";
 
 export const metadata = {
-  title: "The full platform — UK Bid Intelligence",
-  description:
-    "Learn how UK Bid Intelligence helps you find, qualify, and respond to public-sector tenders.",
+  title: `The full platform | ${PRODUCT_NAME}`,
+  description: `Learn how ${PRODUCT_NAME} helps you find, qualify, and respond to public-sector tenders.`,
 };
 
 const STEPS = [
   {
     number: "01",
     title: "Connect procurement sources",
-    body: "Link your account to Find a Tender, Contracts Finder, Public Contracts Scotland, and Sell2Wales. The platform ingests live notices automatically and stores raw payloads for a full audit trail.",
+    body: "Link your account to Find a Tender, Contracts Finder and Public Contracts Scotland. The platform ingests live notices automatically and stores raw payloads for a full audit trail.",
   },
   {
     number: "02",
@@ -64,8 +64,8 @@ export default function PlatformPage() {
             maxWidth: 540,
           }}
         >
-          UK Bid Intelligence combines procurement data feeds, an AI scoring
-          engine, and your company knowledge base into a single workflow for UK
+          {PRODUCT_NAME} combines procurement data feeds, an AI scoring engine,
+          and your company knowledge base into a single workflow for UK
           public-sector bidding.
         </p>
       </div>

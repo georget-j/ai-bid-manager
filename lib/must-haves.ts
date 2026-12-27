@@ -49,12 +49,16 @@ export interface CheckedMustHave {
   key: string;
   /** The item in the tender it came from, where the firm's answer is kept. */
   questionId: string;
+  /** The same thing asked for twice has the same group. */
+  group: string;
   label: string;
   status: MustHaveStatus;
   detail: string | null;
   /** What the firm told us, when it has. */
   answer: "yes" | "no" | null;
 }
+
+type Answered = { answer: "yes" | "no"; key: string; questionId: string };
 
 type Firm = Pick<
   OrganisationProfileRow,
@@ -159,6 +163,12 @@ function labelOf(m: MustHave): string {
       : names;
   }
   return m.label;
+}
+
+/** Must-haves in the same group are the same thing asked for twice. */
+function groupOf(m: MustHave, key: string): string {
+  if (m.kind === "other") return `other|${plain(m.label)}`;
+  return m.kind === "accreditation" ? key : m.kind;
 }
 
 const GET_LATER = "They accept having it in place by the start of the work.";
@@ -268,22 +278,30 @@ export function checkMustHaves(
   // The notice and the documents often repeat one another. When they ask for
   // different amounts, the higher one counts.
   const kept = new Map<string, (typeof all)[number]>();
+  const answers = new Map<string, Answered>();
   for (const item of all) {
     const { m, row, key } = item;
-    const group =
-      m.kind === "other"
-        ? `other|${plain(m.label)}`
-        : m.kind === "accreditation"
-          ? key
-          : m.kind;
+    const group = groupOf(m, key);
     const same = kept.get(group);
     if (!same || (m.amount ?? 0) > (same.m.amount ?? 0)) kept.set(group, item);
+    // Asked twice, answered once: the answer counts whichever one it was given on.
+    const answer = row.must_answers?.[key];
+    const asked = `${group}|${m.amount ?? "any"}`;
+    if (answer && !answers.has(asked)) {
+      answers.set(asked, { answer, key, questionId: row.id });
+    }
   }
 
-  return [...kept.values()]
-    .map(({ row, m, key }): CheckedMustHave => {
-      const base = { key, questionId: row.id, label: labelOf(m) };
-      const answer = row.must_answers?.[key] ?? null;
+  return [...kept]
+    .map(([group, { row, m, key }]): CheckedMustHave => {
+      const given = answers.get(`${group}|${m.amount ?? "any"}`);
+      const base = {
+        key: given?.key ?? key,
+        questionId: given?.questionId ?? row.id,
+        group,
+        label: labelOf(m),
+      };
+      const answer = given?.answer ?? null;
       if (answer === "yes") {
         return { ...base, answer, status: "meets", detail: "You said yes." };
       }
@@ -304,6 +322,57 @@ export function checkMustHaves(
       return { ...base, answer, ...verdict };
     })
     .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
+}
+
+/** A requirement in these words wants more than "we have it". */
+const WANTS_MORE =
+  /\b(?:provide|describe|give|list|state|submit|attach|supply|enclose|include|details?|evidence|proof|cop(?:y|ies)|examples?|references?|demonstrate|show|how|explain|complete|name|which)\b/i;
+const MAX_PLAIN_REQUIREMENT = 240;
+
+/** What the buyer reads for a must-have the firm has. Null when it isn't plain. */
+function statementFor(m: MustHave): string | null {
+  const cover = COVER[m.kind];
+  if (cover) {
+    return m.amount
+      ? `We hold ${cover} of at least ${pounds(m.amount)}.`
+      : `We hold ${cover}.`;
+  }
+  if (m.kind === "turnover") {
+    return m.amount
+      ? `Our annual turnover is at least ${pounds(m.amount)}.`
+      : null;
+  }
+  const label = m.label.trim().replace(/[.\s]+$/, "");
+  return label ? `We confirm that we meet this requirement: ${label}.` : null;
+}
+
+/** The reply to a requirement that only asks the firm to have something. */
+export function requirementStatement(row: {
+  question_text: string;
+  must_haves?: MustHave[] | null;
+}): string | null {
+  const wanted = row.must_haves ?? [];
+  if (
+    wanted.length === 0 ||
+    row.question_text.length > MAX_PLAIN_REQUIREMENT ||
+    WANTS_MORE.test(row.question_text)
+  ) {
+    return null;
+  }
+  const lines = wanted.map(statementFor);
+  return lines.includes(null) ? null : [...new Set(lines)].join(" ");
+}
+
+/** Does the firm have everything this one asks for? */
+export function meetsAll(row: MustHaveRow, items: CheckedMustHave[]): boolean {
+  const met = new Set(
+    items.filter((i) => i.status === "meets").map((i) => i.group),
+  );
+  const wanted = row.must_haves ?? [];
+  return (
+    wanted.length > 0 &&
+    wanted.every((m, i) => met.has(groupOf(m, keyOf(m, i))))
+  );
 }
 
 /** "You meet 3 of 9 must-haves. 1 falls short. 5 to check." */

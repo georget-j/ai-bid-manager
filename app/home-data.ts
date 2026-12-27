@@ -8,7 +8,7 @@
 import { POSTED_JOB_SOURCE } from "@/lib/posted-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { getRequestOrgId } from "@/lib/org";
-import { getIsOperator } from "@/lib/admin-auth";
+import { isOperatorAccount } from "@/lib/admin-auth";
 import {
   getOrgProfile,
   listCandidatesForProfile,
@@ -31,8 +31,9 @@ import {
   ukDay,
   type NextDate,
 } from "@/lib/bid-dates";
+import { getMyTasks } from "@/lib/bid-team-store";
 import { getBidDates } from "@/lib/bid-dates-store";
-import { byDeadline, daysUntil } from "@/lib/dates";
+import { byDeadline, daysUntil, jobDaysLeft } from "@/lib/dates";
 import {
   buildSetupFlow,
   missingBasics,
@@ -60,6 +61,8 @@ export interface RecommendedItem {
   action: RecommendedAction;
   /** One plain-English reason it matched. */
   reason: string | null;
+  /** Where a firm has to be based to bid, when it matters. */
+  localOnly: string | null;
   href: string;
 }
 
@@ -72,6 +75,8 @@ export interface CurrentBid {
   /** A site visit or the like that comes before the deadline. */
   next: NextDate | null;
   won: boolean;
+  /** What the signed-in person has to do on it, where a team shares it. */
+  tasks?: string;
   /** Its answers are written on the job's own page. */
   onJobPage?: boolean;
 }
@@ -84,6 +89,8 @@ export interface ClosingItem {
   deadlineAt: string;
   daysLeft: number;
   href: string;
+  /** Where a firm has to be based to bid, when it matters. */
+  localOnly?: string | null;
 }
 
 export interface SourceStatus {
@@ -144,15 +151,15 @@ async function tenderRecommendations(
       (s) =>
         s.result.relevant &&
         s.result.leftOut === null &&
-        s.result.fitScore > 0 &&
+        s.result.recommendedAction !== "do-not-bid" &&
         !inPipeline.has(s.opp.id) &&
-        (s.opp.deadline_at == null || daysUntil(s.opp.deadline_at) >= 0),
+        (s.opp.deadline_at == null || jobDaysLeft(s.opp.deadline_at) >= 0),
     )
     .sort((a, b) => {
       if (b.result.fitScore !== a.result.fitScore)
         return b.result.fitScore - a.result.fitScore;
-      const ad = a.opp.deadline_at ? daysUntil(a.opp.deadline_at) : Infinity;
-      const bd = b.opp.deadline_at ? daysUntil(b.opp.deadline_at) : Infinity;
+      const ad = a.opp.deadline_at ? jobDaysLeft(a.opp.deadline_at) : Infinity;
+      const bd = b.opp.deadline_at ? jobDaysLeft(b.opp.deadline_at) : Infinity;
       return ad - bd;
     })
     .slice(0, RECS_TOP)
@@ -163,6 +170,7 @@ async function tenderRecommendations(
       deadlineAt: opp.deadline_at,
       action: result.recommendedAction,
       reason: result.reasons[0] ?? null,
+      localOnly: opp.local_only || null,
       href: `/opportunities/${opp.id}`,
     }));
 }
@@ -183,10 +191,11 @@ async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
     .in("status", ["in-progress", "awaiting-review", "won"]);
   if (error) throw new Error(`Failed to load bids: ${error.message}`);
 
-  const dates = await getBidDates(
-    orgId,
-    (data ?? []).map((row) => row.opportunity_id as string),
-  ).catch(() => null);
+  const ids = (data ?? []).map((row) => row.opportunity_id as string);
+  const [dates, tasks] = await Promise.all([
+    getBidDates(orgId, ids).catch(() => null),
+    getMyTasks(orgId, ids).catch(() => null),
+  ]);
   const today = ukDay();
 
   const won = (data ?? [])
@@ -221,7 +230,7 @@ async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
         ? row.opportunity[0]
         : row.opportunity;
       if (!o) return [];
-      const daysLeft = o.deadline_at ? daysUntil(o.deadline_at) : null;
+      const daysLeft = o.deadline_at ? jobDaysLeft(o.deadline_at) : null;
       if (daysLeft !== null && daysLeft < 0) return [];
       return [
         {
@@ -232,15 +241,19 @@ async function bidsInProgress(orgId: string): Promise<CurrentBid[]> {
           deadline: o.deadline_at as string | null,
           next: nextDate(dates?.get(row.opportunity_id as string) ?? [], today),
           won: false,
+          tasks: tasks?.get(row.opportunity_id as string),
           onJobPage: o.source_name === POSTED_JOB_SOURCE,
         },
       ];
     })
-    .sort((a, b) =>
-      byDeadline(
-        nextMoment(a.deadline, a.next),
-        nextMoment(b.deadline, b.next),
-      ),
+    .sort(
+      (a, b) =>
+        // Only a few fit, so the ones waiting for this person come first.
+        Number(Boolean(b.tasks)) - Number(Boolean(a.tasks)) ||
+        byDeadline(
+          nextMoment(a.deadline, a.next),
+          nextMoment(b.deadline, b.next),
+        ),
     )
     .slice(0, RECS_TOP);
 
@@ -299,7 +312,8 @@ async function openRoofingTenders(
               title: t.title,
               from: t.buyer_name,
               deadlineAt: t.deadline_at,
-              daysLeft: daysUntil(t.deadline_at),
+              daysLeft: jobDaysLeft(t.deadline_at),
+              localOnly: t.local_only || null,
               href: `/opportunities/${t.id}`,
             },
           ]
@@ -380,7 +394,7 @@ async function sourceStatuses(): Promise<SourceStatus[]> {
 export async function getHomeData(): Promise<HomeData> {
   const [orgId, isOperator] = await Promise.all([
     getRequestOrgId().catch(() => null),
-    getIsOperator().catch(() => false),
+    isOperatorAccount().catch(() => false),
   ]);
 
   // The profile gates the recommendations, so resolve it first.

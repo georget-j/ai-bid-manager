@@ -158,7 +158,7 @@ export function OpportunityInsights({
                   marginBottom: 4,
                 }}
               >
-                Feasibility
+                Is it realistic?
               </div>
               <p
                 style={{
@@ -185,7 +185,7 @@ export function OpportunityInsights({
                   marginBottom: 6,
                 }}
               >
-                What a bidder must address
+                What you&apos;d need to show
               </div>
               <ul
                 style={{

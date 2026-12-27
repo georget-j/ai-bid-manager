@@ -1,12 +1,15 @@
 import { placeLabel } from "@/lib/procurement/places";
 import Link from "next/link";
 import { getServiceSupabase } from "@/lib/supabase";
+import { PRODUCT_NAME } from "@/lib/product";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Buyers — UK Bid Intelligence",
+  title: `Buyers | ${PRODUCT_NAME}`,
 };
+
+const MAX_BUYERS = 200;
 
 type BuyerRow = {
   buyer_name: string;
@@ -19,15 +22,19 @@ type BuyerRow = {
   last_seen: string | null;
 };
 
-async function getBuyerStats(): Promise<BuyerRow[]> {
+/** Null when the totals couldn't be loaded. */
+async function getBuyerStats(): Promise<BuyerRow[] | null> {
   const supabase = getServiceSupabase();
-  // Aggregated in SQL (migration 047) — accurate across the whole catalog, not the
-  // first 2000 rows.
-  const { data } = await supabase.rpc("buyer_aggregates", { p_limit: 200 });
-  if (!data) return [];
+  const { data, error } = await supabase.rpc("buyer_aggregates", {
+    p_limit: MAX_BUYERS,
+  });
+  if (error) {
+    console.error("[buyers]", error.message);
+    return null;
+  }
 
   return (
-    data as Array<{
+    (data ?? []) as Array<{
       buyer_name: string;
       buyer_region: string | null;
       opp_count: number | string;
@@ -67,7 +74,8 @@ function fmtDate(iso: string | null): string {
 }
 
 export default async function BuyersPage() {
-  const buyers = await getBuyerStats();
+  const stats = await getBuyerStats();
+  const buyers = stats ?? [];
   const isEmpty = buyers.length === 0;
   const maxCount = Math.max(...buyers.map((b) => b.opp_count), 1);
 
@@ -82,9 +90,9 @@ export default async function BuyersPage() {
           Public sector <em>buyers</em>
         </h1>
         <p className="subtitle">
-          {isEmpty
-            ? "Build intelligence on the buyers who publish opportunities relevant to your organisation. Connect a source and run a sync to start."
-            : `${buyers.length.toLocaleString()} buyer${buyers.length !== 1 ? "s" : ""} indexed across all procurement sources.`}
+          {buyers.length === MAX_BUYERS
+            ? `The ${MAX_BUYERS} public buyers who advertise the most work. Pick one to see what they buy.`
+            : "Public buyers and the work they advertise. Pick one to see what they buy."}
         </p>
       </div>
 
@@ -134,7 +142,7 @@ export default async function BuyersPage() {
               maxWidth: 440,
             }}
           >
-            No buyers indexed yet.
+            {stats ? "No buyers yet." : "We couldn't load the buyers."}
           </p>
           <p
             style={{
@@ -144,9 +152,9 @@ export default async function BuyersPage() {
               maxWidth: 480,
             }}
           >
-            Buyer records are populated automatically when procurement sources
-            are synced. Connect a source and run a sync to start building your
-            buyer intelligence.
+            {stats
+              ? "Buyers appear here once they advertise work."
+              : "Try again in a minute. You can still look through every job."}
           </p>
           <div
             style={{
@@ -157,16 +165,13 @@ export default async function BuyersPage() {
               justifyContent: "center",
             }}
           >
-            <Link href="/sources" className="btn primary">
-              Connect a source
-            </Link>
-            <Link href="/all-tenders" className="btn ghost">
-              Browse opportunities
+            <Link href="/all-tenders" className="btn primary">
+              See all jobs
             </Link>
           </div>
         </div>
       ) : (
-        <div className="card" style={{ overflow: "hidden" }}>
+        <div className="card" style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr

@@ -4,7 +4,9 @@ import type { ExtractionResult } from '../types/ingestion'
 const MIN_CHARS_PER_PAGE = 100
 
 export async function extract(buffer: Buffer, fileName: string): Promise<ExtractionResult> {
-  const result = await pdfParse(buffer)
+  // A small Buffer is a slice of memory Node shares, and the PDF reader takes in the
+  // whole of it on its first file. A copy holds this file alone.
+  const result = await pdfParse(new Uint8Array(buffer) as Buffer)
   const text = result.text.trim()
   const pageCount = result.numpages
   const warnings: string[] = []

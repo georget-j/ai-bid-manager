@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 import { getRequestOrgId } from "@/lib/org";
-import { getOrgProfile, upsertOrgProfile } from "@/lib/procurement/data";
+import { readOrgProfile, upsertOrgProfile } from "@/lib/procurement/data";
+import { canLookUpCompanies } from "@/lib/research/registers";
 import { normaliseInsurance } from "@/lib/procurement/types";
 
 // One line of cover: a plain number (the pre-070 shape older clients still
@@ -121,8 +122,16 @@ export async function GET() {
     return NextResponse.json({ profile: null });
   }
 
-  const profile = await getOrgProfile(orgId);
-  return NextResponse.json({ profile });
+  try {
+    const profile = await readOrgProfile(orgId);
+    return NextResponse.json({ profile, canLookUp: canLookUpCompanies() });
+  } catch (error) {
+    console.error("[profile]", error);
+    return NextResponse.json(
+      { error: "We couldn't load your details. Try again in a minute." },
+      { status: 500 },
+    );
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -139,7 +148,10 @@ export async function POST(request: NextRequest) {
     const parsed = ProfileSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid profile data", details: parsed.error.flatten() },
+        {
+          error: "Something you typed can’t be saved. Check it and try again.",
+          details: parsed.error.flatten(),
+        },
         { status: 400 },
       );
     }

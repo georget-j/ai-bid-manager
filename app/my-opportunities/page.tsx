@@ -1,10 +1,12 @@
 "use client";
 
+import { LocalOnlyBadge } from "@/components/LocalOnlyBadge";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { FIND_WORK_TABS, PageTabs } from "@/components/PageTabs";
 import { fitLabel } from "@/lib/fit-labels";
-import { daysUntil } from "@/lib/dates";
+import { jobDaysLeft } from "@/lib/dates";
+import { shortPounds } from "@/lib/money";
 import {
   missingBasics,
   type ProfileCompletenessFields,
@@ -24,6 +26,7 @@ interface Recommendation {
   recommended_action: string;
   reasons: string[];
   risks: string[];
+  local_only: string | null;
   saved: boolean;
 }
 
@@ -109,17 +112,16 @@ function formatValue(amount: string | number | null) {
   if (!amount) return null;
   const n = Number(amount);
   if (isNaN(n)) return null;
-  if (n >= 1_000_000) return `£${(n / 1_000_000).toFixed(1)}m`;
-  if (n >= 1_000) return `£${Math.round(n / 1_000)}k`;
-  return `£${n.toLocaleString()}`;
+  return shortPounds(n);
 }
 
 function formatDeadline(iso: string | null) {
   if (!iso) return null;
-  const days = daysUntil(iso);
+  const days = jobDaysLeft(iso);
   const label = new Date(iso).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
+    timeZone: "Europe/London",
   });
   return { label, urgent: days >= 0 && days <= 7, overdue: days < 0 };
 }
@@ -288,6 +290,7 @@ export default function BestForYouPage() {
                         {fit.label}
                       </span>
                     )}
+                    <LocalOnlyBadge place={rec.local_only} />
                   </div>
 
                   <div

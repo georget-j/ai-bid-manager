@@ -1,47 +1,32 @@
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
+import { passwordProblem } from "@/lib/password";
+import { cameByLink, owesCode } from "@/lib/session";
+import { problem, readBody, setPasswordAndSignIn } from "@/lib/sign-in";
+import { getSignIn } from "@/lib/supabase-server";
 
+/**
+ * Sets a password without the old one, for someone who has just opened an emailed
+ * link. Anyone else changes it on their account page, which asks for the old one.
+ */
 export async function POST(request: NextRequest) {
-  try {
-    const { password } = await request.json();
-
-    if (!password || typeof password !== "string" || password.length < 8) {
-      return NextResponse.json(
-        { error: "Password must be at least 8 characters" },
-        { status: 400 },
-      );
-    }
-
-    const cookieStore = await cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll: () => cookieStore.getAll(),
-          setAll: (cookiesToSet) => {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options),
-            );
-          },
-        },
-      },
-    );
-
-    const { error } = await supabase.auth.updateUser({ password });
-
-    if (error) {
-      return NextResponse.json(
-        {
-          error: "Failed to update password. The reset link may have expired.",
-        },
-        { status: 400 },
-      );
-    }
-
-    return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  const signIn = await getSignIn();
+  if (
+    !signIn ||
+    owesCode(signIn.user, signIn.proof) ||
+    !cameByLink(signIn.proof)
+  ) {
+    return problem("That link has run out. Ask for a new one.", 403);
   }
+  const { password } = await readBody(request);
+  const email = signIn.user.email!;
+  const weak = await passwordProblem(password, email);
+  if (weak) return problem(weak);
+  const done = await setPasswordAndSignIn(
+    signIn.user.id,
+    email,
+    password as string,
+  );
+  return "changed" in done && !done.changed
+    ? problem("We couldn't change your password. Try again in a minute.", 503)
+    : NextResponse.json({ ok: true });
 }

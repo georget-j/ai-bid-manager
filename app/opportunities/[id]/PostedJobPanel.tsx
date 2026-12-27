@@ -1,3 +1,4 @@
+import { isGuest } from "@/lib/guest";
 import Link from "next/link";
 import { PlanPrompt } from "@/components/PlanPrompt";
 import { canDownload } from "@/lib/billing";
@@ -162,7 +163,7 @@ async function PriceIt({
       </p>,
     );
   }
-  if (!user || user.user_metadata?.is_guest === true) {
+  if (!user || isGuest(user)) {
     return card(
       <>
         <p style={{ marginBottom: 14 }}>

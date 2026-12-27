@@ -1,3 +1,4 @@
+import { isGuest as isGuestUser } from "@/lib/guest";
 import { PRODUCT_NAME } from "@/lib/product";
 import type { Metadata } from "next";
 import "./globals.css";
@@ -7,7 +8,7 @@ import { PhoneTabBar } from "@/components/PhoneTabBar";
 import { HelpNavigator } from "@/components/HelpNavigator";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { getAuthUser } from "@/lib/supabase-server";
-import { getIsOperator } from "@/lib/admin-auth";
+import { isOperatorAccount } from "@/lib/admin-auth";
 import { getRequestOrgRole } from "@/lib/org";
 
 export const dynamic = "force-dynamic";
@@ -32,10 +33,10 @@ export default async function RootLayout({
   const user = isDemoMode ? null : await getAuthUser();
   const showNav = isDemoMode || !!user;
   const [isOperator, orgRole] = showNav
-    ? await Promise.all([getIsOperator(), getRequestOrgRole()])
+    ? await Promise.all([isOperatorAccount(), getRequestOrgRole()])
     : [false, null];
   const userEmail = user?.email ?? null;
-  const isGuest = user?.user_metadata?.is_guest === true;
+  const isGuest = isGuestUser(user);
 
   return (
     <html lang="en">
@@ -58,7 +59,7 @@ export default async function RootLayout({
               isGuest={isGuest}
             />
             <div className="main">
-              <AppTopbar />
+              <AppTopbar isGuest={isGuest} />
               <div className="content">
                 <ErrorBoundary>{children}</ErrorBoundary>
               </div>

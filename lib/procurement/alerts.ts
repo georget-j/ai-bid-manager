@@ -29,6 +29,25 @@ export interface AlertMatch {
   matched_at: string;
 }
 
+/** Ids go in the address of a request, which can only be so long. */
+export const IDS_PER_REQUEST = 100;
+
+export function inGroups<T>(items: T[], size = IDS_PER_REQUEST): T[][] {
+  const groups: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    groups.push(items.slice(i, i + size));
+  }
+  return groups;
+}
+
+/** Can someone still bid for it, or get ready to? */
+function isOpenWork(opp: OpportunityRow): boolean {
+  if (["award", "contract", "implementation"].includes(opp.procurement_stage))
+    return false;
+  if (["closed", "awarded", "cancelled"].includes(opp.status)) return false;
+  return !opp.deadline_at || Date.parse(opp.deadline_at) >= Date.now();
+}
+
 /** Returns true if the opportunity matches the alert rule criteria. */
 export function matchesRule(opp: OpportunityRow, rule: AlertRule): boolean {
   const text =
@@ -60,9 +79,11 @@ export function matchesRule(opp: OpportunityRow, rule: AlertRule): boolean {
     if (!hit) return false;
   }
 
-  // Stages: any match
+  // Stages: any match. With none chosen, only work that is still open.
   if (rule.stages.length > 0) {
     if (!rule.stages.includes(opp.procurement_stage)) return false;
+  } else if (!isOpenWork(opp)) {
+    return false;
   }
 
   // Value range
@@ -87,50 +108,48 @@ export async function matchAlertsForOpportunities(
 
   const supabase = getServiceSupabase();
 
-  // Load opportunities
-  const { data: opps } = await supabase
-    .from("opportunities")
-    .select("*")
-    .is("added_by_org_id", null)
-    .in("id", opportunityIds);
-
-  if (!opps?.length) return { matched: 0 };
-
-  // Load all enabled alert rules
-  const { data: rules } = await supabase
+  const { data: rules, error: rulesError } = await supabase
     .from("alert_rules")
     .select("*")
     .eq("enabled", true);
-
+  if (rulesError)
+    throw new Error(`Failed to load alert rules: ${rulesError.message}`);
   if (!rules?.length) return { matched: 0 };
 
-  const matchRows: Array<{
-    alert_rule_id: string;
-    opportunity_id: string;
-    org_id: string;
-    matched_at: string;
-  }> = [];
+  let matched = 0;
+  for (const ids of inGroups(opportunityIds)) {
+    const { data: opps, error: oppsError } = await supabase
+      .from("opportunities")
+      .select("*")
+      .is("added_by_org_id", null)
+      .is("replaced_by", null)
+      .in("id", ids);
+    if (oppsError)
+      throw new Error(
+        `Failed to load notices for alerts: ${oppsError.message}`,
+      );
 
-  for (const rule of rules as AlertRule[]) {
-    for (const opp of opps as OpportunityRow[]) {
-      if (matchesRule(opp, rule)) {
-        matchRows.push({
+    const rows = (rules as AlertRule[]).flatMap((rule) =>
+      ((opps ?? []) as OpportunityRow[])
+        .filter((opp) => matchesRule(opp, rule))
+        .map((opp) => ({
           alert_rule_id: rule.id,
           opportunity_id: opp.id,
           org_id: rule.org_id,
           matched_at: new Date().toISOString(),
-        });
-      }
-    }
+        })),
+    );
+    if (rows.length === 0) continue;
+
+    // Ignore duplicates
+    const { error } = await supabase.from("alert_matches").upsert(rows, {
+      onConflict: "alert_rule_id,opportunity_id",
+      ignoreDuplicates: true,
+    });
+    if (error)
+      throw new Error(`Failed to save alert matches: ${error.message}`);
+    matched += rows.length;
   }
 
-  if (matchRows.length === 0) return { matched: 0 };
-
-  // Upsert — ignore duplicates
-  await supabase.from("alert_matches").upsert(matchRows, {
-    onConflict: "alert_rule_id,opportunity_id",
-    ignoreDuplicates: true,
-  });
-
-  return { matched: matchRows.length };
+  return { matched };
 }

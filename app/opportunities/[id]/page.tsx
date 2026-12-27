@@ -1,7 +1,9 @@
-import { daysUntil, formatDaysLeft } from "@/lib/dates";
+import { formatClosing, formatDaysLeft, jobDaysLeft } from "@/lib/dates";
+import { localOnlyText } from "@/lib/local-only";
 import { isInPlaces, placeLabel } from "@/lib/procurement/places";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { noticeUrl } from "@/lib/buyers-near";
 import { buyerRoute } from "@/lib/buyer-sites";
 import { canDownload } from "@/lib/billing";
 import { getJobPaperwork, getLast } from "@/lib/job-paperwork";
@@ -281,7 +283,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
     const rowsIn = (table: "opportunity_questions" | "org_tender_documents") =>
       getServiceSupabase()
         .from(table)
-        .select("id", { count: "exact", head: true })
+        .select("opportunity_id", { count: "exact", head: true })
         .eq("opportunity_id", id)
         .eq("org_id", orgId);
     const [questions, files, bid] = await Promise.all([
@@ -330,8 +332,13 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
     iso ? ukDay(new Date(iso)) : "";
   const route = buyerRoute(opp);
   const status = STATUS_STYLES[opp.status] ?? STATUS_STYLES.unknown;
-  const ownTime = own ? toOwnJobForm(opp).deadlineTime : "";
-  const days = opp.deadline_at ? daysUntil(opp.deadline_at) : null;
+  const days = opp.deadline_at ? jobDaysLeft(opp.deadline_at) : null;
+  // A firm's own job says whether it has a time. A notice's is always a real one.
+  const closing =
+    opp.deadline_at &&
+    (own && !toOwnJobForm(opp).deadlineTime
+      ? formatDate(opp.deadline_at)
+      : formatClosing(opp.deadline_at));
   const [lead, rest] = splitLead(opp.description ?? "");
   const allLots = (opp.lots ?? []) as NormalizedLot[];
   // One lot is the whole job, which the page has already described.
@@ -465,7 +472,8 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
             >
               {days === null
                 ? "Not given"
-                : `${formatDate(opp.deadline_at)}${ownTime && `, ${ownTime}`} (${formatDaysLeft(days).toLowerCase()})`}
+                : // Years away, the number of days says nothing.
+                  `${closing}${days > 365 ? "" : ` (${formatDaysLeft(days).toLowerCase()})`}`}
             </dd>
           </div>
           <div>
@@ -481,6 +489,28 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
             <dt>Where</dt>
             <dd>{placeLabel(opp) || "Not given"}</dd>
           </div>
+          {opp.local_only && (
+            <div>
+              <dt>Who can bid</dt>
+              <dd style={{ color: "var(--danger)" }}>
+                {localOnlyText(opp.local_only)}
+                {opp.local_only_words && (
+                  <details style={{ fontWeight: 400, color: "var(--ink-2)" }}>
+                    <summary
+                      style={{
+                        cursor: "pointer",
+                        fontSize: 15,
+                        color: "var(--accent)",
+                      }}
+                    >
+                      What the buyer says
+                    </summary>
+                    {opp.local_only_words}
+                  </details>
+                )}
+              </dd>
+            </div>
+          )}
           {route && (
             <div>
               <dt>Documents</dt>
@@ -527,7 +557,9 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
             <OpportunityActions
               opportunityId={opp.id}
               started={started}
-              sourceUrl={opp.source_url}
+              saved={stage !== null}
+              closed={days !== null && days < 0}
+              sourceUrl={noticeUrl(opp)}
             />
           )
         )}

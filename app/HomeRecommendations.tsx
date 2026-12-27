@@ -3,8 +3,9 @@
 // Server component; the data is assembled in app/home-data.ts.
 
 import Link from "next/link";
+import { LocalOnlyBadge } from "@/components/LocalOnlyBadge";
 import type { RecommendedItem } from "./home-data";
-import { daysUntil, formatDaysLeft } from "@/lib/dates";
+import { formatDaysLeft, jobDaysLeft } from "@/lib/dates";
 import { fitLabel } from "@/lib/fit-labels";
 
 /** Only shown once the firm has a profile, because matching needs one. */
@@ -64,7 +65,7 @@ export function HomeRecommendations({
       ) : (
         <div className="card" style={{ overflow: "hidden" }}>
           {items.map((item) => {
-            const days = item.deadlineAt ? daysUntil(item.deadlineAt) : null;
+            const days = item.deadlineAt ? jobDaysLeft(item.deadlineAt) : null;
             const fit = fitLabel(item.action);
             return (
               <Link key={item.id} href={item.href} className="row-link">
@@ -73,6 +74,7 @@ export function HomeRecommendations({
                   <div className="row-meta">
                     {[item.from, item.reason].filter(Boolean).join(" · ")}
                   </div>
+                  <LocalOnlyBadge place={item.localOnly} />
                 </span>
                 <span className="row-side">
                   {fit && <b style={{ color: fit.color }}>{fit.label}</b>}

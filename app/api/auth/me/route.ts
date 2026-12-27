@@ -1,6 +1,7 @@
+import { isGuest as isGuestUser } from "@/lib/guest";
 import { NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/supabase-server";
-import { getIsOperator } from "@/lib/admin-auth";
+import { isOperatorAccount } from "@/lib/admin-auth";
 import { getRequestOrgRole } from "@/lib/org";
 import { isDemoMode } from "@/lib/env";
 
@@ -28,10 +29,10 @@ export async function GET() {
     });
   }
   const [isOperator, role] = await Promise.all([
-    getIsOperator(),
+    isOperatorAccount(),
     getRequestOrgRole(),
   ]);
-  const isGuest = user.user_metadata?.is_guest === true;
+  const isGuest = isGuestUser(user);
   return NextResponse.json({
     isOperator,
     role,

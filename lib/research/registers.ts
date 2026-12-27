@@ -30,12 +30,17 @@ const COMPANY_TYPE_TO_LEGAL_FORM: Record<string, string> = {
   "limited-partnership": "partnership",
 };
 
+/** Without a key there is nothing to look up with, so the page hides the button. */
+export function canLookUpCompanies(): boolean {
+  return Boolean(process.env.COMPANIES_HOUSE_API_KEY);
+}
+
 export async function lookupCompany(
   rawNumber: string,
 ): Promise<RegisterEnrichment> {
   const key = process.env.COMPANIES_HOUSE_API_KEY;
   if (!key) {
-    return { notes: ["Set COMPANIES_HOUSE_API_KEY to enable company lookup."] };
+    return { notes: ["We can’t look up companies at the moment."] };
   }
   const number = rawNumber.trim().toUpperCase();
   const res = await fetch(
@@ -97,7 +102,7 @@ export async function lookupCharity(
   const key = process.env.CHARITY_COMMISSION_API_KEY;
   if (!key) {
     return {
-      notes: ["Set CHARITY_COMMISSION_API_KEY to enable charity lookup."],
+      notes: ["We can’t look up charities at the moment."],
     };
   }
   const number = rawNumber.trim().replace(/[^0-9]/g, "");

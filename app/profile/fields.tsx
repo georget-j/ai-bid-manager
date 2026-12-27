@@ -68,6 +68,7 @@ export function TextField({
       <input
         className="input"
         type={type}
+        min={type === "number" ? 0 : undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}

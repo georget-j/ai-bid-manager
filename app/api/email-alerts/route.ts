@@ -1,3 +1,4 @@
+import { isGuest } from "@/lib/guest";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 import { emailSettings } from "@/lib/email-alerts/send";
@@ -38,7 +39,7 @@ export async function GET() {
     getAuthUser(),
     getOrgProfile(orgId),
   ]);
-  const guest = user?.user_metadata?.is_guest === true;
+  const guest = isGuest(user);
   return NextResponse.json({
     available: true,
     status: "off",

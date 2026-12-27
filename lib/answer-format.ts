@@ -27,7 +27,7 @@ export function parseInline(text: string): Inline[] {
     });
 }
 
-function cells(line: string): string[] {
+export function tableCells(line: string): string[] {
   return line
     .trim()
     .replace(/^\||\|$/g, "")
@@ -35,8 +35,8 @@ function cells(line: string): string[] {
     .map((cell) => cell.trim());
 }
 
-const isRow = (line: string) => /^\s*\|.*\|\s*$/.test(line);
-const isDivider = (line: string) => /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(line);
+export const isRow = (line: string) => /^\s*\|.*\|\s*$/.test(line);
+export const isDivider = (line: string) => /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(line);
 const LIST_ITEM = /^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/;
 
 export function parseAnswer(text: string): AnswerBlock[] {
@@ -48,10 +48,10 @@ export function parseAnswer(text: string): AnswerBlock[] {
     if (!line) continue;
 
     if (isRow(line) && i + 1 < lines.length && isDivider(lines[i + 1])) {
-      const header = cells(line);
+      const header = tableCells(line);
       const rows: string[][] = [];
       for (i += 2; i < lines.length && isRow(lines[i]); i++) {
-        const row = cells(lines[i]);
+        const row = tableCells(lines[i]);
         rows.push(header.map((_, c) => row[c] ?? ""));
       }
       i--;

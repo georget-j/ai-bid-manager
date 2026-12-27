@@ -8,7 +8,7 @@
 import { PRODUCT_NAME } from "@/lib/product";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
-import { getIsOperator } from "@/lib/admin-auth";
+import { isOperatorAccount } from "@/lib/admin-auth";
 import { billingPath, PRICE, PRICE_PENCE } from "@/lib/price";
 import { getServiceSupabase } from "@/lib/supabase-service";
 
@@ -93,7 +93,7 @@ export async function getPlan(orgId: string): Promise<Plan> {
 
 /** Whether this company can download its documents. */
 export async function canDownload(orgId: string | null): Promise<boolean> {
-  if (!isBillingEnabled() || (await getIsOperator())) return true;
+  if (!isBillingEnabled() || (await isOperatorAccount())) return true;
   if (!orgId) return false;
   const customerId = await getCustomerId(orgId);
   if (!customerId) return false;

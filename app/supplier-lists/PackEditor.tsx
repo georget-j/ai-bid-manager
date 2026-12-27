@@ -8,7 +8,7 @@ import Link from "next/link";
 import { ErrorAlert } from "@/components/ErrorAlert";
 import type { OrganisationProfileRow } from "@/lib/procurement/types";
 import { buildChecklist, DOCUMENTS } from "@/lib/supplier-pack/checklist";
-import type { SupplierPack } from "@/lib/supplier-pack/types";
+import type { PastJob, SupplierPack } from "@/lib/supplier-pack/types";
 import { Branding } from "./Branding";
 import { Jobs } from "./Jobs";
 import { PlanPrompt } from "@/components/PlanPrompt";
@@ -22,6 +22,13 @@ const STATUS = {
   check: { mark: "!", color: "var(--warn)", label: "Nearly there" },
   todo: { mark: "○", color: "var(--muted)", label: "To do" },
 } as const;
+
+const patch = (body: object) =>
+  fetch("/api/supplier-pack", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 
 export function PackEditor({
   profile,
@@ -67,16 +74,24 @@ export function PackEditor({
     return result;
   }, []);
 
+  /** Saves or removes one past job. The list only changes once that has worked. */
+  const saveJob = useCallback(
+    (change: { past_job: PastJob } | { remove_past_job: string }) =>
+      send(async () => {
+        const res = await patch(change);
+        if (res.ok) {
+          const { past_jobs } = (await res.json()) as { past_jobs: PastJob[] };
+          setPack((p) => ({ ...p, past_jobs }));
+        }
+        return res;
+      }),
+    [send],
+  );
+
   const save = useCallback(
     (fields: Partial<SupplierPack>) => {
       setPack((p) => ({ ...p, ...fields }));
-      return send(() =>
-        fetch("/api/supplier-pack", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(fields),
-        }),
-      );
+      return send(() => patch(fields));
     },
     [send],
   );
@@ -167,7 +182,11 @@ export function PackEditor({
         send={send}
       />
 
-      <Jobs jobs={pack.past_jobs} onSave={(past_jobs) => save({ past_jobs })} />
+      <Jobs
+        jobs={pack.past_jobs}
+        onSave={(past_job) => saveJob({ past_job })}
+        onRemove={(remove_past_job) => saveJob({ remove_past_job })}
+      />
 
       <SafetyRecord pack={pack} onSave={save} />
 

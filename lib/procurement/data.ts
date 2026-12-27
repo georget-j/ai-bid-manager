@@ -5,10 +5,19 @@ import type {
   OpportunityMatchRow,
   OrganisationProfileRow,
 } from "./types";
-import { cpvSearchPrefixes } from "./cpv";
+import { cpvPrefix, cpvSearchPrefixes } from "./cpv";
 import { placeSearch } from "./places";
-import { patternFilter, titleSearchTerms, titleTermFilter } from "./terms";
-import type { TenderFilter } from "@/lib/focus";
+import {
+  escapeRegExp,
+  patternFilter,
+  titleSearchTerms,
+  tradeFilters,
+} from "./terms";
+import {
+  doesFocusTrade,
+  FOCUS_TENDER_FILTER,
+  type TenderFilter,
+} from "@/lib/focus";
 import { tenderFilterFor } from "@/lib/firm-jobs";
 import { getRequestOrgId } from "@/lib/org";
 
@@ -21,7 +30,7 @@ const LIST_COLUMNS =
   "id, canonical_ocid, source_name, source_notice_id, source_url, submission_url, " +
   "title, description, buyer_name, buyer_identifier, buyer_region, notice_type, " +
   "procurement_stage, status, cpv_codes, region, value_amount, value_currency, " +
-  "published_at, deadline_at, lot_titles, contract_start_at, contract_end_at, framework_flag, " +
+  "published_at, deadline_at, lot_titles, contract_start_at, contract_end_at, framework_flag, local_only, " +
   "created_at, updated_at";
 
 export interface ListOpportunitiesOptions {
@@ -88,18 +97,21 @@ export async function listOpportunities(
     if (stage) query = query.eq("procurement_stage", stage);
     if (region) query = query.or(placeFilter(region));
     if (buyer) query = query.ilike("buyer_name", `%${buyer}%`);
-    if (search) query = query.ilike("title", `%${search}%`);
+    if (search) {
+      // Buyers write "reroofing", "re-roofing" and "re roofing".
+      query = /\bre[- ]?roof/i.test(search)
+        ? query.filter(
+            "title",
+            "imatch",
+            escapeRegExp(search).replace(/\bre[- ]?roof/gi, "re[- ]?roof"),
+          )
+        : query.ilike("title", `%${search}%`);
+    }
     if (source) query = query.eq("source_name", source);
     // CPV division prefix: cpv_search is space-padded so "% 72%" = a code starting with 72.
     if (sector) query = query.ilike("cpv_search", `% ${sector}%`);
     if (opts.anyOf) {
-      const filters = [
-        ...opts.anyOf.cpvPrefixes.map((p) => `cpv_search.ilike."% ${p}%"`),
-        ...opts.anyOf.titleTerms.flatMap((t) => [
-          titleTermFilter(t),
-          titleTermFilter(t, "lot_titles"),
-        ]),
-      ];
+      const filters = tradeFilters(opts.anyOf);
       const h = opts.anyOf.heritage;
       if (h) {
         const isHeritage = [
@@ -174,7 +186,11 @@ export async function listOpportunities(
   }
 
   const result = await query
-    .order("deadline_at", { ascending: true, nullsFirst: false })
+    // Closed ones, latest first.
+    .order("deadline_at", {
+      ascending: deadline !== "closed",
+      nullsFirst: false,
+    })
     .range(offset, offset + limit - 1);
 
   return { opportunities: rowsOrThrow(result), total: result.count ?? 0 };
@@ -182,10 +198,11 @@ export async function listOpportunities(
 
 /** A typed place as a PostgREST filter. Quotes and backslashes are escaped. */
 function placeFilter(typed: string): string {
-  const { terms, sourceName } = placeSearch(typed);
+  const { terms, wider, sourceName } = placeSearch(typed);
   const filters = terms.map(
     (t) => `region.ilike."%${t.replace(/[\\"]/g, "\\$&")}%"`,
   );
+  if (wider) filters.push(patternFilter("region", wider));
   if (sourceName) filters.push(`source_name.eq.${sourceName}`);
   return filters.join(",");
 }
@@ -224,28 +241,29 @@ export async function listCandidatesForProfile(
   limit: number,
 ): Promise<OpportunityRow[]> {
   const live = { status: "active", deadline: "open", limit };
-  const cpvPrefixes = cpvSearchPrefixes(profile.cpv_codes);
+  // Roofing under a wider code is found by its description instead.
+  const roofer = doesFocusTrade(profile);
+  const cpvPrefixes = roofer
+    ? profile.cpv_codes.map(cpvPrefix).filter(Boolean)
+    : cpvSearchPrefixes(profile.cpv_codes);
   const titleTerms = titleSearchTerms([
     ...profile.services,
     ...profile.keywords,
   ]);
-  const [matching, soonest] = await Promise.all([
-    cpvPrefixes.length + titleTerms.length > 0
-      ? listOpportunities({
-          ...live,
-          anyOf: {
-            cpvPrefixes,
-            titleTerms,
-            heritage: tenderFilterFor(profile).heritage,
-          },
-        })
-      : { opportunities: [] },
-    listOpportunities(live),
-  ]);
-  const byId = new Map(
-    [...matching.opportunities, ...soonest.opportunities].map((o) => [o.id, o]),
-  );
-  return [...byId.values()];
+  // Nothing to go by, so any open job will do.
+  if (cpvPrefixes.length + titleTerms.length === 0) {
+    return (await listOpportunities(live)).opportunities;
+  }
+  const { opportunities } = await listOpportunities({
+    ...live,
+    anyOf: {
+      cpvPrefixes,
+      titleTerms,
+      described: roofer ? FOCUS_TENDER_FILTER.described : undefined,
+      heritage: tenderFilterFor(profile).heritage,
+    },
+  });
+  return opportunities;
 }
 
 /** Null for a job another firm added itself, as if it didn't exist. */
@@ -281,12 +299,86 @@ export async function getPipelineByOrg(
   return (data ?? []) as BidPipelineRow[];
 }
 
+/**
+ * Takes a bid off My bids. Its stage, past jobs and notes are kept, and come back if
+ * the firm adds the tender again. False when it isn't this firm's.
+ */
+export async function removeFromPipeline(
+  id: string,
+  orgId: string,
+): Promise<boolean> {
+  const supabase = getServiceSupabase();
+  const { data: bid, error } = await supabase
+    .from("bid_pipeline")
+    .select("*")
+    .eq("id", id)
+    .eq("org_id", orgId)
+    .maybeSingle();
+  if (error) throw new Error(`Failed to read bid: ${error.message}`);
+  if (!bid) return false;
+  const { error: keepError } = await supabase.from("removed_bids").upsert(
+    {
+      org_id: orgId,
+      opportunity_id: bid.opportunity_id,
+      bid,
+      removed_at: new Date().toISOString(),
+    },
+    { onConflict: "org_id,opportunity_id" },
+  );
+  if (keepError) throw new Error(`Failed to keep bid: ${keepError.message}`);
+  const { error: removeError } = await supabase
+    .from("bid_pipeline")
+    .delete()
+    .eq("id", id)
+    .eq("org_id", orgId);
+  if (removeError) {
+    throw new Error(`Failed to remove bid: ${removeError.message}`);
+  }
+  return true;
+}
+
+/**
+ * Puts back a bid that was taken off My bids, as it was. Returns the client it was
+ * for. A failure only means the tender is added afresh.
+ */
+async function restoreToPipeline(
+  opportunityId: string,
+  orgId: string,
+): Promise<string | null> {
+  const supabase = getServiceSupabase();
+  const { data: kept, error } = await supabase
+    .from("removed_bids")
+    .select("bid")
+    .eq("opportunity_id", opportunityId)
+    .eq("org_id", orgId)
+    .maybeSingle();
+  if (error) console.error("[bids] could not look back:", error.message);
+  if (!kept) return null;
+  const { error: addError } = await supabase
+    .from("bid_pipeline")
+    .upsert(kept.bid, {
+      onConflict: "opportunity_id,org_id",
+      ignoreDuplicates: true,
+    });
+  if (addError) {
+    console.error("[bids] could not put back:", addError.message);
+    return null;
+  }
+  await supabase
+    .from("removed_bids")
+    .delete()
+    .eq("opportunity_id", opportunityId)
+    .eq("org_id", orgId);
+  return (kept.bid as { client_id?: string | null }).client_id ?? null;
+}
+
 export async function addToPipeline(
   opportunityId: string,
   orgId: string,
   clientId: string | null = null,
 ): Promise<BidPipelineRow> {
   const supabase = getServiceSupabase();
+  const pastClient = await restoreToPipeline(opportunityId, orgId);
   // Saving a tender that is already on the board must not send it back to
   // "new-match", so status is only set by the column default on first insert.
   const { data, error } = await supabase
@@ -295,7 +387,8 @@ export async function addToPipeline(
       {
         opportunity_id: opportunityId,
         org_id: orgId,
-        client_id: clientId,
+        // What was written for a client is about them, so it stays theirs.
+        client_id: clientId ?? pastClient,
         updated_at: new Date().toISOString(),
       },
       { onConflict: "opportunity_id,org_id" },
@@ -316,6 +409,7 @@ export async function markBidStarted(
   orgId: string,
 ): Promise<void> {
   const supabase = getServiceSupabase();
+  await restoreToPipeline(opportunityId, orgId);
   const { error: addError } = await supabase.from("bid_pipeline").upsert(
     {
       opportunity_id: opportunityId,
@@ -361,18 +455,30 @@ function mapProfileRow(row: OrganisationProfileRow): OrganisationProfileRow {
   };
 }
 
-export async function getOrgProfile(
+/**
+ * The firm's details, or null when it has none. Throws when they can't be read, so
+ * the page that edits them never takes a failure for a new firm.
+ */
+export async function readOrgProfile(
   orgId: string,
 ): Promise<OrganisationProfileRow | null> {
-  const supabase = getServiceSupabase();
-  const { data, error } = await supabase
+  const { data, error } = await getServiceSupabase()
     .from("organisation_profiles")
     .select("*")
     .eq("org_id", orgId)
     .single();
 
-  if (error) return null;
+  // PGRST116: no row.
+  if (error?.code === "PGRST116") return null;
+  if (error) throw new Error(`Failed to load profile: ${error.message}`);
   return mapProfileRow(data as OrganisationProfileRow);
+}
+
+/** For pages that can do without the details: null when they can't be read. */
+export async function getOrgProfile(
+  orgId: string,
+): Promise<OrganisationProfileRow | null> {
+  return readOrgProfile(orgId).catch(() => null);
 }
 
 export async function upsertOrgProfile(

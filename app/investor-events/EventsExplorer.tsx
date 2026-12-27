@@ -8,6 +8,7 @@ import type {
   InvestorEventRow,
   InvestorOrganizerRow,
 } from "@/lib/events/types";
+import { locationLine } from "@/lib/events/location";
 
 // Plain-English labels for non-technical founders.
 export const EVENT_TYPE_LABELS: Record<string, string> = {
@@ -65,14 +66,6 @@ function datePieces(iso: string | null) {
     }),
     time: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
   };
-}
-
-function locationLine(ev: InvestorEventRow): string {
-  if (ev.is_virtual) {
-    return ev.virtual_platform ? `Online · ${ev.virtual_platform}` : "Online";
-  }
-  const parts = [ev.venue_name, ev.city ?? ev.region].filter(Boolean);
-  return parts.join(", ") || "Location to be confirmed";
 }
 
 export function EventsExplorer({

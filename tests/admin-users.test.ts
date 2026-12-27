@@ -31,6 +31,11 @@ const user = (id: string, metadata = {}) =>
     user_metadata: metadata,
   }) as unknown as Parameters<typeof isAdminUser>[0];
 
+const guest = {
+  id: "a",
+  email: "guest-11111111-1111-4111-8111-111111111111@ai-bid-manager.vercel.app",
+} as unknown as Parameters<typeof isAdminUser>[0];
+
 describe("isAdminUser", () => {
   beforeEach(() => {
     vi.stubEnv("ADMIN_EMAILS", "boss@example.com");
@@ -48,7 +53,7 @@ describe("isAdminUser", () => {
 
   it("says no to guests and visitors without asking the database", async () => {
     expect(await isAdminUser(null)).toBe(false);
-    expect(await isAdminUser(user("a", { is_guest: true }))).toBe(false);
+    expect(await isAdminUser(guest)).toBe(false);
     expect(db.asked).toBe(0);
   });
 

@@ -133,3 +133,40 @@ it("alerts by region work on coded notices", () => {
   expect(match("UKM82")).toBe(false);
   expect(match("UK")).toBe(true);
 });
+
+describe("a town or county search", () => {
+  /** Would a search for `typed` find a tender stored with `region`? */
+  const found = (typed: string, region: string) => {
+    const { terms, wider } = placeSearch(typed);
+    return (
+      terms.some((t) => region.toLowerCase().includes(t.toLowerCase())) ||
+      (wider ? new RegExp(wider, "i").test(region) : false)
+    );
+  };
+
+  it.each([
+    ["Leeds", "UKE"],
+    ["Leeds", "UKC, UKE, UKF"],
+    ["Leeds", "UK"],
+    ["Leeds", "England"],
+    ["Leeds", "West Yorkshire"],
+    ["Leeds", "Yorkshire and the Humber"],
+    ["kent", "Kent"],
+    ["Kent", "South East (England)"],
+  ])("%s finds work across %s", (typed, region) => {
+    expect(found(typed, region)).toBe(true);
+  });
+
+  it.each([
+    ["Leeds", "UKE3"],
+    ["Leeds", "UKD, UKF"],
+    ["Devon", "Swindon, South West England"],
+    ["L2", "UKL22"],
+  ])("%s doesn't find %s", (typed, region) => {
+    expect(found(typed, region)).toBe(false);
+  });
+
+  it("finds a postcode's region", () => {
+    expect(found("L2", "UKD72")).toBe(true);
+  });
+});

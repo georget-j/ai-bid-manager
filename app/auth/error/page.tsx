@@ -1,10 +1,17 @@
+import Link from "next/link";
+
 export default function AuthErrorPage() {
   return (
-    <div className="max-w-md mx-auto mt-20 text-center">
-      <p className="text-sm font-medium text-gray-900 mb-2">Sign-in link expired or invalid</p>
-      <p className="text-xs text-gray-500">
-        Magic links expire after 1 hour. Ask an admin to resend your review request.
-      </p>
+    <div className="login-page">
+      <div className="login-card">
+        <h1 className="login-title">That link has run out</h1>
+        <p className="login-note">
+          Links work once, for a short time. Ask for a new one, or sign in.
+        </p>
+        <Link href="/login" className="btn primary">
+          Sign in
+        </Link>
+      </div>
     </div>
-  )
+  );
 }

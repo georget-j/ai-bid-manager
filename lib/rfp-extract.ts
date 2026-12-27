@@ -238,6 +238,33 @@ export async function extractTender(
   return { questions, dates: parts.flatMap((p) => p.dates) };
 }
 
+const spoken = (text: string) => text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+
+/** How much of an item, in runs of three words, is in the text word for word. */
+function shareIn(item: string[], text: string[]): number {
+  const runs = (words: string[]) =>
+    words.slice(2).map((_, i) => words.slice(i, i + 3).join(" "));
+  const has = new Set(runs(text));
+  const wanted = runs(item);
+  return wanted.filter((run) => has.has(run)).length / (wanted.length || 1);
+}
+
+/**
+ * The model is told not to make items from the limits set in the tender's other
+ * files, and sometimes does. Those get the wrong file's name, and repeat what is
+ * read from the right one. An item is left out only when its words are clearly
+ * theirs and not this file's.
+ */
+export function isFromRules(
+  item: string,
+  ownText: string,
+  rules: string,
+): boolean {
+  const words = spoken(item);
+  const theirs = shareIn(words, spoken(rules));
+  return theirs >= 0.6 && theirs - shareIn(words, spoken(ownText)) >= 0.4;
+}
+
 /** On an early notice the model can report "No specific questions…" as an item. */
 function saysNothingFound(text: string): boolean {
   return /^(?:there (?:are|is|were) )?no (?:[\w-]+ ){0,2}(?:questions?|requirements?|(?:[\w-]+ )?criteria)\b/i.test(
@@ -323,6 +350,10 @@ Separately, list in "dates" what the bidder has to do or go to BEFORE the bid de
   // and never mandatory.
   const questions = (parsed.questions as ExtractedQuestion[])
     .filter((q) => !saysNothingFound(q.text))
+    .filter(
+      (q) =>
+        !options.rules || !isFromRules(q.text, documentText, options.rules),
+    )
     .map((q) => {
       const mandatory = q.question_class === "guidance" ? false : q.mandatory;
       // Keep priority coherent with the other signals: mandatory ⇒ high,

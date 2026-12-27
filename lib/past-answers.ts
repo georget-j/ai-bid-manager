@@ -48,21 +48,33 @@ export async function getPastAnswers(
   if (exceptOpportunityId) {
     query = query.neq("opportunity_id", exceptOpportunityId);
   }
-  const [{ data, error }, { data: forClients, error: clientError }] =
-    await Promise.all([
-      query,
-      supabase
-        .from("bid_pipeline")
-        .select("opportunity_id")
-        .eq("org_id", orgId)
-        .not("client_id", "is", null),
-    ]);
-  const failure = error ?? clientError;
+  const [
+    { data, error },
+    { data: forClients, error: clientError },
+    { data: removed, error: removedError },
+  ] = await Promise.all([
+    query,
+    supabase
+      .from("bid_pipeline")
+      .select("opportunity_id")
+      .eq("org_id", orgId)
+      .not("client_id", "is", null),
+    supabase
+      .from("removed_bids")
+      .select("opportunity_id")
+      .eq("org_id", orgId)
+      .not("bid->>client_id", "is", null),
+  ]);
+  const failure = error ?? clientError ?? removedError;
   if (failure) {
     throw new Error(`Failed to load past answers: ${failure.message}`);
   }
   // What was written for a client is about someone else.
-  const client = new Set((forClients ?? []).map((row) => row.opportunity_id));
+  const client = new Set(
+    [...(forClients ?? []), ...(removed ?? [])].map(
+      (row) => row.opportunity_id,
+    ),
+  );
   return (data ?? [])
     .filter((row) => row.ai_draft?.trim() && !client.has(row.opportunity_id))
     .map((row) => {

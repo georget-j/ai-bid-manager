@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import { NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/supabase";
 
@@ -79,5 +80,68 @@ export async function checkRateLimit(
     );
   }
 
+  return null;
+}
+
+/**
+ * Limits on guessing at a sign-in. Unlike the others these stop everyone if the
+ * count can't be read, because a guess that isn't counted is a free one.
+ */
+const TRY_LIMITS = {
+  /** Sign-ins from one place. */
+  sign_in_ip: { windowSeconds: 900, maxRequests: 40 },
+  /** One person at one place. */
+  sign_in_person: { windowSeconds: 900, maxRequests: 10 },
+  /** One account from everywhere. High, so a stranger can't easily lock it. */
+  sign_in_account: { windowSeconds: 3600, maxRequests: 100 },
+  sign_up: { windowSeconds: 3600, maxRequests: 10 },
+  recover: { windowSeconds: 3600, maxRequests: 10 },
+  phone_code: { windowSeconds: 900, maxRequests: 8 },
+  /** The current password, asked for again before a change to an account. */
+  confirm_password: { windowSeconds: 900, maxRequests: 8 },
+} satisfies Record<string, Config>;
+
+type TryLimit = keyof typeof TRY_LIMITS;
+
+const TRY_AGAIN = "Too many tries. Wait 15 minutes, then try again.";
+
+/**
+ * Counts one try against each limit. `key` says whose tries they are: a request
+ * for where it came from, or text such as an email address, which is hashed.
+ */
+export async function tooManyTries(
+  ...checks: Array<[limit: TryLimit, ...key: Array<Request | string>]>
+): Promise<NextResponse | null> {
+  const supabase = getServiceSupabase();
+  for (const [limit, ...key] of checks) {
+    const who = createHash("sha256")
+      .update(
+        key
+          .map((k) => (typeof k === "string" ? k.toLowerCase() : clientIP(k)))
+          .join("|"),
+      )
+      .digest("hex")
+      .slice(0, 32);
+    const count = () =>
+      supabase.rpc("check_rate_limit", {
+        p_ip: who,
+        p_endpoint: limit,
+        p_window_seconds: TRY_LIMITS[limit].windowSeconds,
+        p_max_requests: TRY_LIMITS[limit].maxRequests,
+      });
+    let { data: allowed, error } = await count();
+    // Two first tries at once clash. The second then finds the first's row.
+    if (error?.code === "23505") ({ data: allowed, error } = await count());
+    if (error) {
+      console.error("[rate-limit]", limit, error.message);
+      return NextResponse.json(
+        { error: "We couldn't check that just now. Try again in a minute." },
+        { status: 503 },
+      );
+    }
+    if (!allowed) {
+      return NextResponse.json({ error: TRY_AGAIN }, { status: 429 });
+    }
+  }
   return null;
 }

@@ -1,15 +1,18 @@
 "use client";
 
 import { useState, type ComponentProps } from "react";
+import Link from "next/link";
 import type { NormalizedDocument } from "@/lib/procurement/types";
 import { BidDates } from "../BidDates";
 import type { PastJob } from "@/lib/supplier-pack/types";
 import { JobsToShow } from "./JobsToShow";
+import type { BidTeam } from "@/lib/bid-team";
 import { MustHaves } from "./MustHaves";
 import { RequirementsSection } from "./RequirementsSection";
 import { QuestionsSection, ExportSection } from "./QuestionsSection";
+import { TeamShare } from "./TeamShare";
 import { RfpReevaluationSection } from "./RfpReevaluationSection";
-import { daysUntil, formatDaysLeft } from "@/lib/dates";
+import { formatDaysLeft, jobDaysLeft } from "@/lib/dates";
 import { documentLabel } from "@/lib/procurement/documents";
 import { isRoofingTender } from "@/lib/response-preset";
 import { uploadTenderFile } from "@/lib/upload-tender-file";
@@ -129,9 +132,12 @@ export function RFPWorkflow({
   initialUploads,
   pastJobs,
   initialShownJobs,
+  hasProof,
+  detailsAt,
   initialCounts,
   buyerSite,
   canDownload,
+  initialTeam,
 }: {
   opp: OppData;
   initialDocs: NormalizedDocument[];
@@ -140,11 +146,19 @@ export function RFPWorkflow({
   /** Null when the bid is for a client. */
   pastJobs: PastJob[] | null;
   initialShownJobs: string[];
+  /** False when the firm has added no documents and no past jobs. */
+  hasProof: boolean;
+  /** When it last added something its answers are written from. */
+  detailsAt: string | null;
   initialCounts: QuestionCounts;
   /** How to reach the buyer's documents. Null when the notice doesn't say. */
   buyerSite: ComponentProps<typeof BuyerSiteHelp> | null;
   canDownload: boolean;
+  /** Null for a firm of one. */
+  initialTeam: BidTeam | null;
 }) {
+  const [team, setTeam] = useState(initialTeam);
+  const [shareKey, setShareKey] = useState(0);
   const [docs, setDocs] = useState<NormalizedDocument[]>(initialDocs);
   const [fetchingDocs, setFetchingDocs] = useState(false);
   const [fetchDocsError, setFetchDocsError] = useState<string | null>(null);
@@ -172,7 +186,7 @@ export function RFPWorkflow({
 
   /** The questions are most likely in files the firm has yet to fetch. */
   const needFiles = !!buyerSite && uploads.length === 0 && counts.total === 0;
-  const days = opp.deadline_at ? daysUntil(opp.deadline_at) : null;
+  const days = opp.deadline_at ? jobDaysLeft(opp.deadline_at) : null;
   const accessibleDocs = docs.filter((d) => d.url);
 
   // ── Fetch documents (discovery) ───────────────────────────────────────────────
@@ -675,17 +689,64 @@ export function RFPWorkflow({
 
       {/* ── Before writing: what could knock the bid out ── */}
       {counts.total > 0 && (
-        <MustHaves key={`must-${extractionKey}`} opportunityId={opp.id} />
+        <MustHaves
+          key={`must-${extractionKey}`}
+          opportunityId={opp.id}
+          onAnswered={() => {
+            setShareKey((k) => k + 1);
+            setApprovalKey((k) => k + 1);
+          }}
+        />
       )}
       {(counts.total > 0 || extractionKey > 0) && (
         <BidDates key={`dates-${extractionKey}`} opportunityId={opp.id} />
       )}
 
-      {pastJobs && counts.total > 0 && (
+      {!hasProof && counts.requirements + counts.questions > 0 && (
+        <section className="card card-pad" aria-labelledby="add-proof">
+          <h2
+            id="add-proof"
+            style={{ fontSize: 18, fontWeight: 600, margin: "0 0 4px" }}
+          >
+            Add a few past jobs first
+          </h2>
+          <p
+            style={{ fontSize: 16, color: "var(--ink-2)", margin: "0 0 12px" }}
+          >
+            We write your answers from what you add. Two or three jobs and your
+            health and safety policy make the biggest difference. Without them,
+            most drafts come out with gaps.
+          </p>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <Link href={`/documents?bid=${opp.id}`} className="btn primary">
+              Add documents
+            </Link>
+            <Link
+              href={`/supplier-lists?tab=paperwork&bid=${opp.id}#jobs`}
+              className="btn"
+            >
+              Type in a past job
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {hasProof && pastJobs && counts.total > 0 && (
         <JobsToShow
           opportunityId={opp.id}
           jobs={pastJobs}
           initialShown={initialShownJobs}
+        />
+      )}
+
+      {team && counts.requirements + counts.questions > 0 && (
+        <TeamShare
+          key={`team-${extractionKey}`}
+          opportunityId={opp.id}
+          team={team}
+          refreshKey={approvalKey}
+          onTeam={setTeam}
+          onShared={() => setShareKey((k) => k + 1)}
         />
       )}
 
@@ -701,6 +762,10 @@ export function RFPWorkflow({
             key={extractionKey}
             opportunityId={opp.id}
             initialTotal={counts.requirements}
+            hasProof={hasProof}
+            detailsAt={detailsAt}
+            team={team}
+            shareKey={shareKey}
             onApproval={() => setApprovalKey((k) => k + 1)}
           />
         </div>
@@ -718,6 +783,10 @@ export function RFPWorkflow({
             key={extractionKey}
             opportunityId={opp.id}
             initialTotal={counts.questions}
+            hasProof={hasProof}
+            detailsAt={detailsAt}
+            team={team}
+            shareKey={shareKey}
             onApproval={() => setApprovalKey((k) => k + 1)}
             roofing={roofing}
           />
@@ -747,6 +816,7 @@ export function RFPWorkflow({
           route={buyerSite?.route ?? null}
           sourceUrl={opp.source_url}
           own={opp.own}
+          team={team}
         />
       )}
     </div>

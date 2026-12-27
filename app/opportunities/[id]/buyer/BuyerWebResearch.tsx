@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { withoutMarkdown } from "@/lib/plain-text";
 
 interface Citation {
   title: string;
@@ -197,7 +198,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
                   color: "var(--ink)",
                 }}
               >
-                {data!.buyer.summary}
+                {withoutMarkdown(data!.buyer.summary)}
               </div>
               <Sources citations={data!.buyer.citations} />
             </div>
@@ -241,7 +242,7 @@ export function BuyerWebResearch({ opportunityId }: { opportunityId: string }) {
                   color: "var(--ink)",
                 }}
               >
-                {p.summary}
+                {withoutMarkdown(p.summary)}
               </div>
               <Sources citations={p.citations} />
             </div>

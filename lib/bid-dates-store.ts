@@ -1,6 +1,7 @@
 // Reading and saving a firm's dates. Every query is held to the firm's own rows.
 
 import {
+  jobOrderProblem,
   mergeTenderDates,
   planDates,
   type BidDate,
@@ -8,6 +9,8 @@ import {
   type TenderDate,
 } from "@/lib/bid-dates";
 import { getServiceSupabase } from "@/lib/supabase-service";
+
+const ORDERED_KINDS = new Set(["start", "finish", "defects_end"]);
 
 export const DATE_COLUMNS =
   "id, opportunity_id, kind, label, on_date, end_date, at_time, must_attend, done_at, amount, source_text, source_document";
@@ -33,6 +36,35 @@ export async function getBidDates(
     ]);
   }
   return byJob;
+}
+
+/**
+ * What's wrong with the order of a won job's dates once these are saved, or null.
+ * One with an id replaces the date it names.
+ */
+export async function jobOrderWith(
+  orgId: string,
+  opportunityId: string,
+  changes: Array<{ id?: string; kind?: string; on_date?: string | null }>,
+): Promise<string | null> {
+  const saved =
+    (
+      await getBidDates(orgId, [opportunityId]).catch((err) => {
+        // A date worth keeping isn't refused because the others couldn't be read.
+        console.error("[dates]", err);
+        return null;
+      })
+    )?.get(opportunityId) ?? [];
+  const changed = changes.map((change) => {
+    const before = saved.find((d) => d.id === change.id);
+    return {
+      kind: change.kind ?? before?.kind ?? "other",
+      on_date: change.on_date ?? before?.on_date ?? null,
+    };
+  });
+  if (!changed.some((d) => ORDERED_KINDS.has(d.kind))) return null;
+  const ids = new Set(changes.map((c) => c.id));
+  return jobOrderProblem([...saved.filter((d) => !ids.has(d.id)), ...changed]);
 }
 
 /** Save the dates read from a tender, keeping whatever the firm has changed. */

@@ -5,6 +5,7 @@ import type {
   InvestorEventRow,
   InvestorOrganizerRow,
 } from "@/lib/events/types";
+import { locationLine } from "@/lib/events/location";
 
 export const dynamic = "force-dynamic";
 
@@ -54,14 +55,6 @@ function formatWhen(iso: string | null): string | null {
     minute: "2-digit",
   });
   return time === "00:00" ? date : `${date}, ${time}`;
-}
-
-function locationLine(ev: InvestorEventRow): string {
-  if (ev.is_virtual) {
-    return ev.virtual_platform ? `Online · ${ev.virtual_platform}` : "Online";
-  }
-  const parts = [ev.venue_name, ev.city ?? ev.region].filter(Boolean);
-  return parts.join(", ") || "Location to be confirmed";
 }
 
 /** Upcoming events for an organiser plus a count of their past events. */

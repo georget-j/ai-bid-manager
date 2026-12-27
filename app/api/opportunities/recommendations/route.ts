@@ -63,7 +63,11 @@ export async function GET() {
   const leftOut = suitable.flatMap((s) => s.result.leftOut ?? []);
 
   const scored = suitable
-    .filter((s) => s.result.leftOut === null)
+    .filter(
+      (s) =>
+        s.result.leftOut === null &&
+        s.result.recommendedAction !== "do-not-bid",
+    )
     .sort((a, b) => {
       if (b.result.fitScore !== a.result.fitScore)
         return b.result.fitScore - a.result.fitScore;
@@ -87,6 +91,7 @@ export async function GET() {
     recommended_action: result.recommendedAction,
     reasons: result.reasons,
     risks: result.risks,
+    local_only: opp.local_only || null,
     saved,
   }));
 
