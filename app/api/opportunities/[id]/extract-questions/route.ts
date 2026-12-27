@@ -1,3 +1,4 @@
+import { aiErrorResponse } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getOpportunity } from "@/lib/procurement/data";
@@ -12,11 +13,7 @@ export interface ExtractedQuestion {
   question_text: string;
   section_ref: string | null;
   question_type:
-    | "technical"
-    | "experience"
-    | "financial"
-    | "social-value"
-    | "general";
+    "technical" | "experience" | "financial" | "social-value" | "general";
   word_limit: number | null;
   is_mandatory: boolean;
 }
@@ -112,7 +109,10 @@ export async function POST(_request: NextRequest, { params }: Params) {
 
     return NextResponse.json({ questions });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Extraction failed";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error("[extract-questions]", err);
+    return aiErrorResponse(
+      err,
+      "We couldn't read the tender just now. Please try again in a few minutes.",
+    );
   }
 }

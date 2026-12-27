@@ -1,3 +1,4 @@
+import { aiErrorResponse, aiErrorText } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import { streamObject } from "ai";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -64,6 +65,8 @@ function sseEvent(type: string, payload: unknown): Uint8Array {
     `data: ${JSON.stringify({ type, ...(payload as object) })}\n\n`,
   );
 }
+
+const ASK_FAILED = "We couldn't answer that just now. Please try again.";
 
 export async function POST(request: NextRequest) {
   const limited = await checkRateLimit(request, "ask");
@@ -212,7 +215,9 @@ export async function POST(request: NextRequest) {
         } catch (err) {
           const message = err instanceof Error ? err.message : "Unknown error";
           console.error("[ask]", message);
-          controller.enqueue(sseEvent("error", { message }));
+          controller.enqueue(
+            sseEvent("error", { message: aiErrorText(err, ASK_FAILED) }),
+          );
           controller.close();
         } finally {
           clearTimeout(timeoutId);
@@ -234,6 +239,6 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     console.error("[ask]", message);
-    return NextResponse.json({ error: message }, { status: 500 });
+    return aiErrorResponse(error, ASK_FAILED);
   }
 }

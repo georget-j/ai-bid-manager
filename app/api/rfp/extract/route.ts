@@ -1,8 +1,10 @@
 export const maxDuration = 60
 
+import { aiErrorResponse, isAiStopped } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from 'next/server'
 import { extractText, ALLOWED_EXTENSIONS } from '@/lib/extractors'
 import { extractRFPQuestions, MAX_DOCUMENT_CHARS } from '@/lib/rfp-extract'
+import { unreadable } from '@/lib/tender-docs'
 import { checkRateLimit } from '@/lib/rate-limit'
 
 const MAX_FILE_SIZE = 4 * 1024 * 1024
@@ -27,7 +29,13 @@ export async function POST(request: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer())
-    const extraction = await extractText(buffer, file.name, file.type)
+    let extraction
+    try {
+      extraction = await extractText(buffer, file.name, file.type)
+    } catch (err) {
+      if (isAiStopped(err)) throw err
+      return NextResponse.json({ error: unreadable(file.name, err) }, { status: 400 })
+    }
 
     if (!extraction.text.trim()) {
       return NextResponse.json({ error: 'No readable text found in file' }, { status: 400 })
@@ -45,6 +53,9 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error'
     console.error('[rfp/extract]', message)
-    return NextResponse.json({ error: message }, { status: 500 })
+    return aiErrorResponse(
+      error,
+      "We couldn't read this form just now. Please try again in a few minutes.",
+    )
   }
 }

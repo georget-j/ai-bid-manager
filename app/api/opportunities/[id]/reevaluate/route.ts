@@ -1,5 +1,6 @@
 export const maxDuration = 60;
 
+import { aiErrorResponse } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -21,10 +22,14 @@ interface ReevalItem {
   source_document: string | null;
   is_mandatory: boolean;
   answer_status: string;
-  score: number;
+  /** Null if the AI left it out. Never a made-up 0. */
+  score: number | null;
   strengths: string[];
   suggestions: string[];
 }
+
+// Longer than any answer a buyer asks for, so the whole of it is read.
+const MAX_ANSWER_CHARS = 15_000;
 
 const ANSWERED = ["drafted", "needs-review", "approved"];
 
@@ -116,7 +121,7 @@ export async function POST(_request: NextRequest, { params }: Params) {
       const wl = limit ? ` (limit ${limit})` : "";
       const tag =
         q.question_class === "requirement" ? "REQUIREMENT" : "QUESTION";
-      return `${i + 1}. [${q.id}] ${tag}${q.is_mandatory ? " (MANDATORY)" : ""}${wl}: ${q.question_text}\nDRAFT ANSWER: ${(q.ai_draft ?? "").slice(0, 800)}`;
+      return `${i + 1}. [${q.id}] ${tag}${q.is_mandatory ? " (MANDATORY)" : ""}${wl}: ${q.question_text}\nDRAFT ANSWER: ${(q.ai_draft ?? "").slice(0, MAX_ANSWER_CHARS)}`;
     })
     .join("\n\n");
 
@@ -160,12 +165,16 @@ Return ONLY JSON: { "overall_score": <int>, "items": [ { "question_id", "score",
       overall_score?: number;
       items?: typeof scored;
     };
-    overall = Math.max(0, Math.min(100, Math.round(parsed.overall_score ?? 0)));
-    scored = parsed.items ?? [];
-  } catch {
-    return NextResponse.json(
-      { error: "We couldn't score your answers. Please try again." },
-      { status: 500 },
+    if (typeof parsed.overall_score !== "number" || !parsed.items?.length) {
+      throw new Error("No scores in the reply");
+    }
+    overall = Math.max(0, Math.min(100, Math.round(parsed.overall_score)));
+    scored = parsed.items;
+  } catch (err) {
+    console.error("[reevaluate]", err);
+    return aiErrorResponse(
+      err,
+      "We couldn't score your answers. Please try again.",
     );
   }
 
@@ -183,7 +192,7 @@ Return ONLY JSON: { "overall_score": <int>, "items": [ { "question_id", "score",
       score:
         s && typeof s.score === "number"
           ? Math.max(0, Math.min(100, Math.round(s.score)))
-          : 0,
+          : null,
       strengths: Array.isArray(s?.strengths) ? s!.strengths.slice(0, 5) : [],
       suggestions: Array.isArray(s?.suggestions)
         ? s!.suggestions.slice(0, 5)

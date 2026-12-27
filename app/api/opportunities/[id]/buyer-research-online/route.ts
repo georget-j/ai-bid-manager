@@ -1,5 +1,6 @@
 export const maxDuration = 300;
 
+import { aiErrorResponse } from "@/lib/ai-stopped";
 import { placeLabel } from "@/lib/procurement/places";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
@@ -85,9 +86,9 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   if (!opp) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  if (opp.buyer_web_research && !refresh) {
-    return NextResponse.json(opp.buyer_web_research as BuyerWebResearch);
-  }
+  // A failed look-up used to be saved as finding nothing, so look again for those.
+  const saved = opp.buyer_web_research as BuyerWebResearch | null;
+  if (saved?.buyer && !refresh) return NextResponse.json(saved);
 
   if (!opp.buyer_name) {
     const empty: BuyerWebResearch = {
@@ -134,10 +135,19 @@ export async function POST(req: NextRequest, { params }: Params) {
     })),
   );
 
-  const [buyerRes, peopleResSettled] = await Promise.all([
-    buyerPromise.catch(() => ({ text: "", citations: [] as Citation[] })),
+  const [[buyerSettled], peopleResSettled] = await Promise.all([
+    Promise.allSettled([buyerPromise]),
     Promise.allSettled(peoplePromises),
   ]);
+  if (buyerSettled.status === "rejected") {
+    console.error("[buyer-research-online]", buyerSettled.reason);
+    return aiErrorResponse(
+      buyerSettled.reason,
+      "We couldn't look them up. Please try again.",
+      502,
+    );
+  }
+  const buyerRes = buyerSettled.value;
 
   const people: PersonResearch[] = peopleResSettled
     .filter(

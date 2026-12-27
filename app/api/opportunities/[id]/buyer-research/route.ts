@@ -1,18 +1,16 @@
+import { aiErrorText } from "@/lib/ai-stopped";
 import { placeLabel } from "@/lib/procurement/places";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { visibleTo } from "@/lib/own-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
-import OpenAI from "openai";
-import { CHAT_MODEL } from "@/lib/openai";
+import { openai, CHAT_MODEL } from "@/lib/openai";
 
 export const dynamic = "force-dynamic";
 
 interface Params {
   params: Promise<{ id: string }>;
 }
-
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 export async function POST(req: NextRequest, { params }: Params) {
   const orgId = await getRequestOrgId();
@@ -121,7 +119,7 @@ Keep it factual, specific, and actionable. UK public sector context. No fluff.`;
         console.error("[buyer-research]", err);
         controller.enqueue(
           encoder.encode(
-            "\nWe couldn't finish this. Please try again in a minute.",
+            `\n${aiErrorText(err, "We couldn't finish this. Please try again in a minute.")}`,
           ),
         );
       } finally {
