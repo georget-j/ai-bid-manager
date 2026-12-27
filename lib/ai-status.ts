@@ -1,5 +1,6 @@
 import { emailAdmins } from "./admin-email";
 import { stoppedResponse, whyStopped, type StopReason } from "./ai-stopped";
+import { escapeHtml } from "./html";
 import { getServiceSupabase } from "./supabase-service";
 
 export interface AiStop {
@@ -15,13 +16,16 @@ export const STOP_TEXT: Record<StopReason, { why: string; link: string }> = {
     link: "Add credit",
   },
   limit: {
-    why: "We've reached the spending limit set on our OpenAI project.",
+    why: "We've reached a spending limit set on OpenAI.",
     link: "Raise the limit",
   },
   key: { why: "OpenAI no longer accepts our key.", link: "Check the key" },
 };
 
 const ROW = "openai";
+
+const CLEAR_EVERY_MS = 60_000;
+let lastCleared = 0;
 
 /** The current stoppage, or null while the AI works. */
 export async function getAiStop(): Promise<AiStop | null> {
@@ -37,6 +41,7 @@ export async function getAiStop(): Promise<AiStop | null> {
 }
 
 async function recordStop(reason: StopReason, fixUrl: string): Promise<void> {
+  lastCleared = 0;
   const now = new Date().toISOString();
   const seen = { reason, fix_url: fixUrl, last_failed_at: now };
   const status = getServiceSupabase().from("ai_status");
@@ -56,12 +61,9 @@ async function recordStop(reason: StopReason, fixUrl: string): Promise<void> {
   const { why, link } = STOP_TEXT[reason];
   await emailAdmins(
     "The AI has stopped working",
-    `<p>${why} Roofers can't get explanations, drafts or scores until it's put right.</p><p><a href="${fixUrl}">${link}</a></p>`,
+    `<p>${why} Roofers can't get explanations, drafts or scores until it's put right.</p><p><a href="${escapeHtml(fixUrl)}">${link}</a></p>`,
   );
 }
-
-const CLEAR_EVERY_MS = 60_000;
-let lastCleared = 0;
 
 async function recordWorking(startedAt: number): Promise<void> {
   if (Date.now() - lastCleared < CLEAR_EVERY_MS) return;

@@ -4,7 +4,9 @@ import { aiErrorResponse } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
-import { getOpportunity } from "@/lib/procurement/data";
+import { getOpportunity, getOrgProfile } from "@/lib/procurement/data";
+import { getSupplierPack } from "@/lib/supplier-pack/data";
+import { firmChunk } from "@/lib/supplier-pack/facts";
 import { getOpportunityTenderTexts } from "@/lib/tender-docs";
 import { limitText } from "@/lib/answer-limits";
 import { openai, CHAT_MODEL } from "@/lib/openai";
@@ -95,6 +97,22 @@ export async function POST(_request: NextRequest, { params }: Params) {
     );
   }
 
+  // What the firm has told us, so a claim that goes beyond it is caught. A bid for a
+  // client is about a different business.
+  const { data: bid } = await supabase
+    .from("bid_pipeline")
+    .select("client_id, shown_jobs")
+    .eq("opportunity_id", opportunityId)
+    .eq("org_id", orgId)
+    .maybeSingle();
+  const firm = bid?.client_id
+    ? null
+    : firmChunk(
+        await getOrgProfile(orgId),
+        await getSupplierPack(orgId),
+        bid?.shown_jobs ?? [],
+      );
+
   // Build the original tender context (description + lots + linked docs' text).
   const lots = (opp.lots ?? []) as NormalizedLot[];
   const lotText = lots
@@ -128,7 +146,7 @@ export async function POST(_request: NextRequest, { params }: Params) {
   const prompt = `You are a senior UK public-sector bid evaluator. Score how well each drafted answer responds to its tender requirement/question, judged against the ORIGINAL TENDER below.
 
 ORIGINAL TENDER:
-${tenderContext}
+${tenderContext}${firm ? `\n\nTHE FIRM'S OWN RECORDS:\n${firm.content}` : ""}
 
 ANSWERED ITEMS:
 ${answersBlock}
@@ -138,7 +156,13 @@ For EACH item return an object with:
 - score: 0-100 — how well the draft answers the requirement (specific, evidence-backed, compliant, within any word limit, fully addresses what is asked)
 - strengths: array of short phrases on what is strong (may be empty)
 - suggestions: array of short, concrete improvements to raise the score (may be empty if already excellent)
-
+${
+  firm
+    ? `
+Check each draft against THE FIRM'S OWN RECORDS. If it claims something they contradict, such as more insurance cover, a bigger team or a certificate that has run out, score it no higher than 30 and make the first suggestion say what the draft claims, what the records say, and to correct whichever is wrong. If the records just don't mention something, don't mark it down or raise it.
+`
+    : ""
+}
 Also return overall_score: 0-100 — the holistic quality/competitiveness of the whole response, weighting mandatory items more heavily.
 
 Return ONLY JSON: { "overall_score": <int>, "items": [ { "question_id", "score", "strengths": [], "suggestions": [] } ] }`;

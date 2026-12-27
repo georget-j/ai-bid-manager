@@ -86,9 +86,9 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   if (!opp) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  // A failed look-up used to be saved as finding nothing, so look again for those.
-  const saved = opp.buyer_web_research as BuyerWebResearch | null;
-  if (saved?.buyer && !refresh) return NextResponse.json(saved);
+  if (opp.buyer_web_research && !refresh) {
+    return NextResponse.json(opp.buyer_web_research as BuyerWebResearch);
+  }
 
   if (!opp.buyer_name) {
     const empty: BuyerWebResearch = {

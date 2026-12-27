@@ -106,6 +106,25 @@ describe("whyStopped", () => {
     expect(whyStopped(401, null)?.reason).toBe("key");
   });
 
+  it("knows the account's and the key's own limits too", () => {
+    const refusal = (code: string, message = "") =>
+      whyStopped(429, {
+        error: { type: "insufficient_quota", code, message },
+      });
+    expect(
+      refusal(
+        "api_key_spend_limit_exceeded",
+        "Update your limit at https://platform.openai.com/goto/api-keys/key_a?target_org_id=org-b&target_project_id=proj_c.",
+      ),
+    ).toEqual({
+      reason: "limit",
+      fixUrl:
+        "https://platform.openai.com/goto/api-keys/key_a?target_org_id=org-b&target_project_id=proj_c",
+    });
+    expect(refusal("organization_spend_limit_exceeded")?.reason).toBe("limit");
+    expect(refusal("organization_usage_limit_exceeded")?.reason).toBe("limit");
+  });
+
   it("leaves errors that clear by themselves alone", () => {
     expect(whyStopped(429, SLOW_DOWN)).toBeNull();
     expect(whyStopped(429, null)).toBeNull();

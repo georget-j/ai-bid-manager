@@ -33,9 +33,7 @@ export async function AiStoppedNotice() {
         <strong style={{ display: "block", fontSize: 16 }}>
           The AI has stopped working
         </strong>
-        {why} Roofers can&apos;t get explanations, drafts or scores until
-        it&apos;s put right. First noticed {since}. Only admins see this, and it
-        goes once the AI works again.
+        {`${why} Roofers can't get explanations, drafts or scores until it's put right. First noticed ${since}. Only admins see this, and it goes once the AI works again.`}
       </div>
       <a
         className="btn primary"

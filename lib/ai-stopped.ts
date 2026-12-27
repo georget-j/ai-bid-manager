@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
-// OpenAI refuses every call once the account runs out of credit, its project reaches
-// its spending limit, or the key stops working. Trying again can't help: a person has
+// OpenAI refuses every call once the account runs out of credit, a spending limit is
+// reached, or the key stops working. Trying again can't help: a person has
 // to put it right on OpenAI's site. lib/openai.ts swaps OpenAI's answer for ours, so
 // its billing message never reaches a page.
 
@@ -32,12 +32,13 @@ export function whyStopped(
   const error = (body as { error?: Record<string, unknown> } | null)?.error;
   const code = String(error?.code ?? "");
   const message = String(error?.message ?? "");
-  if (code === "project_spend_limit_exceeded") {
-    // The message links to the project's own limits page.
+  // The account, the project and the key can each have a limit.
+  if (/_limit_exceeded$/.test(code) && code !== "rate_limit_exceeded") {
+    // The message usually links to the very page the limit is on.
     const link = message.match(
-      /https:\/\/platform\.openai\.com\/settings\/[\w-]+\/limits/,
-    );
-    return { reason: "limit", fixUrl: link?.[0] ?? LIMITS };
+      /https:\/\/platform\.openai\.com\/[^\s"<>]+/,
+    )?.[0];
+    return { reason: "limit", fixUrl: link?.replace(/[.,)]+$/, "") ?? LIMITS };
   }
   if (
     error?.type === "insufficient_quota" ||

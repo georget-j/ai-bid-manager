@@ -107,6 +107,8 @@ export function RfpReevaluationSection({
     ? [...evaluation.items].sort((a, b) => (a.score ?? 101) - (b.score ?? 101))
     : [];
 
+  const scoredCount = items.filter((i) => i.score !== null).length;
+
   return (
     <div className="fold-body">
       <div
@@ -222,8 +224,8 @@ export function RfpReevaluationSection({
                 {verdict(overall)}
               </div>
               <div style={{ fontSize: 14, color: "var(--muted)" }}>
-                {evaluation.items.length} answer
-                {evaluation.items.length !== 1 ? "s" : ""} scored ·{" "}
+                {scoredCount} answer
+                {scoredCount !== 1 ? "s" : ""} scored ·{" "}
                 {new Date(evaluation.created_at).toLocaleString("en-GB", {
                   day: "numeric",
                   month: "short",
