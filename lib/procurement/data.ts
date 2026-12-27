@@ -20,6 +20,7 @@ import {
 } from "@/lib/focus";
 import { tenderFilterFor } from "@/lib/firm-jobs";
 import { getRequestOrgId } from "@/lib/org";
+import { SharedReads } from "@/lib/share-read";
 
 // ── Opportunities ─────────────────────────────────────────────────────────────
 
@@ -59,7 +60,20 @@ export interface ListOpportunitiesOptions {
   full?: boolean;
 }
 
+/** New jobs arrive every 30 minutes, so two more go unnoticed. */
+const tradeSearches = new SharedReads(2 * 60_000);
+
 export async function listOpportunities(
+  opts: ListOpportunitiesOptions,
+): Promise<{ opportunities: OpportunityRow[]; total: number }> {
+  // Searches by trade are the slow ones, and most visitors make the same few.
+  const slow = opts.anyOf || opts.frameworkAbout;
+  return slow
+    ? tradeSearches.get(JSON.stringify(opts), () => findOpportunities(opts))
+    : findOpportunities(opts);
+}
+
+async function findOpportunities(
   opts: ListOpportunitiesOptions,
 ): Promise<{ opportunities: OpportunityRow[]; total: number }> {
   const {

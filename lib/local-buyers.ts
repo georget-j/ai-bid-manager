@@ -2,6 +2,7 @@ import { groupByBuyer, type LocalBuyer } from "@/lib/buyers-near";
 import { comingUp, type ComingJob, type NoticeRow } from "@/lib/coming-up";
 import { FOCUS_TENDER_FILTER } from "@/lib/focus";
 import { tradeFilters } from "@/lib/procurement/terms";
+import { SharedReads } from "@/lib/share-read";
 import { getServiceSupabase } from "@/lib/supabase-service";
 
 const DAY_MS = 86_400_000;
@@ -20,10 +21,20 @@ export function roofingFilter(): string {
   return tradeFilters(FOCUS_TENDER_FILTER).join(",");
 }
 
+interface LocalWork {
+  buyers: LocalBuyer[];
+  coming: ComingJob[];
+}
+
+/** Four years of notices to go through, and they change little in a day. */
+const shared = new SharedReads(15 * 60_000);
+
 /** Who gave out roofing contracts in the last year, and what is coming up. */
-export async function listLocalWork(
-  now = new Date(),
-): Promise<{ buyers: LocalBuyer[]; coming: ComingJob[] }> {
+export function listLocalWork(): Promise<LocalWork> {
+  return shared.get("work", () => findLocalWork(new Date()));
+}
+
+async function findLocalWork(now: Date): Promise<LocalWork> {
   const since = (days: number) =>
     new Date(now.getTime() - days * DAY_MS).toISOString();
   const PAGE = 1000;
