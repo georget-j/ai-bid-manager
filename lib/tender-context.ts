@@ -4,6 +4,7 @@
 // Tender files aren't in the search index, which holds only the firm's own
 // documents. They are split and compared with the questions when drafting.
 
+import { CACHE_TO_HERE } from "@/lib/ai-cache";
 import { chunkText } from "@/lib/chunking";
 import { generateEmbeddingsBatch } from "@/lib/embeddings";
 
@@ -148,13 +149,18 @@ export async function tenderContextFor(
     scorerFor = keywordScorer(passages);
   }
 
-  const forAll = top(passages, scorerFor(JOB_FACTS), PASSAGES_FOR_ALL);
+  const forAll = new Set(top(passages, scorerFor(JOB_FACTS), PASSAGES_FOR_ALL));
   return (question) => {
-    const chosen = new Set([
-      ...forAll,
-      ...top(passages, scorerFor(question), PASSAGES_PER_QUESTION),
-    ]);
-    // In the order the buyer wrote them, so a clause and its table stay together.
-    return write(passages.filter((p) => chosen.has(p)));
+    const own = new Set(
+      top(passages, scorerFor(question), PASSAGES_PER_QUESTION),
+    );
+    // Each part in the order the buyer wrote it, so a clause and its table stay
+    // together. The part every question gets is first, so OpenAI can keep it.
+    return [
+      write(passages.filter((p) => forAll.has(p))) + CACHE_TO_HERE,
+      write(passages.filter((p) => own.has(p) && !forAll.has(p))),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
   };
 }
