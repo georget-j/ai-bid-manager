@@ -29,6 +29,7 @@ import { OpportunityActions } from "./OpportunityActions";
 import { OwnJobActions } from "./OwnJobActions";
 import { PostedJobPanel } from "./PostedJobPanel";
 import { QuoteEditor } from "./QuoteEditor";
+import { jobSafetyBody } from "@/lib/safety-body";
 import { SafetyPlanEditor } from "./SafetyPlanEditor";
 import { OpportunityTabs } from "./OpportunityTabs";
 import { OpportunityInsights } from "./OpportunityInsights";
@@ -215,6 +216,7 @@ async function loadPaperwork(
         : null),
     plan: saved.safety_plan ?? EMPTY_PLAN,
     lastPlan,
+    safetyBody: jobSafetyBody(opp.region, profile),
     firmReady: Boolean(
       profile?.name?.trim() && profile.registered_address?.line1,
     ),
@@ -629,6 +631,7 @@ export default async function OpportunityDetailPage({ params }: PageProps) {
           initial={paperwork.plan}
           last={paperwork.lastPlan}
           kind={own?.kind ?? null}
+          safetyBody={paperwork.safetyBody}
           locked={paperwork.locked}
         />
       )}

@@ -11,6 +11,19 @@ export type StopReason = "credit" | "limit" | "key";
 export const AI_STOPPED =
   "Our AI help isn't working at the moment. It's a problem at our end, so trying again now won't fix it. Please come back later. The rest of the site still works, and anything you've saved is safe.";
 
+const SAFE = "Anything you've saved is safe.";
+const BY_HAND =
+  "You can still write answers yourself, and anything you've saved is safe.";
+
+/** Shown when one of our own limits is reached. See lib/ai-usage.ts. */
+export const USED_UP = {
+  firmDay: `You've used all of today's AI help. It starts again tomorrow. ${BY_HAND}`,
+  firmMonth: `You've used all of this month's AI help. It starts again on the 1st. ${BY_HAND}`,
+  guest: `You've used all the AI help you can have without an account. Create a free account to carry on. ${SAFE}`,
+  guests: `A lot of people are trying our AI help just now. Create a free account to carry on, or come back tomorrow. ${SAFE}`,
+  site: `Our AI help has reached its limit for now. It's a limit at our end, not yours, so please try again later. ${BY_HAND}`,
+} as const;
+
 const CODE = "ai_stopped";
 
 const BILLING =
@@ -49,33 +62,40 @@ export function whyStopped(
   return null;
 }
 
-/** What our code sees instead of OpenAI's refusal. A 402 isn't retried. */
-export function stoppedResponse(): Response {
+/** What our code sees instead of an answer. A 402 isn't retried. */
+export function stoppedResponse(message: string = AI_STOPPED): Response {
   return Response.json(
-    { error: { message: AI_STOPPED, type: CODE, code: CODE, param: null } },
+    { error: { message, type: CODE, code: CODE, param: null } },
     { status: 402 },
   );
 }
 
-/** Whether an error, or what caused it, was OpenAI refusing us. */
-export function isAiStopped(err: unknown): boolean {
+const REFUSALS: string[] = [AI_STOPPED, ...Object.values(USED_UP)];
+
+/**
+ * What to tell the person if an error, or what caused it, was OpenAI or one of our own
+ * limits refusing the call. Null for any other error.
+ */
+export function refusalText(err: unknown): string | null {
   for (let e = err, depth = 0; e && depth < 5; depth++) {
     const { code, message, cause } = e as {
       code?: unknown;
       message?: unknown;
       cause?: unknown;
     };
-    if (code === CODE || String(message ?? "").includes(AI_STOPPED)) {
-      return true;
-    }
+    const said = REFUSALS.find((text) => String(message ?? "").includes(text));
+    if (said || code === CODE) return said ?? AI_STOPPED;
     e = cause;
   }
-  return false;
+  return null;
 }
+
+/** Whether every other call would be refused too. */
+export const isAiStopped = (err: unknown) => refusalText(err) !== null;
 
 /** What to tell the person. Never an error's own words, which can be OpenAI's. */
 export function aiErrorText(err: unknown, otherwise: string): string {
-  return isAiStopped(err) ? AI_STOPPED : otherwise;
+  return refusalText(err) ?? otherwise;
 }
 
 /** The same, as a response. */

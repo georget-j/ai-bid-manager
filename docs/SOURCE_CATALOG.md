@@ -5,17 +5,17 @@ taken on 22 December 2026.
 
 ## What comes in
 
-| Source | How it is read | New notices | Checked |
-| --- | --- | --- | --- |
-| Find a Tender | API | about 510 a working day | Hourly |
-| Contracts Finder | API | about 135 a working day | Hourly |
-| Public Contracts Scotland | API, a whole month at a time | about 25 a working day | Every 6 hours |
-| Sell2Wales | API, a whole month at a time | not measured: the API was returning errors | Every 6 hours |
-| ProContract | Public web pages | about 11 a day, 600 open | Daily |
-| Grant sources | See `lib/grants/connectors/` | not measured | Daily |
-| Supplier lists | From the notices above, and buyers' own pages. See below | | Hourly, and weekly |
-| Repair grants | Funders' own files. See below | about 40 roofs a year, and 114 schools in 2026 | Weekly |
-| Other portals | By hand, `manual_sources` table | | Every 30 days |
+| Source                    | How it is read                                           | New notices                                    | Checked            |
+| ------------------------- | -------------------------------------------------------- | ---------------------------------------------- | ------------------ |
+| Find a Tender             | API                                                      | about 510 a working day                        | Hourly             |
+| Contracts Finder          | API                                                      | about 135 a working day                        | Hourly             |
+| Public Contracts Scotland | API, a whole month at a time                             | about 25 a working day                         | Every 6 hours      |
+| Sell2Wales                | API, a whole month at a time                             | not measured: the API was returning errors     | Every 6 hours      |
+| ProContract               | Public web pages                                         | about 11 a day, 600 open                       | Daily              |
+| Grant sources             | See `lib/grants/connectors/`                             | not measured                                   | Daily              |
+| Supplier lists            | From the notices above, and buyers' own pages. See below |                                                | Hourly, and weekly |
+| Repair grants             | Funders' own files. See below                            | about 40 roofs a year, and 114 schools in 2026 | Weekly             |
+| Other portals             | By hand, `manual_sources` table                          |                                                | Every 30 days      |
 
 About three quarters of the tender notices are awards, not work to bid for.
 
@@ -32,7 +32,8 @@ About three quarters of the tender notices are awards, not work to bid for.
 5. `last_successful_sync_at` moves only when the whole window has been read. If the
    site asks us to slow down, the place is kept for the next call. A failure is
    retried after 30 minutes, doubling to 12 hours, and admins are emailed at the
-   third in a row.
+   third in a row. A source that still sends some notices never waits longer than
+   its usual schedule.
 
 Each connector has a `parserVersion`. Raise it when a change to how notices are read
 matters for tenders already stored: the last 90 days are then read again. For Find a
@@ -66,6 +67,24 @@ in `expressionOfInterestDeadline`, and some buyers only give the value with VAT,
 we then show as it is. Contracts Finder and Scottish awards older than 90
 days are not filled in.
 
+**Wider programmes** (`namesRoofing` in `lib/coming-up.ts`): announced building and
+repair programmes that name roofing in the description, marked "Roofing is one part".
+They drop off once a tender or award shares their ocid.
+
+**Builders who just won work** (`lib/builders.ts`): firms that alone won a building
+contract worth £250,000 to £50 million in the last 90 days, where the title or the
+start of the description is about a whole building. It goes by words, so a few won't
+need a roofer, and the page says "may".
+
+**Councils' own registers** (`lib/contract-registers.ts`) give end dates that notices
+leave out. They are copied by hand. Islington publishes one each quarter: read the
+newest, then update its contracts, link and `readOn`. Contracts drop off when they
+end. On 2026-12-27 Greenwich's, Bromley's and the first page of Lambeth's gave no
+roofing contract with a clear end date to add.
+
+**How to get asked** (`lib/how-to-get-invited.ts`): what London buyers say on their
+own sites about how they pick firms. Read the linked pages again now and then.
+
 ## Buildings given repair money
 
 "Given repair money" on `/local-buyers` lists buildings with a grant for work that
@@ -73,10 +92,10 @@ includes the roof. `lib/repair-grants/` looks at two lists once a week, on the s
 timer, and reads one again only when the file's address changes. Both are under the
 Open Government Licence, which asks for the line of credit on the page.
 
-| List | New edition | Shown for |
-| --- | --- | --- |
-| National Lottery Heritage Fund, all grants since 2013 | Every quarter | 12 months after the award |
-| Condition Improvement Fund, schools and colleges in England | May, and appeals in summer | 4 months |
+| List                                                        | New edition                | Shown for                 |
+| ----------------------------------------------------------- | -------------------------- | ------------------------- |
+| National Lottery Heritage Fund, all grants since 2013       | Every quarter              | 12 months after the award |
+| Condition Improvement Fund, schools and colleges in England | May, and appeals in summer | 4 months                  |
 
 Schools are shown for less time because they must usually finish by the next March, so
 most have a roofer by the autumn. How long to show each is our judgement

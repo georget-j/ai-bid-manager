@@ -105,11 +105,17 @@ Pushing to `main` deploys to production.
 | Jobs customers post, and roofers' prices    | `lib/posted-jobs.ts`, `lib/posted-jobs-store.ts`, `app/(public)/post-a-job/`, `my-job/`   |
 | Drafting answers from evidence              | `lib/retrieval.ts`, `lib/generation.ts`                                                   |
 | AI model names                              | `lib/openai.ts`                                                                           |
+| AI spending limits and costs                | `lib/ai-usage.ts`, `ai_usage` table, shown on `/admin`                                    |
+| Prompt caching                              | `lib/ai-cache.ts`                                                                         |
 | Signing in, guests, accounts                | `lib/session.ts`, `lib/sign-in.ts`, `lib/guest.ts`, `app/login/`, `app/account/`          |
 | Database                                    | `supabase/migrations/`, applied on merge                                                  |
 
 ### Rules that aren't obvious from the code
 
+- Every call to OpenAI goes through `aiFetch` (`lib/ai-status.ts`), which holds it to the
+  spending limits, records its cost and sets up caching. A new AI feature needs nothing
+  more, unless its prompt is long and sent again within half an hour. Then put what stays
+  the same first and `CACHE_TO_HERE` after it.
 - Never sign in to a buyer's site for a firm, share one login between firms, or store a
   password. It breaks the sites' terms. The firm downloads the files and adds them.
 - The main menu is only the roofing journey. A page for anything else goes in
@@ -127,8 +133,10 @@ Pushing to `main` deploys to production.
   points, so the AI never gives a score and can't bring back a job the rules left out.
   What a notice says a firm must have is compared by `lib/must-haves.ts`, not the AI.
 - The AI's answers are kept in `job_fits` and only asked for again when the job or the
-  firm's details change. Home never waits for them. With no answer, the rules rank alone.
-  After changing the instructions, change `VERSION` in `lib/job-fit.ts`.
+  firm's details change. With no answer, the rules rank alone. Home shows what it has and
+  asks for the rest from the browser (`app/ReadJobs.tsx`), not with `after`, which can't
+  tell whose allowance to use. After changing the instructions, change `VERSION` in
+  `lib/job-fit.ts`.
 - Church and listed building work is only added for firms that pick it.
 - Write for a roofer. No "RFP", "knowledge base", "compliance matrix" or "pipeline"
   on their pages. Bid stages are worded in `lib/bid-stages.ts` and how well a job

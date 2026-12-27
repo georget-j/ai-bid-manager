@@ -5,7 +5,6 @@
 // The home page is about roofing tenders. Grant recommendations are on /my-grants;
 // the only grants here are deadlines on applications the business has started.
 
-import { after } from "next/server";
 import { bestForYou } from "@/lib/best-for-you";
 import { POSTED_JOB_SOURCE } from "@/lib/posted-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -105,6 +104,8 @@ export interface HomeData {
   openTenders: number | null;
   /** null = section query failed; [] = profile exists but nothing matched. */
   recommendations: RecommendedItem[] | null;
+  /** The AI hasn't read every job for this firm yet. */
+  unreadJobs: boolean;
   closing: ClosingItem[] | null;
   /** Bids being written, whichever needs something soonest first. */
   currentBids: CurrentBid[];
@@ -129,10 +130,9 @@ function safe<T>(p: Promise<T>, ms = SECTION_TIMEOUT_MS): Promise<T | null> {
 async function tenderRecommendations(
   orgId: string,
   profile: OrganisationProfileRow,
-): Promise<RecommendedItem[]> {
-  // Home doesn't wait for the AI. What it reads after this visit is kept for the next.
-  const { jobs } = await bestForYou(orgId, profile, after);
-  return jobs.slice(0, RECS_TOP).map(({ opp, result }) => ({
+): Promise<{ items: RecommendedItem[]; unread: boolean }> {
+  const { jobs, unread } = await bestForYou(orgId, profile, { read: false });
+  const items = jobs.slice(0, RECS_TOP).map(({ opp, result }) => ({
     id: opp.id,
     title: opp.title,
     from: opp.buyer_name,
@@ -142,6 +142,7 @@ async function tenderRecommendations(
     localOnly: opp.local_only || null,
     href: `/opportunities/${opp.id}`,
   }));
+  return { items, unread };
 }
 
 // ── Carry on ──────────────────────────────────────────────────────────────────
@@ -371,7 +372,7 @@ export async function getHomeData(): Promise<HomeData> {
 
   const [
     open,
-    recommendations,
+    best,
     grantsDue,
     sources,
     docCount,
@@ -382,7 +383,7 @@ export async function getHomeData(): Promise<HomeData> {
     safe(openRoofingTenders(profile)),
     profile && orgId
       ? safe(tenderRecommendations(orgId, profile))
-      : Promise.resolve([]),
+      : Promise.resolve({ items: [], unread: false }),
     orgId ? safe(grantDeadlines(orgId)) : Promise.resolve([]),
     isOperator ? safe(sourceStatuses()) : Promise.resolve(null),
     orgId ? safe(countRows("documents", orgId)) : null,
@@ -390,6 +391,8 @@ export async function getHomeData(): Promise<HomeData> {
     orgId ? safe(bidsInProgress(orgId)) : null,
     orgId ? safe(reopenedLists(orgId, profile)) : null,
   ]);
+
+  const recommendations = best && best.items;
 
   const setup = buildSetupFlow({
     profileExists: !!profile,
@@ -412,6 +415,7 @@ export async function getHomeData(): Promise<HomeData> {
     openTenders: open?.total ?? null,
     // No profile → empty arrays read as the "add your profile" teach state, not failure.
     recommendations,
+    unreadJobs: best?.unread ?? false,
     closing:
       open &&
       [...open.items, ...(grantsDue ?? [])]

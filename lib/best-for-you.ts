@@ -65,14 +65,14 @@ export function rankJobs(
 }
 
 /**
- * `later` is given when the page can't wait for the AI: it gets the work to do once
- * the page has been sent, and the next visit has the answers.
+ * With `read`, the AI reads the jobs it hasn't read for this firm, which takes some
+ * seconds. Without it, `unread` says whether there are any.
  */
 export async function bestForYou(
   orgId: string,
   profile: OrganisationProfileRow,
-  later?: (work: () => Promise<unknown>) => void,
-): Promise<BestForYou> {
+  { read }: { read: boolean },
+): Promise<BestForYou & { unread: boolean }> {
   const [saved, candidates] = await Promise.all([
     getServiceSupabase()
       .from("bid_pipeline")
@@ -89,13 +89,15 @@ export async function bestForYou(
     return relevant && leftOut === null;
   });
   const kept = await keptFits(orgId, profile, possible);
-  const read = () => readMissingFits(orgId, profile, possible, kept);
-  if (later && kept.size < possible.length) later(read);
 
   const { jobs, leftOut } = rankJobs(
     candidates,
     profile,
-    later ? kept : await read(),
+    read ? await readMissingFits(orgId, profile, possible, kept) : kept,
   );
-  return { jobs: jobs.filter((j) => !inMyBids.has(j.opp.id)), leftOut };
+  return {
+    jobs: jobs.filter((j) => !inMyBids.has(j.opp.id)),
+    leftOut,
+    unread: !read && kept.size < possible.length,
+  };
 }

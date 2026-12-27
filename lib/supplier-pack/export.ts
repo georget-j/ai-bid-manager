@@ -24,6 +24,7 @@ import {
   practicesOf,
   type PolicyTemplate,
 } from "./policies";
+import { firmSafetyBody } from "@/lib/safety-body";
 import { projectSheet, type PhotoFiles } from "./project-sheets";
 import type { SupplierPack } from "./types";
 
@@ -80,6 +81,7 @@ function policyBody(
       policyText(policy, {
         firm: profile.name,
         ticked: pack.practices,
+        safetyBody: firmSafetyBody(profile),
       }),
     ),
     ...signOff(pack),
@@ -144,12 +146,12 @@ function detailRows(
     .map(([label, value]) => [String(label), String(value)]);
 }
 
-function safetyRecord(pack: SupplierPack): string[][] {
+function safetyRecord({ pack, profile }: PackInput): string[][] {
   return [
     ...(pack.reportable_accidents != null
       ? [
           [
-            "Accidents reported to the Health and Safety Executive, last three years",
+            `Accidents reported to ${firmSafetyBody(profile)}, last three years`,
             pack.reportable_accidents === 0
               ? "None"
               : String(pack.reportable_accidents),
@@ -170,7 +172,7 @@ function safetyRecord(pack: SupplierPack): string[][] {
 export async function generatePackDocx(input: PackInput): Promise<ArrayBuffer> {
   const { profile, pack, theme, now } = input;
   const insurance = insuranceRows(profile, now);
-  const record = safetyRecord(pack);
+  const record = safetyRecord(input);
   const own = POLICIES.filter((p) => pack.own_policies.includes(p.id));
 
   const sections: { label: string; body: Child[]; newPage?: boolean }[] = [

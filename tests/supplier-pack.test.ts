@@ -21,6 +21,7 @@ import {
   generatePolicyDocx,
   writtenPolicies,
 } from "@/lib/supplier-pack/export";
+import { firmSafetyBody } from "@/lib/safety-body";
 import { firmChunk } from "@/lib/supplier-pack/facts";
 import {
   missingPractices,
@@ -115,6 +116,47 @@ describe("policies", () => {
     expect(missing).toContain("hs-fragile");
     expect(missing).not.toContain("hs-edge");
     expect(missing).not.toContain("hs-ladders");
+  });
+});
+
+describe("who accidents are reported to", () => {
+  const GB = "the Health and Safety Executive";
+  const NI = `${GB} for Northern Ireland`;
+  const pack = {
+    ...PACK,
+    practices: ["hs-record"],
+    reportable_accidents: 0,
+  };
+  const at = (regions: string[], postcode = "PR1 1AA") => ({
+    ...PROFILE,
+    regions,
+    registered_address: { line1: "1 Mill Lane", postcode },
+  });
+
+  it("follows where the firm works, then its address", () => {
+    expect(firmSafetyBody(at(["Northern Ireland"]))).toBe(NI);
+    expect(firmSafetyBody(at(["Scotland"], "BT1 1AA"))).toBe(GB);
+    expect(firmSafetyBody(at([], "BT1 1AA"))).toBe(NI);
+    expect(firmSafetyBody(at([]))).toBe(GB);
+    expect(firmSafetyBody(null)).toBe(GB);
+    expect(firmSafetyBody(at(["Northern Ireland", "Scotland"]))).toBe(
+      `${GB}, or the one for Northern Ireland`,
+    );
+  });
+
+  it("is named in the policy, the pack and the facts for drafts", async () => {
+    const profile = at(["Northern Ireland"]);
+    const { text } = await parts(
+      await generatePackDocx({
+        profile,
+        pack,
+        theme: brandTheme(null),
+        now: NOW,
+      }),
+    );
+    expect(text).toContain(`report the serious ones to ${NI} as the law`);
+    expect(text).toContain(`Accidents reported to ${NI}, last three years`);
+    expect(firmChunk(profile, pack)?.content).toContain(NI);
   });
 });
 

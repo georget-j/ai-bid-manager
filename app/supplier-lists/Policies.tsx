@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { TextField } from "@/app/profile/fields";
 import { billingPath } from "@/lib/price";
+import { nameSafetyBody, type SafetyBody } from "@/lib/safety-body";
 import {
   missingPractices,
   POLICIES,
@@ -16,12 +17,14 @@ import { Section, Tick } from "./ui";
 
 export function Policies({
   pack,
+  safetyBody,
   onSave,
   hasName,
   saving,
   locked,
 }: {
   pack: SupplierPack;
+  safetyBody: SafetyBody;
   onSave: (fields: Partial<SupplierPack>) => Promise<boolean>;
   hasName: boolean;
   saving: boolean;
@@ -76,6 +79,7 @@ export function Policies({
           key={policy.id}
           policy={policy}
           pack={pack}
+          safetyBody={safetyBody}
           onSave={onSave}
           canDownload={canDownload}
           saving={saving}
@@ -89,6 +93,7 @@ export function Policies({
 function Policy({
   policy,
   pack,
+  safetyBody,
   onSave,
   canDownload,
   saving,
@@ -96,6 +101,7 @@ function Policy({
 }: {
   policy: PolicyTemplate;
   pack: SupplierPack;
+  safetyBody: SafetyBody;
   onSave: (fields: Partial<SupplierPack>) => Promise<boolean>;
   canDownload: boolean;
   saving: boolean;
@@ -175,7 +181,7 @@ function Policy({
                           : pack.practices.filter((id) => id !== practice.id),
                       })
                     }
-                    label={practice.text}
+                    label={nameSafetyBody(practice.text, safetyBody)}
                   />
                 ))}
               </fieldset>
@@ -192,7 +198,8 @@ function Policy({
                 }}
               >
                 Buyers usually expect {missing.length} more of these. You can
-                still send it, but they may ask about: “{missing[0].text}”
+                still send it, but they may ask about: “
+                {nameSafetyBody(missing[0].text, safetyBody)}”
               </p>
             )}
             {ticked > 0 && (

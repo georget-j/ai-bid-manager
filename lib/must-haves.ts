@@ -6,6 +6,7 @@
 // Say "falls short" only when the firm's own figures show it. Anything we don't
 // know is for the firm to check, never a pass or a fail.
 
+import { SSIP_SCHEME } from "@/lib/safety-schemes";
 import {
   normaliseInsurance,
   type InsuranceLine,
@@ -94,9 +95,6 @@ function plain(name: string): string {
     .trim();
 }
 
-/** Schemes that carry the SSIP badge. */
-const SSIP = ["chas", "safecontractor", "safe contractor", "smas", "acclaim"];
-
 const NOT_HELD =
   /\b(?:expired|lapsed|pending|applied|applying|working towards?|not yet|in progress|due)\b/i;
 
@@ -106,9 +104,7 @@ function holds(held: string[], wanted: string): boolean {
   return held.some((h) => {
     const has = new Set(h.split(" "));
     if (words.every((w) => has.has(w))) return true;
-    return (
-      words.includes("ssip") && SSIP.some((s) => ` ${h} `.includes(` ${s} `))
-    );
+    return words.includes("ssip") && SSIP_SCHEME.test(h);
   });
 }
 

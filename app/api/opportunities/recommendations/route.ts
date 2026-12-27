@@ -23,7 +23,9 @@ export async function GET() {
     return NextResponse.json({ recommendations: [], reason: "no-profile" });
   }
 
-  const { jobs, leftOut } = await bestForYou(orgId, profile);
+  const { jobs, leftOut } = await bestForYou(orgId, profile, {
+    read: true,
+  });
 
   const recommendations = jobs.slice(0, TOP_N).map(({ opp, result }) => ({
     id: opp.id,

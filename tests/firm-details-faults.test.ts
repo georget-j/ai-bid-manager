@@ -92,6 +92,7 @@ describe("the safety plan", () => {
         place: null,
         contact: null,
         kind: "client",
+        safetyBody: "the Health and Safety Executive",
       },
       plan: {
         ...EMPTY_PLAN,

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Field, TextField, labelStyle } from "@/app/profile/fields";
 import { Tick } from "@/app/supplier-lists/ui";
 import type { OwnJobKind } from "@/lib/own-jobs";
+import { nameSafetyBody, type SafetyBody } from "@/lib/safety-body";
 import {
   copyTicks,
   DANGERS,
@@ -42,6 +43,7 @@ export function SafetyPlanEditor({
   initial,
   last,
   kind,
+  safetyBody,
   locked,
 }: {
   opportunityId: string;
@@ -50,6 +52,8 @@ export function SafetyPlanEditor({
   last: SafetyPlan | null;
   /** Null for a tender from Find work. */
   kind: OwnJobKind | null;
+  /** Who accidents on this job are reported to. */
+  safetyBody: SafetyBody;
   locked: boolean;
 }) {
   const { form, change, save, status, error } = usePaperwork(
@@ -252,7 +256,7 @@ export function SafetyPlanEditor({
                 key={item.id}
                 checked={form.controls.includes(item.id)}
                 onChange={toggle("controls", item.id)}
-                label={item.text}
+                label={nameSafetyBody(item.text, safetyBody)}
               />
             ))}
 

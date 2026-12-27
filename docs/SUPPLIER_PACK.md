@@ -39,7 +39,9 @@ appear by themselves.
 
 What to know about the lists, checked on 2026-12-23 and 2026-12-24:
 
-- There are 52: 46 taking applications and 6 closed. Five were added in a second
+- On 2026-12-27 we added the London Construction Programme's Minor Works list. It has
+  a roofing category, but we couldn't find its entry rules.
+- Before that there were 52: 46 taking applications and 6 closed. Five were added in a second
   search the same day: Nottinghamshire councils, Orbit, Coventry University, Plymouth
   Council's energy efficiency list and Fife Housing Group.
 - Entry rules are filled in for 13 open lists: Procurement for Housing's roofing
@@ -99,6 +101,7 @@ lists the firm has applied to. Insurance, turnover and past jobs are not counted
 
 - £5 million employers' liability: [GOV.UK](https://www.gov.uk/employers-liability-insurance).
 - Safety scheme prices: [a comparison dated October 2026](https://thesitebook.co.uk/guides/ssip-accreditation-small-builders). Check them again before relying on them.
+- Safe-T-Cert, common in Northern Ireland, counts as a safety certificate: [it's a member of SSIP](https://ssip.org.uk/registered-members/safe-t-cert-ni-construction-employers-federation/). The schemes are in `lib/safety-schemes.ts`.
 
 ## The policies
 
@@ -107,6 +110,10 @@ arrangements. Its roof work points come from
 [HSE's roof work page](https://www.hse.gov.uk/construction/safetytopics/roofwork.htm).
 The other six are the policies that the Common Assessment Standard asks for. The
 wording is ours, and no safety adviser or solicitor has checked it.
+
+Northern Ireland has [its own Health and Safety Executive](https://www.hseni.gov.uk/articles/accident-reporting).
+`lib/safety-body.ts` names the right one, from where the firm works or, if it hasn't
+said, its address.
 
 ## Limits
 

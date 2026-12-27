@@ -1,4 +1,4 @@
-import { AI_STOPPED, isAiStopped } from "@/lib/ai-stopped";
+import { refusalText } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -106,9 +106,9 @@ export async function POST(_req: NextRequest, { params }: Params) {
   }
 
   // An application saved now would have no questions, and be kept that way.
-  let stopped = false;
+  let stopped: string | null = null;
   const unread = (err: unknown): ExtractedQuestion[] => {
-    stopped ||= isAiStopped(err);
+    stopped ??= refusalText(err);
     return [];
   };
   let docQuestions: ExtractedQuestion[] = [];
@@ -124,7 +124,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
     }).catch(unread);
   }
   if (stopped) {
-    return NextResponse.json({ error: AI_STOPPED }, { status: 503 });
+    return NextResponse.json({ error: stopped }, { status: 503 });
   }
   // Doc-derived questions win; listing-derived ones are kept only when the documents
   // produced none. Each question carries its provenance (source) on the draft.
