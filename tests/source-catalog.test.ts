@@ -332,6 +332,19 @@ describe("schedule", () => {
     expect(minutes(20, false, true)).toBe(720);
   });
 
+  it("never waits past its cadence for a source that still answers in part", () => {
+    const wait = (failures: number) =>
+      (nextDueAt(now, 360, failures, {
+        complete: false,
+        failed: true,
+        answered: true,
+      }).getTime() -
+        now.getTime()) /
+      60_000;
+    expect(wait(1)).toBe(60);
+    expect(wait(5)).toBe(360);
+  });
+
   it("calls a source late only after its schedule and a day have passed", () => {
     const s = (complete_to: string) =>
       ({
