@@ -30,9 +30,12 @@ const LOOK: Record<MustHaveStatus, { label: string; color: string }> = {
 
 export function MustHaves({
   opportunityId,
+  requirements,
   onAnswered,
 }: {
   opportunityId: string;
+  /** How many the buyer sets that need a written reply. */
+  requirements: number;
   /** A yes can finish a requirement further down the page. */
   onAnswered: () => void;
 }) {
@@ -105,7 +108,10 @@ export function MustHaves({
         className="card card-pad"
         style={{ fontSize: 15, color: "var(--ink-2)", margin: 0 }}
       >
-        We didn&apos;t find any must-haves, such as a minimum insurance cover.
+        We didn&apos;t find a set insurance cover, certificate or turnover to
+        check against My business.
+        {requirements > 0 &&
+          " The buyer's other must-haves are further down this page, for you to answer."}{" "}
         If the buyer has more documents, add them and check again.
       </p>
     );
