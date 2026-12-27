@@ -20,7 +20,7 @@ import {
 } from "@/lib/focus";
 import { tenderFilterFor } from "@/lib/firm-jobs";
 import { getRequestOrgId } from "@/lib/org";
-import { SharedReads } from "@/lib/share-read";
+import { readForAll, SharedReads } from "@/lib/share-read";
 
 // ── Opportunities ─────────────────────────────────────────────────────────────
 
@@ -61,7 +61,8 @@ export interface ListOpportunitiesOptions {
 }
 
 /** New jobs arrive every 30 minutes, so two more go unnoticed. */
-const tradeSearches = new SharedReads(2 * 60_000);
+const KEEP_MS = 2 * 60_000;
+const tradeSearches = new SharedReads(KEEP_MS);
 
 export async function listOpportunities(
   opts: ListOpportunitiesOptions,
@@ -69,7 +70,15 @@ export async function listOpportunities(
   // Searches by trade are the slow ones, and most visitors make the same few.
   const slow = opts.anyOf || opts.frameworkAbout;
   return slow
-    ? tradeSearches.get(JSON.stringify(opts), () => findOpportunities(opts))
+    ? tradeSearches.get(JSON.stringify(opts), () => {
+        // Each two minutes has its own key, so a closed job never lingers.
+        const slot = Math.floor(Date.now() / KEEP_MS);
+        return readForAll(
+          `trade ${slot} ${JSON.stringify(opts)}`,
+          KEEP_MS / 1000,
+          () => findOpportunities(opts),
+        );
+      })
     : findOpportunities(opts);
 }
 
