@@ -1,16 +1,14 @@
+import { aiErrorResponse } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
-import OpenAI from "openai";
-import { CHAT_MODEL } from "@/lib/openai";
+import { openai, CHAT_MODEL } from "@/lib/openai";
 
 export const dynamic = "force-dynamic";
 
 interface Params {
   params: Promise<{ id: string }>;
 }
-
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 interface AIGapResult {
   question_id: string;
@@ -134,8 +132,11 @@ Only return JSON, no other text.`;
       completion.choices[0]?.message?.content ?? "{}",
     ) as { results?: AIGapResult[] };
     aiResults = parsed.results ?? [];
-  } catch {
-    return NextResponse.json({ error: "AI analysis failed" }, { status: 500 });
+  } catch (err) {
+    return aiErrorResponse(
+      err,
+      "We couldn't check this just now. Please try again.",
+    );
   }
 
   // Cache in bid_pipeline (upsert)

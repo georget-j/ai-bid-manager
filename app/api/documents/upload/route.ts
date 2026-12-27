@@ -1,4 +1,6 @@
+import { aiErrorResponse, isAiStopped } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
+import { unreadable } from "@/lib/tender-docs";
 import { ingestDocument } from "@/lib/documents";
 import { extractText, ALLOWED_EXTENSIONS } from "@/lib/extractors";
 import { PHOTO_TYPES } from "@/lib/extractors/photo";
@@ -42,7 +44,16 @@ export async function POST(request: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const extraction = await extractText(buffer, file.name, file.type);
+    let extraction;
+    try {
+      extraction = await extractText(buffer, file.name, file.type);
+    } catch (err) {
+      if (isAiStopped(err)) throw err;
+      return NextResponse.json(
+        { error: unreadable(file.name, err) },
+        { status: 400 },
+      );
+    }
 
     if (!extraction.text.trim()) {
       return NextResponse.json(
@@ -104,6 +115,9 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     console.error("[upload]", message);
-    return NextResponse.json({ error: message }, { status: 500 });
+    return aiErrorResponse(
+      error,
+      "We couldn't add this file just now. Please try again.",
+    );
   }
 }

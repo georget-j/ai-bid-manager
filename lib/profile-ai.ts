@@ -9,6 +9,7 @@
 // official values are reproduced exactly. Insurance amounts/policy numbers are
 // only ever proposed when quoted word-for-word from documents.
 
+import { AI_STOPPED, aiErrorText, isAiStopped } from "@/lib/ai-stopped";
 import { createHash } from "node:crypto";
 import * as z from "zod";
 import { zodResponseFormat } from "openai/helpers/zod";
@@ -631,15 +632,19 @@ async function gatherDocumentChunks(orgId: string): Promise<{
   );
   const byId = new Map<string, RetrievedChunk>();
   let failures = 0;
+  let stopped = false;
   for (const result of results) {
     if (result.status === "fulfilled") {
       for (const chunk of result.value) byId.set(chunk.id, chunk);
     } else {
       failures += 1;
+      stopped ||= isAiStopped(result.reason);
     }
   }
   if (failures === EVIDENCE_QUERIES.length) {
-    notes.push("We couldn't read your documents this time.");
+    notes.push(
+      stopped ? AI_STOPPED : "We couldn't read your documents this time.",
+    );
   }
   return { chunks: [...byId.values()], notes };
 }
@@ -1004,9 +1009,12 @@ export async function draftProfileProposals(input: {
           source: raw.source,
         });
       }
-    } catch {
+    } catch (err) {
       notes.push(
-        "We couldn't read everything this time. Try again in a minute.",
+        aiErrorText(
+          err,
+          "We couldn't read everything this time. Try again in a minute.",
+        ),
       );
     }
   } else if (llmTargets.length > 0) {

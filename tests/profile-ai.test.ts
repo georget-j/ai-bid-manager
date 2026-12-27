@@ -702,7 +702,7 @@ describe("POST /api/profile/ai-fill", () => {
     });
   });
 
-  it("returns 500 with the error message when drafting fails", async () => {
+  it("returns 500 in plain words when drafting fails", async () => {
     mocks.getRequestOrgId.mockResolvedValue(ORG_ID);
     mocks.checkRateLimit.mockResolvedValue(null);
     mocks.getOrgProfile.mockRejectedValue(new Error("db unreachable"));
@@ -710,6 +710,8 @@ describe("POST /api/profile/ai-fill", () => {
     const res = await callRoute({});
 
     expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ error: "db unreachable" });
+    expect(await res.json()).toEqual({
+      error: "We couldn't fill this in just now. Please try again.",
+    });
   });
 });

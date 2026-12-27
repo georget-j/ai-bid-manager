@@ -1,3 +1,4 @@
+import { aiErrorResponse } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import * as z from "zod";
 import { getServiceSupabase } from "@/lib/supabase";
@@ -83,9 +84,10 @@ export async function POST(request: NextRequest) {
     if (error) throw new Error(error.message);
     return NextResponse.json(data, { status: 201 });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Unknown error" },
-      { status: 500 },
+    console.error("[answer-library]", err);
+    return aiErrorResponse(
+      err,
+      "We couldn't save this answer just now. Please try again.",
     );
   }
 }

@@ -7,6 +7,7 @@ import { CONNECTORS } from "@/lib/procurement/connectors";
 import { markDuplicates } from "@/lib/procurement/duplicates";
 import { checkListPages } from "@/lib/catalog/list-pages";
 import { syncRepairGrants } from "@/lib/repair-grants/sync";
+import { checkAi } from "@/lib/openai";
 import { warnAboutFailingSources } from "@/lib/catalog/warnings";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +51,7 @@ export async function GET(request: NextRequest) {
     console.error("[cron/sync-sources]", err);
     return 0;
   });
+  const aiWorking = checkAi();
   const repairGrants = syncRepairGrants(supabase).catch((err) => {
     console.error("[cron/sync-sources]", err);
     return 0;
@@ -145,6 +147,7 @@ export async function GET(request: NextRequest) {
       results: [],
       listPagesChecked: await listPages,
       repairGrantListsChecked: await repairGrants,
+      aiWorking: await aiWorking,
     });
   }
 
@@ -252,5 +255,6 @@ export async function GET(request: NextRequest) {
     copiesChanged,
     listPagesChecked: await listPages,
     repairGrantListsChecked: await repairGrants,
+    aiWorking: await aiWorking,
   });
 }

@@ -1,5 +1,6 @@
 export const maxDuration = 60;
 
+import { aiErrorResponse } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -137,10 +138,10 @@ Return ONLY JSON:
         typeof parsed.feasibility === "string" ? parsed.feasibility : null,
       gaps: Array.isArray(parsed.gaps) ? parsed.gaps.slice(0, 8) : [],
     };
-  } catch {
-    return NextResponse.json(
-      { error: "We couldn't explain this one. Please try again." },
-      { status: 500 },
+  } catch (err) {
+    return aiErrorResponse(
+      err,
+      "We couldn't explain this one. Please try again.",
     );
   }
 

@@ -1,3 +1,4 @@
+import { aiErrorResponse } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { getGrant } from "@/lib/grants/data";
@@ -20,11 +21,13 @@ export async function POST(_req: NextRequest, { params }: Params) {
   const grant = await getGrant(id);
   if (!grant) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const guide = await ensureApplicationGuide(grant);
-  if (!guide)
-    return NextResponse.json(
-      { error: "Could not generate a guide for this grant." },
-      { status: 502 },
-    );
-  return NextResponse.json({ guide });
+  const failed = "We couldn't write a guide for this grant. Please try again.";
+  try {
+    const guide = await ensureApplicationGuide(grant);
+    return guide
+      ? NextResponse.json({ guide })
+      : NextResponse.json({ error: failed }, { status: 502 });
+  } catch (err) {
+    return aiErrorResponse(err, failed, 502);
+  }
 }

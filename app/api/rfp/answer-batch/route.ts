@@ -1,5 +1,6 @@
 export const maxDuration = 60;
 
+import { AI_STOPPED, aiErrorText, isAiStopped } from "@/lib/ai-stopped";
 import { NextRequest } from "next/server";
 import * as z from "zod";
 import { retrieveChunks } from "@/lib/retrieval";
@@ -116,7 +117,7 @@ async function processQuestion(
   rfpContext: RFPContext | undefined,
   form: FormHelp | null,
   signal: AbortSignal,
-): Promise<"ok" | "failed" | "aborted"> {
+): Promise<"ok" | "failed" | "stopped" | "aborted"> {
   emit("start", { question_id: question.id });
   try {
     const [{ data: queryRecord }, found] = await Promise.all([
@@ -230,9 +231,9 @@ async function processQuestion(
 
     emit("question_error", {
       question_id: question.id,
-      message: err instanceof Error ? err.message : "Unknown error",
+      message: aiErrorText(err, "We couldn't write this one just now."),
     });
-    return "failed";
+    return isAiStopped(err) ? "stopped" : "failed";
   }
 }
 
@@ -307,6 +308,8 @@ export async function POST(request: NextRequest) {
       const answeredIds = new Set<Question["id"]>();
       let completedFromCache = 0;
       let deadlineHit = false;
+      // Every other question would be refused too.
+      let aiStopped = false;
 
       try {
         // Upsert all questions as pending — existing completed rows are untouched
@@ -416,7 +419,7 @@ export async function POST(request: NextRequest) {
         const workers = Array.from(
           { length: Math.min(CONCURRENCY, pending.length) },
           async () => {
-            while (!abort.signal.aborted) {
+            while (!abort.signal.aborted && !aiStopped) {
               if (deadline - Date.now() < MIN_START_BUDGET_MS) {
                 deadlineHit = true;
                 return;
@@ -440,6 +443,7 @@ export async function POST(request: NextRequest) {
                 abort.signal,
               );
               if (status === "ok") answeredIds.add(q.id);
+              if (status === "stopped") aiStopped = true;
             }
           },
         );
@@ -484,6 +488,7 @@ export async function POST(request: NextRequest) {
         partial,
         unanswered_ids: unansweredIds,
         ...(reason ? { reason } : {}),
+        ...(aiStopped ? { message: AI_STOPPED } : {}),
       });
       try {
         controller.close();
