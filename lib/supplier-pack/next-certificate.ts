@@ -4,6 +4,7 @@
 
 import type { Portal } from "@/lib/portals";
 import type { OrganisationProfileRow } from "@/lib/procurement/types";
+import { SSIP_SCHEME } from "@/lib/safety-schemes";
 import { matchList } from "./match";
 import { EMPTY_PACK } from "./types";
 
@@ -18,8 +19,11 @@ interface Certificate {
   group: string;
 }
 
-const SAFETY =
-  /\b(ssip|chas|safe\s?contractor|smas|acclaim|constructionline (bronze|silver|gold|platinum))\b/i;
+/** Constructionline from Bronze up includes a safety certificate. */
+const SAFETY = new RegExp(
+  `${SSIP_SCHEME.source}|\\bconstructionline (bronze|silver|gold|platinum)\\b`,
+  "i",
+);
 
 /** Cheapest and simplest first, which settles a tie. */
 const CERTIFICATES: Certificate[] = [

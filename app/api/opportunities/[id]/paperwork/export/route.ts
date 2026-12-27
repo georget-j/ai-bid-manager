@@ -5,6 +5,7 @@ import { getRequestOrgId } from "@/lib/org";
 import { getOpportunity, getOrgProfile } from "@/lib/procurement/data";
 import { quoteGaps } from "@/lib/quote";
 import { generateQuoteDocx } from "@/lib/quote-docx";
+import { jobSafetyBody } from "@/lib/safety-body";
 import { planGaps, planTitle } from "@/lib/safety-plan";
 import { generateSafetyPlanDocx } from "@/lib/safety-plan-docx";
 import { getDocTheme } from "@/lib/supplier-pack/data";
@@ -59,6 +60,7 @@ export async function GET(request: NextRequest, { params }: Params) {
           place: job.region,
           contact: job.own_job?.contact ?? null,
           kind,
+          safetyBody: jobSafetyBody(job.region, profile),
         },
         plan,
         firm: profile.name,

@@ -70,6 +70,7 @@ describe("what a list asks for", () => {
     expect(status("iso9001", "ISO9001")).toBe("have");
     expect(status("iso14001", "ISO 9001")).toBe("missing");
     expect(status("ssip", "Safe Contractor")).toBe("have");
+    expect(status("ssip", "Safe-T-Cert")).toBe("have");
     expect(status("ssip", "NFRC")).toBe("missing");
   });
 
@@ -237,6 +238,7 @@ describe("which certificate to get next", () => {
       "Constructionline Silver",
       "ISO 14001",
     ]);
+    expect(names(lists, "Safe-T-Cert")).toEqual(names(lists, "CHAS"));
   });
 
   it("names SafeContractor when a list takes nothing else", () => {

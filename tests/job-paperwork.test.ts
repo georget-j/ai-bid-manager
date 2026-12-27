@@ -29,6 +29,7 @@ import {
   STEPS,
   type SafetyPlan,
 } from "@/lib/safety-plan";
+import { jobSafetyBody, type SafetyBody } from "@/lib/safety-body";
 import { generateSafetyPlanDocx } from "@/lib/safety-plan-docx";
 
 const mocks = vi.hoisted(() => ({
@@ -99,7 +100,11 @@ const quoteText = (part: Partial<Quote> = {}) =>
     theme: brandTheme(null),
     now: new Date("2026-12-24T10:00:00Z"),
   }).then(textOf);
-const planText = (plan: SafetyPlan, kind: "client" | "contractor" = "client") =>
+const planText = (
+  plan: SafetyPlan,
+  kind: "client" | "contractor" = "client",
+  safetyBody: SafetyBody = "the Health and Safety Executive",
+) =>
   generateSafetyPlanDocx({
     job: {
       title: "Slipped slates",
@@ -107,6 +112,7 @@ const planText = (plan: SafetyPlan, kind: "client" | "contractor" = "client") =>
       place: null,
       contact: null,
       kind,
+      safetyBody,
     },
     plan,
     firm: "Mercer Roofing",
@@ -259,6 +265,26 @@ describe("the safety plan", () => {
     const text = await planText(PLAN, "contractor");
     expect(text).toContain("Risk assessment and method statement");
     expect(text).not.toContain("Construction phase plan");
+  });
+
+  it("names the safety body where the job is", async () => {
+    const belfast = { regions: ["Northern Ireland"], registered_address: null };
+    const leeds = {
+      regions: ["Yorkshire and the Humber"],
+      registered_address: null,
+    };
+    const NI = "the Health and Safety Executive for Northern Ireland";
+    expect(jobSafetyBody("12 Falls Road, Belfast BT12 4PD", leeds)).toBe(NI);
+    expect(jobSafetyBody("Leeds, Yorkshire and the Humber", belfast)).toBe(
+      "the Health and Safety Executive",
+    );
+    expect(jobSafetyBody(null, belfast)).toBe(NI);
+
+    const plan = { ...PLAN, controls: [...PLAN.controls, "run-record"] };
+    expect(await planText(plan, "client", NI)).toContain(`reported to ${NI}.`);
+    expect(await planText(plan)).toContain(
+      "reported to the Health and Safety Executive.",
+    );
   });
 });
 

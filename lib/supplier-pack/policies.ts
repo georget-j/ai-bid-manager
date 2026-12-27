@@ -4,9 +4,12 @@
 // signs and can be audited on, so nothing here is written by AI and nothing is
 // ticked for it. Where the statements come from: docs/SUPPLIER_PACK.md.
 
+import { nameSafetyBody, type SafetyBody } from "@/lib/safety-body";
+
 export interface Practice {
   /** Saved in supplier_packs.practices. Never reuse or rename one. */
   id: string;
+  /** Show it through nameSafetyBody, which fits it to Northern Ireland. */
   text: string;
   /** Buyers or the law expect this, so the page points out when it's missing. */
   expected?: boolean;
@@ -451,7 +454,7 @@ export function missingPractices(
 /** The policy as the firm would sign it, in the marks lib/answer-format reads. */
 export function policyText(
   policy: PolicyTemplate,
-  opts: { firm: string; ticked: string[] },
+  opts: { firm: string; ticked: string[]; safetyBody: SafetyBody },
 ): string {
   const groups = policy.groups
     .map((g) => ({
@@ -463,7 +466,7 @@ export function policyText(
     policy.intent(opts.firm),
     ...groups.flatMap((g) => [
       `### ${g.heading}`,
-      ...g.practices.map((p) => `- ${p.text}`),
+      ...g.practices.map((p) => `- ${nameSafetyBody(p.text, opts.safetyBody)}`),
     ]),
   ].join("\n");
 }

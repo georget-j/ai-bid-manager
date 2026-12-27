@@ -10,6 +10,7 @@ import {
   type InsuranceLine,
   type OrganisationProfileRow,
 } from "@/lib/procurement/types";
+import { SSIP_SCHEME } from "@/lib/safety-schemes";
 import { EMPTY_PACK, type SupplierPack } from "./types";
 
 /** "check" is when the firm has something close, but we can't tell if it's enough. */
@@ -84,7 +85,7 @@ const RULES: Record<
     label: "A safety certificate such as CHAS or SafeContractor",
     // Every Constructionline level from Bronze up includes one.
     status: (f) =>
-      hasOne(f, /\b(ssip|chas|safe\s?contractor|smas|acclaim)\b/i) === "have"
+      hasOne(f, SSIP_SCHEME) === "have"
         ? "have"
         : constructionline(f, /\b(bronze|silver|gold|platinum)\b/i),
   },

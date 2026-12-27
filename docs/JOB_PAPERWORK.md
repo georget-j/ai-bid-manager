@@ -36,6 +36,9 @@ on this job. Falling off the edge can't be marked as absent.
 - **Edges, fragile roofs and short jobs.**
   [HSE's roof work page](https://hse.gov.uk/construction/safetytopics/roofwork.htm).
 - **Ladders.** [HSE's ladder guidance](https://hse.gov.uk/work-at-height/ladders/types-of-ladder.htm).
+- **Reporting accidents.** The plan names the Health and Safety Executive
+  [for Northern Ireland](https://www.hseni.gov.uk/articles/accident-reporting) when the
+  job is there.
 - **Hot work.** The roofing federation's
   [guidance on heat](https://nfrc.co.uk/asset/250939FB-D43B-4AAB-AADF7B4F419BA087): a
   permit, an extinguisher and a fire watch, breaks included.
