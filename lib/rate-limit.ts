@@ -83,6 +83,26 @@ export async function checkRateLimit(
   return null;
 }
 
+const ORG_LIMITS = {
+  /** Times the AI may read jobs for one firm. Each costs under a penny. */
+  job_fit: { windowSeconds: 3600, maxRequests: 30 },
+} satisfies Record<string, Config>;
+
+/** Counts one use by a firm. False when it has had its share, or we can't tell. */
+export async function withinOrgLimit(
+  orgId: string,
+  limit: keyof typeof ORG_LIMITS,
+): Promise<boolean> {
+  const { data, error } = await getServiceSupabase().rpc("check_rate_limit", {
+    p_ip: orgId,
+    p_endpoint: limit,
+    p_window_seconds: ORG_LIMITS[limit].windowSeconds,
+    p_max_requests: ORG_LIMITS[limit].maxRequests,
+  });
+  if (error) console.error("[rate-limit]", limit, error.message);
+  return !error && data === true;
+}
+
 /**
  * Limits on guessing at a sign-in. Unlike the others these stop everyone if the
  * count can't be read, because a guess that isn't counted is a free one.

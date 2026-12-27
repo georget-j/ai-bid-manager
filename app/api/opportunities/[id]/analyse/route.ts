@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { fitFor } from "@/lib/job-fit-store";
 import { getRequestOrgId } from "@/lib/org";
 import { getOpportunity, getOrgProfile } from "@/lib/procurement/data";
 import { getServiceSupabase } from "@/lib/supabase-service";
@@ -6,6 +7,8 @@ import {
   scoreOpportunity,
   scoringResultToMatchRow,
 } from "@/lib/procurement/scoring";
+
+export const maxDuration = 60;
 
 interface Params {
   params: Promise<{ id: string }>;
@@ -44,7 +47,11 @@ export async function POST(_request: NextRequest, { params }: Params) {
     );
   }
 
-  const result = scoreOpportunity(opp, profile);
+  const result = scoreOpportunity(
+    opp,
+    profile,
+    await fitFor(orgId, profile, opp),
+  );
   const matchRow = scoringResultToMatchRow(result, id, orgId);
 
   const supabase = getServiceSupabase();

@@ -5,17 +5,13 @@
 // The home page is about roofing tenders. Grant recommendations are on /my-grants;
 // the only grants here are deadlines on applications the business has started.
 
+import { bestForYou } from "@/lib/best-for-you";
 import { POSTED_JOB_SOURCE } from "@/lib/posted-jobs";
 import { getServiceSupabase } from "@/lib/supabase-service";
 import { getRequestOrgId } from "@/lib/org";
 import { isOperatorAccount } from "@/lib/admin-auth";
-import {
-  getOrgProfile,
-  listCandidatesForProfile,
-  listOpportunities,
-} from "@/lib/procurement/data";
+import { getOrgProfile, listOpportunities } from "@/lib/procurement/data";
 import { isInPlaces } from "@/lib/procurement/places";
-import { scoreOpportunity } from "@/lib/procurement/scoring";
 import type {
   OrganisationProfileRow,
   RecommendedAction,
@@ -40,7 +36,6 @@ import {
   type SetupFlow,
 } from "@/lib/setup-flow";
 
-const RECS_SAMPLE = 150;
 const RECS_TOP = 3;
 const GRANT_DEADLINE_WINDOW_DAYS = 14;
 /** How soon a date on a won job is worth a place on the home page. */
@@ -109,6 +104,8 @@ export interface HomeData {
   openTenders: number | null;
   /** null = section query failed; [] = profile exists but nothing matched. */
   recommendations: RecommendedItem[] | null;
+  /** The AI hasn't read every job for this firm yet. */
+  unreadJobs: boolean;
   closing: ClosingItem[] | null;
   /** Bids being written, whichever needs something soonest first. */
   currentBids: CurrentBid[];
@@ -130,49 +127,22 @@ function safe<T>(p: Promise<T>, ms = SECTION_TIMEOUT_MS): Promise<T | null> {
 
 // ── Recommendations ───────────────────────────────────────────────────────────
 
-/** Same composition as /api/opportunities/recommendations: live tenders scored
- *  against the profile, saved-to-pipeline ones excluded, ranked fit then urgency. */
 async function tenderRecommendations(
   orgId: string,
   profile: OrganisationProfileRow,
-): Promise<RecommendedItem[]> {
-  const supabase = getServiceSupabase();
-  const [pipelineRes, candidates] = await Promise.all([
-    supabase.from("bid_pipeline").select("opportunity_id").eq("org_id", orgId),
-    listCandidatesForProfile(profile, RECS_SAMPLE),
-  ]);
-  const inPipeline = new Set(
-    (pipelineRes.data ?? []).map((r) => r.opportunity_id),
-  );
-
-  return candidates
-    .map((opp) => ({ opp, result: scoreOpportunity(opp, profile) }))
-    .filter(
-      (s) =>
-        s.result.relevant &&
-        s.result.leftOut === null &&
-        s.result.recommendedAction !== "do-not-bid" &&
-        !inPipeline.has(s.opp.id) &&
-        (s.opp.deadline_at == null || jobDaysLeft(s.opp.deadline_at) >= 0),
-    )
-    .sort((a, b) => {
-      if (b.result.fitScore !== a.result.fitScore)
-        return b.result.fitScore - a.result.fitScore;
-      const ad = a.opp.deadline_at ? jobDaysLeft(a.opp.deadline_at) : Infinity;
-      const bd = b.opp.deadline_at ? jobDaysLeft(b.opp.deadline_at) : Infinity;
-      return ad - bd;
-    })
-    .slice(0, RECS_TOP)
-    .map(({ opp, result }) => ({
-      id: opp.id,
-      title: opp.title,
-      from: opp.buyer_name,
-      deadlineAt: opp.deadline_at,
-      action: result.recommendedAction,
-      reason: result.reasons[0] ?? null,
-      localOnly: opp.local_only || null,
-      href: `/opportunities/${opp.id}`,
-    }));
+): Promise<{ items: RecommendedItem[]; unread: boolean }> {
+  const { jobs, unread } = await bestForYou(orgId, profile, { read: false });
+  const items = jobs.slice(0, RECS_TOP).map(({ opp, result }) => ({
+    id: opp.id,
+    title: opp.title,
+    from: opp.buyer_name,
+    deadlineAt: opp.deadline_at,
+    action: result.recommendedAction,
+    reason: result.reasons[0] ?? null,
+    localOnly: opp.local_only || null,
+    href: `/opportunities/${opp.id}`,
+  }));
+  return { items, unread };
 }
 
 // ── Carry on ──────────────────────────────────────────────────────────────────
@@ -402,7 +372,7 @@ export async function getHomeData(): Promise<HomeData> {
 
   const [
     open,
-    recommendations,
+    best,
     grantsDue,
     sources,
     docCount,
@@ -413,7 +383,7 @@ export async function getHomeData(): Promise<HomeData> {
     safe(openRoofingTenders(profile)),
     profile && orgId
       ? safe(tenderRecommendations(orgId, profile))
-      : Promise.resolve([]),
+      : Promise.resolve({ items: [], unread: false }),
     orgId ? safe(grantDeadlines(orgId)) : Promise.resolve([]),
     isOperator ? safe(sourceStatuses()) : Promise.resolve(null),
     orgId ? safe(countRows("documents", orgId)) : null,
@@ -421,6 +391,8 @@ export async function getHomeData(): Promise<HomeData> {
     orgId ? safe(bidsInProgress(orgId)) : null,
     orgId ? safe(reopenedLists(orgId, profile)) : null,
   ]);
+
+  const recommendations = best && best.items;
 
   const setup = buildSetupFlow({
     profileExists: !!profile,
@@ -443,6 +415,7 @@ export async function getHomeData(): Promise<HomeData> {
     openTenders: open?.total ?? null,
     // No profile → empty arrays read as the "add your profile" teach state, not failure.
     recommendations,
+    unreadJobs: best?.unread ?? false,
     closing:
       open &&
       [...open.items, ...(grantsDue ?? [])]

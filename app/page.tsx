@@ -6,6 +6,7 @@ import Link from "next/link";
 import { getHomeData, type SourceStatus } from "./home-data";
 import { HomeSetupChecklist } from "./HomeSetupChecklist";
 import { HomeRecommendations } from "./HomeRecommendations";
+import { ReadJobs } from "./ReadJobs";
 import { HomeCurrentBids } from "./HomeCurrentBids";
 import { HomeReopened } from "./HomeReopened";
 import { HomeClosing } from "./HomeClosing";
@@ -158,6 +159,7 @@ export default async function HomePage() {
       {data.hasProfile && (
         <section style={{ marginBottom: 36 }}>
           <HomeRecommendations items={data.recommendations} />
+          {data.unreadJobs && <ReadJobs />}
         </section>
       )}
 

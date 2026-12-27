@@ -93,7 +93,7 @@ function MissingBasics() {
   );
 }
 
-type LeftOut = "area" | "size" | "kind" | "word" | "buyer";
+type LeftOut = "area" | "size" | "kind" | "word" | "buyer" | "work";
 
 const LEFT_OUT: Record<LeftOut, string> = {
   area: "areas",
@@ -101,6 +101,7 @@ const LEFT_OUT: Record<LeftOut, string> = {
   kind: "kinds of roof",
   word: "words to leave out",
   buyer: "buyers to leave out",
+  work: "kind of work",
 };
 
 /** "areas, job size or kinds of roof" */
@@ -221,7 +222,7 @@ export default function BestForYouPage() {
       {!noProfile && loadingRecs && (
         <div className="card card-pad" style={{ padding: "24px 20px" }}>
           <p style={{ fontSize: 15, color: "var(--muted)" }}>
-            Finding tenders…
+            Reading the open jobs to find the ones that suit you…
           </p>
         </div>
       )}
