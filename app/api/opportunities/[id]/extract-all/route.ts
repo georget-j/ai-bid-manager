@@ -9,7 +9,7 @@ import { extractTender, MAX_DOCUMENT_CHARS } from "@/lib/rfp-extract";
 import { toTenderDate } from "@/lib/bid-dates";
 import { saveTenderDates } from "@/lib/bid-dates-store";
 import { limitPassages } from "@/lib/answer-limits";
-import { mergeRequirements } from "@/lib/merge-requirements";
+import { tidyQuestions } from "@/lib/merge-requirements";
 import { settleMustHaves } from "@/lib/must-haves-store";
 import {
   dropRepeatedInstructions,
@@ -170,10 +170,12 @@ export async function POST(_request: NextRequest, { params }: Params) {
       found.push(toQuestionFields(q, src, found.length));
     }
   }
-  const extracted = await mergeRequirements(
-    dropRepeatedInstructions(found),
+  const all = dropRepeatedInstructions(found);
+  const tidied = await tidyQuestions(
+    all,
     READ_BY_MS - (Date.now() - startedAt),
   );
+  const extracted = tidied ?? all;
 
   // Dates are worth keeping even when the notice asks no questions yet.
   const dates = perSource.flatMap(({ src, dates: read }) =>
@@ -234,6 +236,8 @@ export async function POST(_request: NextRequest, { params }: Params) {
       counts,
       sources: sources.map((s) => s.label),
       warnings,
+      // Reading a long tender leaves no time, so the page asks for it next.
+      untidy: tidied === null,
     });
   } catch (err) {
     return NextResponse.json(

@@ -93,7 +93,9 @@ export async function POST(request: NextRequest, { params }: Params) {
       "id, question_text, question_class, word_limit, page_limit, char_limit, updated_at",
     )
     .eq("opportunity_id", id)
-    .eq("org_id", orgId);
+    .eq("org_id", orgId)
+    // The buyer's instructions are there to follow, not to answer.
+    .neq("question_class", "guidance");
 
   if (questionIds) {
     query = query.in("id", questionIds);

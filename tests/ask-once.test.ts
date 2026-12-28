@@ -2,16 +2,28 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase-service", () => ({ getServiceSupabase: vi.fn() }));
-vi.mock("@/lib/openai", () => ({ openai: {}, CHAT_MODEL: "test" }));
+const { parse } = vi.hoisted(() => ({ parse: vi.fn() }));
+vi.mock("@/lib/openai", () => ({
+  openai: { chat: { completions: { parse } } },
+  CHAT_MODEL: "test",
+}));
 
-import { mergeGroups } from "@/lib/merge-requirements";
+import {
+  applyTidy,
+  mergeRepeats,
+  tidyQuestions,
+  type Tidy,
+} from "@/lib/merge-requirements";
 import {
   checkMustHaves,
   requirementStatement,
   type MustHave,
 } from "@/lib/must-haves";
 import { confirmedFacts, planReplies } from "@/lib/must-haves-store";
-import type { QuestionFields } from "@/lib/opportunity-questions";
+import {
+  planQuestions,
+  type QuestionFields,
+} from "@/lib/opportunity-questions";
 
 const must = (over: Partial<MustHave>): MustHave => ({
   kind: "public_liability",
@@ -88,30 +100,34 @@ describe("a must-have the firm has", () => {
   });
 });
 
-describe("the same thing asked for in two files", () => {
-  const item = (question_text: string, over: Partial<QuestionFields> = {}) =>
-    ({
-      question_text,
-      question_class: "requirement",
-      is_mandatory: false,
-      priority: "medium",
-      source_document: "Notice",
-      sort_order: 0,
-      must_haves: null,
-      ...over,
-    }) as QuestionFields;
+const item = (question_text: string, over: Partial<QuestionFields> = {}) =>
+  ({
+    question_text,
+    question_class: "requirement",
+    is_mandatory: false,
+    priority: "medium",
+    source_document: "Notice",
+    sort_order: 0,
+    must_haves: null,
+    ...over,
+  }) as QuestionFields;
+const merge = (items: QuestionFields[], keep: number, ...covered: number[]) =>
+  mergeRepeats(items, [{ keep, covered }]);
 
-  it("is kept once, in the fullest words, and stays a must-have", () => {
+describe("the same thing asked for in two files", () => {
+  const form = { source_document: "Form" };
+
+  it("is kept once and stays a must-have", () => {
     const items = [
       item("Submit your price.", { is_mandatory: true, priority: "high" }),
       item("Complete the pricing schedule, excluding VAT.", {
-        source_document: "Form",
+        ...form,
         sort_order: 4,
         weighting: "40%",
       }),
       item("Sign the declaration.", { sort_order: 5 }),
     ];
-    expect(mergeGroups(items, [[0, 1]])).toMatchObject([
+    expect(merge(items, 1, 0)).toMatchObject([
       {
         question_text: "Complete the pricing schedule, excluding VAT.",
         is_mandatory: true,
@@ -124,30 +140,169 @@ describe("the same thing asked for in two files", () => {
   });
 
   it("stays apart when a figure would be lost, or it's one file", () => {
-    const form = { source_document: "Form" };
+    const pair = (a: string, b: string, over = form) =>
+      merge([item(a), item(b, over)], 0, 1, 9);
+    expect(pair("Hold £10m cover.", "Hold cover of £5m.")).toHaveLength(2);
+    expect(pair("Hold £10m cover.", "Hold £10 million.")).toHaveLength(1);
     expect(
-      mergeGroups(
-        [item("Hold £10m cover."), item("Hold insurance cover of £5m.", form)],
-        [[0, 1]],
-      ),
-    ).toHaveLength(2);
-    expect(
-      mergeGroups(
-        [
-          item("Hold £10m cover."),
-          item("Hold insurance cover of £10 million.", form),
-        ],
-        [[0, 1]],
-      ),
+      pair("Confirm your cover.", "Confirm cover as in Section 16."),
     ).toHaveLength(1);
     expect(
-      mergeGroups(
-        [item("Price the hall."), item("Price the library.")],
-        [
-          [0, 1],
-          [0, 9],
-        ],
-      ),
+      merge([item("Price the hall."), item("Price the library.")], 0, 1),
     ).toHaveLength(2);
+  });
+
+  it("is merged when the files share a name", () => {
+    const file = (id: string) => ({
+      source_document: "biddingDocuments",
+      source_document_id: id,
+    });
+    const items = [
+      item("Confirm your insurance.", file("a")),
+      item("Confirm your insurance cover.", file("b")),
+      item("Confirm insurance for the hall.", file("b")),
+    ];
+    expect(merge(items, 1, 0, 2)).toHaveLength(2);
+  });
+});
+
+describe("a question asked in several files", () => {
+  const question = (text: string, over: Partial<QuestionFields> = {}) =>
+    item(text, { question_class: "question", ...over });
+  const all = "Give examples of similar work and say who will supervise.";
+
+  it("covers the parts of it asked elsewhere", () => {
+    const items = [
+      question(all, { weighting: "10%" }),
+      question("Give examples of similar work.", {
+        source_document: "Criteria",
+        weighting: "10% across questions 4 to 7",
+      }),
+      item("Name the supervisor.", { source_document: "Form" }),
+    ];
+    expect(merge(items, 0, 1, 2)).toMatchObject([
+      { question_text: all, question_class: "question", weighting: "10%" },
+    ]);
+  });
+
+  it("stays apart when it has its own limit or marks, or needs more than a form", () => {
+    const other = (over: Partial<QuestionFields>) =>
+      question("Give examples.", { source_document: "Form", ...over });
+    const first = question(all, { word_limit: 500, weighting: "10%" });
+    expect(merge([first, other({ word_limit: 250 })], 0, 1)).toHaveLength(2);
+    expect(merge([first, other({ weighting: "15%" })], 0, 1)).toHaveLength(2);
+    expect(merge([item("Send the form."), other({})], 0, 1)).toHaveLength(2);
+  });
+});
+
+describe("what needs no answer", () => {
+  const tidy = (over: Partial<Tidy>): Tidy => ({
+    repeats: [],
+    instructions: [],
+    on_the_job: [],
+    ...over,
+  });
+
+  it("goes with the buyer's instructions", () => {
+    const items = [
+      item("Answer all three questions using these headings.", {
+        question_class: "question",
+        is_mandatory: true,
+        weighting: "60%",
+      }),
+      item("Hold £5m cover.", { must_haves: [must({})] }),
+    ];
+    expect(applyTidy(items, tidy({ instructions: [0, 1] }))).toMatchObject([
+      { question_class: "guidance", is_mandatory: false, weighting: null },
+      { question_class: "requirement" },
+    ]);
+  });
+
+  it("puts rules for the job itself on one line", () => {
+    const items = [
+      item("Fit white 85 mm cills.", { section_ref: "Windows" }),
+      item("Report rotten timber.", { section_ref: "Roof" }),
+      item("Submit a method statement for the strip.", { section_ref: "Roof" }),
+      item("Hold NFRC membership.", { must_haves: [must({})] }),
+      item("How will you strip the roof?", { question_class: "question" }),
+    ];
+    const left = applyTidy(items, tidy({ on_the_job: [0, 1, 2, 3, 4] }));
+    expect(left.map((q) => q.question_class)).toEqual([
+      "requirement",
+      "requirement",
+      "question",
+      "guidance",
+    ]);
+    expect(left[3].question_text).toContain("Windows; Roof");
+  });
+
+  it("never drops one that stands for others", () => {
+    const items = [
+      item("Protect the river."),
+      item("Say how you'll protect the river.", { source_document: "Form" }),
+    ];
+    expect(
+      applyTidy(
+        items,
+        tidy({ repeats: [{ keep: 0, covered: [1] }], on_the_job: [0] }),
+      ),
+    ).toMatchObject([{ question_text: "Protect the river." }]);
+  });
+
+  it("stays in view when the firm has already answered it", () => {
+    const plan = (ai_draft: string | null) =>
+      planQuestions(
+        [
+          {
+            id: "a",
+            question_text: "Use these headings.",
+            question_class: "question",
+            source_document: "Form",
+            sort_order: 0,
+            ai_draft,
+            answer_status: "drafted",
+          },
+        ],
+        [item("Use these headings.", { question_class: "guidance" })],
+      ).update[0].fields.question_class;
+    expect(plan("Our approach")).toBe("question");
+    expect(plan(null)).toBe("guidance");
+  });
+});
+
+describe("tidying the list", () => {
+  const items = [
+    item("Follow the form.", { question_class: "guidance" }),
+    item("Complete the pricing schedule."),
+    item("Submit your price.", { source_document: "Form" }),
+  ];
+
+  it("lines the AI's numbers up with the list, which leaves instructions out", async () => {
+    parse.mockResolvedValueOnce({
+      choices: [
+        {
+          message: {
+            parsed: {
+              repeats: [{ keep: 0, covered: [1, 7] }],
+              instructions: [],
+              on_the_job: [],
+            },
+          },
+        },
+      ],
+    });
+    expect(await tidyQuestions(items, 20_000)).toMatchObject([
+      { question_text: "Follow the form." },
+      { question_text: "Complete the pricing schedule." },
+    ]);
+  });
+
+  it("says it isn't done when there's no time or the AI fails", async () => {
+    parse.mockClear();
+    expect(await tidyQuestions(items, 5_000)).toBeNull();
+    expect(parse).not.toHaveBeenCalled();
+    parse.mockRejectedValueOnce(new Error("no"));
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    expect(await tidyQuestions(items, 20_000)).toBeNull();
   });
 });
