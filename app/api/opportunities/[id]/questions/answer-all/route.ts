@@ -1,4 +1,4 @@
-import { isAiStopped } from "@/lib/ai-stopped";
+import { AI_STOPPED, refusalText } from "@/lib/ai-stopped";
 import { NextRequest } from "next/server";
 import { getRequestOrgId } from "@/lib/org";
 import { confirmedFacts, settleMustHaves } from "@/lib/must-haves-store";
@@ -38,6 +38,15 @@ const DRAFT_FAILED =
 
 const DRAFT_STOPPED =
   "Our AI help wasn't working, so this one hasn't been written. Press Try again later, or write it yourself.";
+
+/** Why a draft wasn't written, for its card. */
+function whyNot(err: unknown): string {
+  const refused = refusalText(err);
+  if (!refused) return DRAFT_FAILED;
+  return refused === AI_STOPPED
+    ? DRAFT_STOPPED
+    : `This one hasn't been written. ${refused}`;
+}
 
 const encoder = new TextEncoder();
 
@@ -237,9 +246,7 @@ export async function POST(request: NextRequest, { params }: Params) {
                   answer_status: "needs-review",
                   confidence_level: "low",
                   confidence_score: 0,
-                  confidence_reason: isAiStopped(err)
-                    ? DRAFT_STOPPED
-                    : DRAFT_FAILED,
+                  confidence_reason: whyNot(err),
                   updated_at: new Date().toISOString(),
                 })
                 .eq("id", q.id)

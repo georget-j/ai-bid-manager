@@ -1,6 +1,6 @@
 export const maxDuration = 60;
 
-import { AI_STOPPED, aiErrorText, isAiStopped } from "@/lib/ai-stopped";
+import { aiErrorText, refusalText } from "@/lib/ai-stopped";
 import { NextRequest } from "next/server";
 import * as z from "zod";
 import { retrieveChunks } from "@/lib/retrieval";
@@ -117,7 +117,7 @@ async function processQuestion(
   rfpContext: RFPContext | undefined,
   form: FormHelp | null,
   signal: AbortSignal,
-): Promise<"ok" | "failed" | "stopped" | "aborted"> {
+): Promise<"ok" | "failed" | "aborted" | { stopped: string }> {
   emit("start", { question_id: question.id });
   try {
     const [{ data: queryRecord }, found] = await Promise.all([
@@ -233,7 +233,8 @@ async function processQuestion(
       question_id: question.id,
       message: aiErrorText(err, "We couldn't write this one just now."),
     });
-    return isAiStopped(err) ? "stopped" : "failed";
+    const stopped = refusalText(err);
+    return stopped ? { stopped } : "failed";
   }
 }
 
@@ -309,7 +310,7 @@ export async function POST(request: NextRequest) {
       let completedFromCache = 0;
       let deadlineHit = false;
       // Every other question would be refused too.
-      let aiStopped = false;
+      let aiStopped: string | null = null;
 
       try {
         // Upsert all questions as pending — existing completed rows are untouched
@@ -443,7 +444,7 @@ export async function POST(request: NextRequest) {
                 abort.signal,
               );
               if (status === "ok") answeredIds.add(q.id);
-              if (status === "stopped") aiStopped = true;
+              if (typeof status === "object") aiStopped = status.stopped;
             }
           },
         );
@@ -488,7 +489,7 @@ export async function POST(request: NextRequest) {
         partial,
         unanswered_ids: unansweredIds,
         ...(reason ? { reason } : {}),
-        ...(aiStopped ? { message: AI_STOPPED } : {}),
+        ...(aiStopped ? { message: aiStopped } : {}),
       });
       try {
         controller.close();

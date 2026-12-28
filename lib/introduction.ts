@@ -8,6 +8,7 @@ import type {
 } from "@/lib/procurement/types";
 import { jobLine } from "@/lib/supplier-pack/facts";
 import type { SupplierPack } from "@/lib/supplier-pack/types";
+import type { BuilderWin } from "./builders";
 import type { LocalBuyer } from "./buyers-near";
 import type { ComingJob } from "./coming-up";
 import type { FundedBuilding } from "./repair-grants/funded";
@@ -40,10 +41,11 @@ export interface Introduction {
   missing: string[];
 }
 
-/** What the letter is about: the last contract, a job coming up, or a grant. */
+/** What the letter is about: the last contract, a job coming up, a win, or a grant. */
 export type LetterAbout =
   | Pick<LocalBuyer, "name" | "jobs">
-  | Pick<ComingJob, "buyer" | "title" | "kind" | "ends">
+  | Pick<ComingJob, "buyer" | "title" | "kind" | "ends" | "lastEnds">
+  | Pick<BuilderWin, "builder" | "buyer" | "title">
   | Pick<
       FundedBuilding,
       "recipient" | "project" | "list_name" | "amount" | "awarded_on"
@@ -57,6 +59,9 @@ const month = (iso: string) =>
   });
 
 function reason(about: LetterAbout): string {
+  if ("builder" in about) {
+    return `We saw that you won “${about.title}” for ${about.buyer}. If it includes any roof work, we would like to price it.`;
+  }
   if ("jobs" in about) {
     const latest = about.jobs[0];
     return `We saw that ${about.name} awarded a contract for “${latest.title.trim()}” in ${month(latest.published)}, and we would like to be considered the next time you ask for prices for roofing work.`;
@@ -68,6 +73,9 @@ function reason(about: LetterAbout): string {
   if (about.kind === "announced") {
     return `We saw your early notice for “${about.title}”, and we would like to be considered when you ask for prices.`;
   }
+  if (about.lastEnds) {
+    return `We understand that your contracts for “${about.title}” end between ${month(about.ends!)} and ${month(about.lastEnds)}, and we would like to be considered if you ask for prices for new ones.`;
+  }
   return `We understand that your contract for “${about.title}” ends in ${month(about.ends!)}, and we would like to be considered if you ask for prices for a new one.`;
 }
 
@@ -75,6 +83,8 @@ const ASK_ANNOUNCED =
   "Could you tell us:\n- when you expect to ask for prices\n- which website it will be on, and whether we should register first\n- who we should speak to about it";
 const ASK_FUNDED =
   "Could you tell us:\n- whether you have chosen a roofer yet\n- when you expect to ask for prices\n- whether an architect or surveyor is running the job, and how to reach them";
+const ASK_BUILDER =
+  "Could you tell us:\n- whether you still need a roofer for this job\n- who chooses your roofing firms, and how to reach them\n- how we can be considered for your next jobs";
 const ASK =
   "Could you tell us:\n- how we can be added to the firms you ask to quote\n- whether there is a supplier list or website we should register on\n- who looks after roof repairs and planned roofing work";
 
@@ -115,11 +125,13 @@ export function writeIntroduction(
     ...(facts.length > 0
       ? [`About us:\n${facts.map((f) => `- ${f}`).join("\n")}`]
       : []),
-    "list_name" in about
-      ? ASK_FUNDED
-      : "kind" in about && about.kind === "announced"
-        ? ASK_ANNOUNCED
-        : ASK,
+    "builder" in about
+      ? ASK_BUILDER
+      : "list_name" in about
+        ? ASK_FUNDED
+        : "kind" in about && about.kind === "announced"
+          ? ASK_ANNOUNCED
+          : ASK,
     "We are happy to send our insurance certificates and references.",
     `Kind regards,\n${pack.responsible_person?.trim() || "[your name]"}\n${firm}\n[your phone number]`,
   ].join("\n\n");

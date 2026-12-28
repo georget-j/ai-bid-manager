@@ -1,3 +1,4 @@
+import { CACHE_TO_HERE } from "./ai-cache";
 import type { RetrievedChunk, RFPContext } from "./schema";
 
 export function buildRerankPrompt(
@@ -24,6 +25,11 @@ export function isGrantContext(rfpContext?: RFPContext): boolean {
 }
 
 export function buildSystemPrompt(rfpContext?: RFPContext): string {
+  // The same for everyone, so OpenAI can keep it.
+  return `${systemRules(rfpContext)}${CACHE_TO_HERE}`;
+}
+
+function systemRules(rfpContext?: RFPContext): string {
   if (isGrantContext(rfpContext)) {
     return `You are writing a grant application on behalf of an organisation applying for funding.
 
@@ -84,6 +90,9 @@ export function withWordLimit(text: string, wordLimit?: number | null): string {
   return `${text} (Limit: ${Math.round(wordLimit)} words)`;
 }
 
+// The question comes first, even though that means OpenAI can't keep the firm's details
+// and the buyer's documents between questions. With them first, the live site's drafts
+// came out much shorter, and more were left empty (December 2026).
 export function buildUserPrompt(
   query: string,
   chunks: RetrievedChunk[],

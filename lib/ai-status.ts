@@ -1,5 +1,12 @@
 import { emailAdmins } from "./admin-email";
+import { withCaching } from "./ai-cache";
 import { stoppedResponse, whyStopped, type StopReason } from "./ai-stopped";
+import {
+  readUsage,
+  takeAllowance,
+  type Allowance,
+  type Usage,
+} from "./ai-usage";
 import { escapeHtml } from "./html";
 import { getServiceSupabase } from "./supabase-service";
 
@@ -76,10 +83,8 @@ async function recordWorking(startedAt: number): Promise<void> {
     .lt("last_failed_at", new Date(startedAt).toISOString());
 }
 
-/** `fetch` for every call to OpenAI. Notices when it refuses us, and when it stops. */
-export const aiFetch: typeof fetch = async (input, init) => {
-  const startedAt = Date.now();
-  const res = await fetch(input, init);
+/** Records whether OpenAI is refusing us. Swaps its refusal for ours. */
+async function noticeStop(res: Response, startedAt: number): Promise<Response> {
   try {
     if (res.ok) {
       await recordWorking(startedAt);
@@ -101,5 +106,111 @@ export const aiFetch: typeof fetch = async (input, init) => {
   } catch (err) {
     console.error("[ai] could not record the status:", err);
     return res;
+  }
+}
+
+/** Settles up from the reply, before whoever asked sees the end of it. */
+async function settleFrom(
+  res: Response,
+  settle: Allowance["settle"],
+): Promise<Response> {
+  if (!res.ok) {
+    await settle(null);
+    return res;
+  }
+  if (!res.headers.get("content-type")?.includes("event-stream")) {
+    const reply = await res
+      .clone()
+      .json()
+      .catch(() => null);
+    const usage = readUsage(reply);
+    // If it doesn't say, the guess stands.
+    if (usage) await settle(usage);
+    return res;
+  }
+  // The usage is in the last events of a stream. If the reader stops early we never
+  // see them, and the guess stands.
+  const decoder = new TextDecoder();
+  let rest = "";
+  let usage: Usage | null = null;
+  const read = (line: string) => {
+    if (!line.startsWith("data:") || !line.includes('"usage"')) return;
+    try {
+      const event = JSON.parse(line.slice(5));
+      usage = readUsage(event.response ?? event) ?? usage;
+    } catch {
+      // Not one we need.
+    }
+  };
+  const watched = res.body!.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        controller.enqueue(chunk);
+        const lines = (rest + decoder.decode(chunk, { stream: true })).split(
+          "\n",
+        );
+        rest = lines.pop() ?? "";
+        lines.forEach(read);
+      },
+      async flush() {
+        read(rest);
+        if (usage) await settle(usage);
+      },
+    }),
+  );
+  return new Response(watched, res);
+}
+
+/** Longer than any reply we ask for, so one that never ends can't run up a bill. */
+const MAX_OUTPUT_TOKENS = 32_000;
+
+/** Adds what every request to a chat model needs. */
+function complete(body: Record<string, unknown>): Record<string, unknown> {
+  if (body.messages) {
+    return {
+      max_completion_tokens: MAX_OUTPUT_TOKENS,
+      ...body,
+      // Or a stream never says what it used.
+      ...(body.stream === true && { stream_options: { include_usage: true } }),
+    };
+  }
+  return body.input && String(body.model).startsWith("gpt-")
+    ? { max_output_tokens: MAX_OUTPUT_TOKENS, ...body }
+    : body;
+}
+
+/**
+ * `fetch` for every call to OpenAI. Holds it to our limits, asks OpenAI to keep only the
+ * parts of a prompt that are sent again, and notices when it refuses us.
+ */
+export const aiFetch: typeof fetch = async (input, init) => {
+  if (typeof init?.body !== "string") return fetch(input, init);
+  const body = complete(JSON.parse(init.body));
+
+  const { refused, settle } = await takeAllowance(body);
+  if (refused) return stoppedResponse(refused);
+
+  const send = (useMarks: boolean) =>
+    fetch(input, {
+      ...init,
+      body: JSON.stringify(withCaching(body, useMarks)),
+    });
+  const startedAt = Date.now();
+  try {
+    let res = await send(true);
+    // Caching only saves money, so a request never fails because of it.
+    if (
+      res.status === 400 &&
+      (await res.clone().text()).includes("prompt_cache")
+    ) {
+      console.error("[ai] OpenAI refused the cache marks. Sent without them.");
+      res = await send(false);
+    }
+    return await settleFrom(await noticeStop(res, startedAt), settle);
+  } catch (err) {
+    // It never got there. If we gave up on it instead, OpenAI may still charge, so the
+    // guess stands. Otherwise asking and leaving would be a way round the limits.
+    if (!init.signal?.aborted) await settle(null);
+    throw err;
   }
 };

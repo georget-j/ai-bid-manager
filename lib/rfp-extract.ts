@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { zodResponseFormat } from "openai/helpers/zod";
+import { CACHE_TO_HERE } from "./ai-cache";
 import { cleanLimits, limitPassages } from "./answer-limits";
 import { DATE_KINDS, ukDay, type ReadDate } from "./bid-dates";
 import { MUST_HAVE_KINDS, type MustHave } from "./must-haves";
@@ -291,7 +292,7 @@ async function extractPart(
       {
         role: "system",
         content: grantMode
-          ? GRANT_SYSTEM_PROMPT
+          ? GRANT_SYSTEM_PROMPT + CACHE_TO_HERE
           : `You are an RFP document analyzer. Extract all questions, requirements, and evaluation criteria that a vendor must respond to.
 
 For each item provide:
@@ -331,7 +332,7 @@ Separately, list in "dates" what the bidder has to do or go to BEFORE the bid de
 - List a site visit with a null date when the buyer wants one but gives no date, for example "by arrangement". Every other kind needs a date
 - must_attend: true only when a bidder who doesn't go is ruled out, or the text says it is mandatory, compulsory or required
 - Several days to choose from are one entry each. A run of days is one entry with end_date
-- Work out a missing year from today's date and the closing date`,
+- Work out a missing year from today's date and the closing date${CACHE_TO_HERE}`,
       },
       {
         role: "user",

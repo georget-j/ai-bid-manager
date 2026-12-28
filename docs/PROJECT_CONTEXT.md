@@ -104,11 +104,17 @@ Pushing to `main` deploys to production.
 | Jobs customers post, and roofers' prices   | `lib/posted-jobs.ts`, `lib/posted-jobs-store.ts`, `app/(public)/post-a-job/`, `my-job/`   |
 | Drafting answers from evidence             | `lib/retrieval.ts`, `lib/generation.ts`                                                   |
 | AI model names                             | `lib/openai.ts`                                                                           |
+| AI spending limits and costs               | `lib/ai-usage.ts`, `ai_usage` table, shown on `/admin`                                    |
+| Prompt caching                             | `lib/ai-cache.ts`                                                                         |
 | Signing in, guests, accounts               | `lib/session.ts`, `lib/sign-in.ts`, `lib/guest.ts`, `app/login/`, `app/account/`          |
 | Database                                   | `supabase/migrations/`, applied on merge                                                  |
 
 ### Rules that aren't obvious from the code
 
+- Every call to OpenAI goes through `aiFetch` (`lib/ai-status.ts`), which holds it to the
+  spending limits, records its cost and sets up caching. A new AI feature needs nothing
+  more, unless its prompt is long and sent again within half an hour. Then put what stays
+  the same first and `CACHE_TO_HERE` after it.
 - Never sign in to a buyer's site for a firm, share one login between firms, or store a
   password. It breaks the sites' terms. The firm downloads the files and adds them.
 - The main menu is only the roofing journey. A page for anything else goes in

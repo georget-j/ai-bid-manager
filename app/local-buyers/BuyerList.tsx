@@ -4,9 +4,11 @@ import { shortPounds } from "@/lib/money";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { UK_REGIONS } from "@/app/profile/form-state";
+import { winsIn, type BuilderWin } from "@/lib/builders";
 import { comingUpIn, type ComingJob } from "@/lib/coming-up";
 import { writeIntroduction, type LetterAbout } from "@/lib/introduction";
 import { buyersIn, type BoughtJob, type LocalBuyer } from "@/lib/buyers-near";
+import { wayIn } from "@/lib/how-to-get-invited";
 import { fundedIn, type FundedBuilding } from "@/lib/repair-grants/funded";
 import { FUNDERS } from "@/lib/repair-grants/funders";
 import type {
@@ -18,6 +20,7 @@ import type { SupplierPack } from "@/lib/supplier-pack/types";
 const FIRST = 10;
 const FIRST_COMING = 3;
 const FIRST_FUNDED = 3;
+const FIRST_WINS = 3;
 const FIRST_JOBS = 5;
 /** Its terms don't let us copy the list, so we send people to it. */
 const HISTORIC_ENGLAND_LIST =
@@ -45,6 +48,9 @@ function month(iso: string): string {
 
 /** "Due to open in Jan 2027. Work starts Apr 2027." */
 function comingWhen(job: ComingJob): string {
+  if (job.lastEnds) {
+    return `${job.heldBy.length} firms have contracts that end between ${month(job.ends!)} and ${month(job.lastEnds)}, so new ones may be advertised before then.`;
+  }
   if (job.kind === "ending") {
     const by = job.heldBy.length === 1 ? ` with ${job.heldBy[0]}` : "";
     return `The contract${by} ends in ${month(job.ends!)}, so a new one may be advertised before then.`;
@@ -82,12 +88,14 @@ function summary(jobs: BoughtJob[]): string {
 export function BuyerList({
   buyers,
   coming,
+  wins,
   funded,
   profile,
   pack,
 }: {
   buyers: LocalBuyer[];
   coming: ComingJob[];
+  wins: BuilderWin[];
   funded: FundedBuilding[];
   profile: OrganisationProfileRow | null;
   pack: SupplierPack;
@@ -97,14 +105,16 @@ export function BuyerList({
   const [showAll, setShowAll] = useState(false);
   const [allComing, setAllComing] = useState(false);
   const [allFunded, setAllFunded] = useState(false);
-  const [here, comingHere, fundedHere] = useMemo(() => {
+  const [allWins, setAllWins] = useState(false);
+  const [here, comingHere, winsHere, fundedHere] = useMemo(() => {
     const wanted = area === MINE ? mine : area === ANYWHERE ? [] : [area];
     return [
       buyersIn(buyers, wanted),
       comingUpIn(coming, wanted),
+      winsIn(wins, wanted),
       fundedIn(funded, wanted),
     ];
-  }, [buyers, coming, funded, area, mine]);
+  }, [buyers, coming, wins, funded, area, mine]);
   const shown = showAll ? here : here.slice(0, FIRST);
   const shownComing = allComing
     ? comingHere
@@ -130,6 +140,7 @@ export function BuyerList({
             setShowAll(false);
             setAllComing(false);
             setAllFunded(false);
+            setAllWins(false);
           }}
           style={{ width: "auto", minWidth: 0, flex: "0 1 240px" }}
         >
@@ -165,6 +176,33 @@ export function BuyerList({
         >
           Show {comingHere.length - shownComing.length} more
         </button>
+      )}
+
+      {winsHere.length > 0 && (
+        <>
+          <h2 style={{ ...heading, marginTop: 32 }}>
+            Builders who just won work
+          </h2>
+          <p style={{ ...small, color: "var(--muted)", marginBottom: 12 }}>
+            They won a building job in the last 90 days and may need a roofer
+            for it. Some will already have one, so ask soon.
+          </p>
+          <div className="card" style={{ overflow: "hidden" }}>
+            {(allWins ? winsHere : winsHere.slice(0, FIRST_WINS)).map((win) => (
+              <WinRow key={win.id} win={win} profile={profile} pack={pack} />
+            ))}
+          </div>
+          {!allWins && winsHere.length > FIRST_WINS && (
+            <button
+              type="button"
+              className="btn"
+              style={{ marginTop: 14 }}
+              onClick={() => setAllWins(true)}
+            >
+              Show {winsHere.length - FIRST_WINS} more
+            </button>
+          )}
+        </>
       )}
 
       {fundedHere.length > 0 && (
@@ -300,6 +338,7 @@ function BuyerRow({
           <p style={{ ...small, color: "var(--ink-2)" }}>
             {summary(buyer.jobs)}
           </p>
+          <GetInvited buyer={buyer.name} />
         </div>
         <button
           type="button"
@@ -397,7 +436,11 @@ function ComingRow({
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <p style={{ ...small, color: "var(--ink-2)" }}>{comingWhen(job)}</p>
+          <p style={{ ...small, color: "var(--ink-2)" }}>
+            {job.wider && "Roofing is one part of this. "}
+            {comingWhen(job)}
+          </p>
+          <GetInvited buyer={job.buyer} />
         </div>
         <button
           type="button"
@@ -413,8 +456,116 @@ function ComingRow({
         <Letter
           to={job.buyer}
           about={job}
-          notice={job.noticeUrl}
+          notice={job.lastEnds ? null : job.noticeUrl}
           scottish={job.scottish}
+          profile={profile}
+          pack={pack}
+        />
+      )}
+    </section>
+  );
+}
+
+/** Shown where the buyer's own site says how it picks firms. */
+function GetInvited({ buyer }: { buyer: string }) {
+  const way = wayIn(buyer);
+  if (!way) return null;
+  return (
+    <p style={{ ...small, color: "var(--ink-2)" }}>
+      <strong>How to get asked:</strong> {way.text}{" "}
+      <a
+        href={way.url}
+        target="_blank"
+        rel="noreferrer"
+        style={{ color: "var(--accent)" }}
+      >
+        {way.linkText} ↗
+      </a>
+    </p>
+  );
+}
+
+function WinRow({
+  win,
+  profile,
+  pack,
+}: {
+  win: BuilderWin;
+  profile: OrganisationProfileRow | null;
+  pack: SupplierPack;
+}) {
+  const [writing, setWriting] = useState(false);
+  return (
+    <section
+      style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)" }}
+    >
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 12,
+          alignItems: "flex-start",
+        }}
+      >
+        <div style={{ flex: "1 1 240px", minWidth: 0 }}>
+          <h3
+            style={{
+              fontSize: 16,
+              fontWeight: 600,
+              margin: 0,
+              overflowWrap: "anywhere",
+            }}
+          >
+            {win.builder}
+          </h3>
+          <p style={{ ...small, color: "var(--ink-2)" }}>
+            Won{" "}
+            {win.noticeUrl ? (
+              <a
+                href={win.noticeUrl}
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: "var(--accent)" }}
+              >
+                {win.title} ↗
+              </a>
+            ) : (
+              win.title
+            )}
+          </p>
+          <p style={{ ...small, color: "var(--muted)" }}>
+            {[
+              win.buyer,
+              win.place,
+              shortPounds(win.value),
+              month(win.published),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          {win.namesRoof && (
+            <p style={{ ...small, color: "var(--ink-2)" }}>
+              The notice mentions the roof.
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          className="btn sm"
+          aria-expanded={writing}
+          aria-label={`Introduce yourself to ${win.builder}`}
+          onClick={() => setWriting((w) => !w)}
+        >
+          {writing ? "Close letter" : "Introduce yourself"}
+        </button>
+      </div>
+      {writing && (
+        <Letter
+          to={win.builder}
+          about={win}
+          notice={null}
+          whoToAsk="look for “supply chain” or “subcontractors” on the builder’s website, or ring and ask for the buyer or estimator."
+          scottish={false}
           profile={profile}
           pack={pack}
         />

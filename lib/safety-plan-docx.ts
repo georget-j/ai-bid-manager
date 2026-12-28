@@ -11,6 +11,7 @@ import {
   type Child,
 } from "@/lib/docx-kit";
 import type { OwnJobKind } from "@/lib/own-jobs";
+import { nameSafetyBody, type SafetyBody } from "@/lib/safety-body";
 import {
   dangersFor,
   isAbsent,
@@ -67,6 +68,7 @@ export async function generateSafetyPlanDocx({
     place: string | null;
     contact: string | null;
     kind: OwnJobKind | null;
+    safetyBody: SafetyBody;
   };
   plan: SafetyPlan;
   firm: string;
@@ -167,8 +169,8 @@ export async function generateSafetyPlanDocx({
             heading("Keeping it safe each day"),
             ...listed(
               "bullets",
-              RUNNING.filter((r) => plan.controls.includes(r.id)).map(
-                (r) => r.text,
+              RUNNING.filter((r) => plan.controls.includes(r.id)).map((r) =>
+                nameSafetyBody(r.text, job.safetyBody),
               ),
             ),
           ]
