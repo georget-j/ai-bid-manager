@@ -124,6 +124,16 @@ export async function getDocumentChunkCount(
   return count ?? 0;
 }
 
+/** False only when we know there is nothing in it for an answer to use. */
+export async function hasReadableText(documentId: string): Promise<boolean> {
+  const { data, error } = await getServiceSupabase()
+    .from("document_chunks")
+    .select("id")
+    .eq("document_id", documentId)
+    .limit(1);
+  return error !== null || (data ?? []).length > 0;
+}
+
 export async function deleteDocument(documentId: string): Promise<void> {
   const supabase = getServiceSupabase();
   const { error } = await supabase

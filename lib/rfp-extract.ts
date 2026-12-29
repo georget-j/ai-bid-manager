@@ -273,6 +273,17 @@ function saysNothingFound(text: string): boolean {
   );
 }
 
+/**
+ * "Answer every question below" is an instruction, but the model sometimes calls it a
+ * question, and the firm then gets a second set of answers under it. Only when that is
+ * all it says: anything after it could be something to answer.
+ */
+export function onlyPointsToQuestions(text: string): boolean {
+  return /^(?:(?:please|bidders|tenderers|contractors|suppliers|you|must|shall|should|are required to|need to)\s+)*(?:answer|complete|respond to|reply to)\s+(?:all|every|each)(?:\s+(?:of|the|one|\d+|two|three|four|five|six|seven|eight|nine|ten|quality|technical|scored|written|following))*\s+(?:questions?|sections?)(?:\s+(?:below|above|that follow|in (?:full|this (?:section|document|form)|the (?:spaces?|boxes) provided)))*(?:,?\s+using the headings (?:given|below|provided))?[\s.:]*$/i.test(
+    text.trim(),
+  );
+}
+
 async function extractPart(
   documentText: string,
   options: ExtractQuestionsOptions = {},
@@ -354,6 +365,11 @@ Separately, list in "dates" what the bidder has to do or go to BEFORE the bid de
     .filter(
       (q) =>
         !options.rules || !isFromRules(q.text, documentText, options.rules),
+    )
+    .map((q) =>
+      onlyPointsToQuestions(q.text)
+        ? { ...q, question_class: "guidance" as const }
+        : q,
     )
     .map((q) => {
       const mandatory = q.question_class === "guidance" ? false : q.mandatory;

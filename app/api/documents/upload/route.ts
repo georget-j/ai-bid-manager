@@ -1,7 +1,11 @@
 import { aiErrorResponse, isAiStopped } from "@/lib/ai-stopped";
 import { NextRequest, NextResponse } from "next/server";
 import { unreadable } from "@/lib/tender-docs";
-import { ingestDocument } from "@/lib/documents";
+import {
+  deleteDocument,
+  hasReadableText,
+  ingestDocument,
+} from "@/lib/documents";
 import { extractText, ALLOWED_EXTENSIONS } from "@/lib/extractors";
 import { PHOTO_TYPES } from "@/lib/extractors/photo";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -84,7 +88,10 @@ export async function POST(request: NextRequest) {
       .limit(1)
       .single();
 
-    if (existing) {
+    // One saved while the AI was down has nothing an answer can use, so this copy
+    // takes its place.
+    const unusable = existing && !(await hasReadableText(existing.id));
+    if (existing && !unusable) {
       return NextResponse.json(
         {
           duplicate: true,
@@ -110,6 +117,8 @@ export async function POST(request: NextRequest) {
       orgId,
       clientId,
     });
+    // Last, so a failure doesn't lose the one they had.
+    if (existing) await deleteDocument(existing.id);
 
     return NextResponse.json({ ...result, warnings: extraction.warnings });
   } catch (error) {

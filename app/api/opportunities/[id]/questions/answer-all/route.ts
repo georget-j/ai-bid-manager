@@ -12,6 +12,7 @@ import { getOpportunityTenderTexts, noticeText } from "@/lib/tender-docs";
 import { getOpportunity, getOrgProfile } from "@/lib/procurement/data";
 import { getSupplierPack } from "@/lib/supplier-pack/data";
 import { firmChunk } from "@/lib/supplier-pack/facts";
+import { safetySchemeNote } from "@/lib/safety-schemes";
 import { answerFields } from "@/lib/opportunity-answers";
 import { pastAnswerSources } from "@/lib/past-answers";
 import {
@@ -192,21 +193,29 @@ export async function POST(request: NextRequest, { params }: Params) {
                 roofingTender && q.question_class === "question"
                   ? presetSectionFor(q.question_text)
                   : null;
+              const guide = [
+                section &&
+                  roofingTender &&
+                  answerGuide(
+                    section,
+                    // The description is in "About the job" already.
+                    { ...roofingTender, description: null },
+                    limitText(q) !== null,
+                  ),
+                safetySchemeNote(
+                  q.question_text,
+                  chunks.map((c) => c.content),
+                ),
+              ]
+                .filter(Boolean)
+                .join("\n\n");
               const rawResponse = await generateRFPResponse(
                 withLimits(q.question_text, q),
                 chunks,
                 undefined,
                 {
                   aboutTheJob: aboutTheJob(q.question_text),
-                  answerGuide:
-                    section && roofingTender
-                      ? answerGuide(
-                          section,
-                          // The description is in "About the job" already.
-                          { ...roofingTender, description: null },
-                          limitText(q) !== null,
-                        )
-                      : undefined,
+                  answerGuide: guide || undefined,
                 },
               );
               const retrievedIds = new Set(chunks.map((c) => c.id));

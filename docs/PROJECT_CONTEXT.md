@@ -185,6 +185,9 @@ Pushing to `main` deploys to production.
   an answer with one of those can't be approved.
 - Each `[ADD: …]` gets its own box on the answer card (`lib/answer-gaps.ts`), so its words
   have to make sense on their own.
+- "Does it suit us?" reads a manufacturer's approval out of the notice with rules, not the
+  AI (`lib/procurement/approvals.ts`). It must be plain that a bidder needs it: "Bauder or
+  equal approved" is about the product. Add a maker to its list when a notice names a new one.
 - A requirement that only asks the firm to have something is answered from the must-haves
   (`lib/must-haves-store.ts`), and taken back if the firm says it doesn't have it. It never
   touches words the firm wrote.

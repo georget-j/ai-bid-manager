@@ -11,9 +11,11 @@ import {
   whyNot,
   type Reason,
 } from "@/lib/firm-jobs";
+import { ukDay } from "@/lib/bid-dates";
 import { jobDaysLeft } from "@/lib/dates";
 import { describesRoofWork, doesFocusTrade } from "@/lib/focus";
 import { isBasedNear, localOnlyText } from "@/lib/local-only";
+import { checkApprovals } from "./approvals";
 import { cpvPrefix, matchCpvCodes } from "./cpv";
 import { isInPlaces, placeLabel } from "./places";
 import { mentionsTerm } from "./terms";
@@ -45,6 +47,9 @@ function recommendAction(score: number): RecommendedAction {
   return "do-not-bid";
 }
 
+/** The most when it asks for something the firm may not have. */
+const ALMOST = 79;
+
 const pounds = (n: number) => `£${Math.round(n).toLocaleString("en-GB")}`;
 
 /**
@@ -53,7 +58,8 @@ const pounds = (n: number) => `£${Math.round(n).toLocaleString("en-GB")}`;
  *
  * Points: the work 30, how much of it the notice names 20, area 15, preferred
  * buyer 5, size 15, time left 15. Certificates don't count: a small firm with none
- * can still win a small job, so they are only something to check.
+ * can still win a small job, so they are only something to check. A manufacturer's
+ * approval the notice asks for is different: without it, the bid is likely thrown out.
  */
 export function scoreOpportunity(
   opp: OpportunityRow,
@@ -185,6 +191,20 @@ export function scoreOpportunity(
   ) {
     score += 5;
     reasons.push("One of your preferred buyers");
+  }
+
+  // A manufacturer's approval the notice asks for
+  for (const { name, status, detail } of checkApprovals(text, profile, {
+    today: ukDay(),
+    deadline: opp.deadline_at,
+  })) {
+    if (status === "meets") {
+      reasons.push(`You have what they ask for: ${name}`);
+    } else {
+      // First, because nothing else matters if the firm can't bid.
+      risks.unshift(`They ask for ${name}. ${detail}`);
+      cap = Math.min(cap, ALMOST);
+    }
   }
 
   // Insurance: point out a gap when the notice asks for it and none is on file.
